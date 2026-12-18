@@ -1,0 +1,18 @@
+# 文本文件统一使用 LF，Windows 批处理文件使用 CRLF。
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 显式标记常见二进制文件，避免跨平台换行转换损坏字节。
+*.zip binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.whl binary
+
+# 标记文档与配置以便代码统计准确区分。
+*.md linguist-documentation
+*.jsonl linguist-documentation

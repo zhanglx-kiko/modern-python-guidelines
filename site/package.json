@@ -1,0 +1,15 @@
+{
+  "name": "modern-python-guidelines-site",
+  "version": "0.0.0-unreleased",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:docs": "node ./scripts/prepare-docs.mjs",
+    "docs:dev": "node ./scripts/prepare-docs.mjs && vitepress dev",
+    "docs:build": "node ./scripts/prepare-docs.mjs && vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

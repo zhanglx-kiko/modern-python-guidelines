@@ -1,0 +1,1061 @@
+# Modern Python Guidelines — English Rule Quick Reference
+
+<!-- Generated automatically by `python -m tools.generate`. Do not edit manually. -->
+
+- **Status**: `Unreleased` (Stage 3: 24 Refined Chapters & Engineering Companion Kits)
+- **License**: [Apache License 2.0](../LICENSE)
+- **Single Source of Truth**: Chinese rule specifications under [`handbook/rules/`](../handbook/rules/) (see [handbook/README.md](../handbook/README.md))
+- **Structured Dictionary**: [`generated/rules.json`](./rules.json)
+- **Implemented Rules**: 33
+
+## Rule Index
+
+| Rule ID | Level | Chapter | Python Scope | Coverage | Human Review | Tool Mappings | Summary |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PY-AGT-001](../handbook/rules/PY-AGT-001.md) | Reference | Ch. 24 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately. |
+| [PY-ARC-001](../handbook/rules/PY-ARC-001.md) | Recommended | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests. |
+| [PY-ASY-001](../handbook/rules/PY-ASY-001.md) | Mandatory | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
+| [PY-ASY-002](../handbook/rules/PY-ASY-002.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
+| [PY-CLS-001](../handbook/rules/PY-CLS-001.md) | Mandatory | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
+| [PY-CLS-002](../handbook/rules/PY-CLS-002.md) | Reference | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
+| [PY-CON-001](../handbook/rules/PY-CON-001.md) | Mandatory | Ch. 13 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
+| [PY-DBT-001](../handbook/rules/PY-DBT-001.md) | Mandatory | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
+| [PY-DBT-002](../handbook/rules/PY-DBT-002.md) | Mandatory | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
+| [PY-EXC-001](../handbook/rules/PY-EXC-001.md) | Mandatory | Ch. 9 | `Python 3.11–3.15` | `manual` | Required | ruff (B904; candidate) | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
+| [PY-EXC-002](../handbook/rules/PY-EXC-002.md) | Mandatory | Ch. 9 | `Python 3.11–3.15` | `partial` | Required | ruff (E722; configured) | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
+| [PY-FIO-001](../handbook/rules/PY-FIO-001.md) | Mandatory | Ch. 11 | `Python 3.11–3.15` | `manual` | Required | ruff (PLW1514; candidate) | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
+| [PY-FUN-001](../handbook/rules/PY-FUN-001.md) | Mandatory | Ch. 5 | `Python 3.11–3.15` | `partial` | Required | ruff (B006; configured) | Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`). |
+| [PY-FUN-002](../handbook/rules/PY-FUN-002.md) | Mandatory | Ch. 5 | `Python 3.11–3.15` | `manual` | Required | ruff (B023; candidate) | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
+| [PY-ITR-001](../handbook/rules/PY-ITR-001.md) | Mandatory | Ch. 4 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
+| [PY-LLM-001](../handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects. |
+| [PY-MEM-001](../handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
+| [PY-MOD-001](../handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
+| [PY-MOD-002](../handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API. |
+| [PY-NAM-001](../handbook/rules/PY-NAM-001.md) | Recommended | Ch. 1 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
+| [PY-NET-001](../handbook/rules/PY-NET-001.md) | Mandatory | Ch. 15 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation. |
+| [PY-NUM-001](../handbook/rules/PY-NUM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
+| [PY-OBJ-001](../handbook/rules/PY-OBJ-001.md) | Mandatory | Ch. 3 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
+| [PY-OBJ-002](../handbook/rules/PY-OBJ-002.md) | Mandatory | Ch. 3 | `Python 3.11–3.15` | `partial` | Required | ruff (E711; configured) | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
+| [PY-PKG-001](../handbook/rules/PY-PKG-001.md) | Recommended | Ch. 18 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies. |
+| [PY-RES-001](../handbook/rules/PY-RES-001.md) | Mandatory | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
+| [PY-SEC-001](../handbook/rules/PY-SEC-001.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values. |
+| [PY-TIM-001](../handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | ruff (DTZ005; candidate) | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
+| [PY-TST-001](../handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files. |
+| [PY-TYP-001](../handbook/rules/PY-TYP-001.md) | Mandatory | Ch. 7 | `Python 3.11–3.15` | `partial` | Required | mypy (arg-type; configured) | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
+| [PY-TYP-002](../handbook/rules/PY-TYP-002.md) | Recommended | Ch. 7 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
+| [PY-VAL-001](../handbook/rules/PY-VAL-001.md) | Mandatory | Ch. 8 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
+| [PY-WEB-001](../handbook/rules/PY-WEB-001.md) | Recommended | Ch. 21 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts. |
+
+## Rule Details
+
+### PY-AGT-001 — Verify Target Python Version and Workspace State Before Edits; Report Tested Evidence Separately from Unverified Scope
+
+- **Chinese Source**: [PY-AGT-001 (AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界)](../handbook/rules/PY-AGT-001.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 24 · AI Coding Agent Collaboration
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to AI coding agents participating in authoring, refactoring, documentation, and verification reporting.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Whether an AI coding agent respected authorization boundaries and reported honest verification evidence requires independent reproduction and human review.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/engineering_contracts.py`](../examples/patterns/engineering_contracts.py) (`build_verification_evidence_summary`) — Deterministically computes unverified minor versions from executed commands and exact final versions while rejecting pre-release tags.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`agent_infers_untested_minors_bug`) — Falsely infers untested intermediate minors (3.12, 3.13) as verified solely because 3.11 and 3.14 passed.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts`)
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_metadata_and_report_recognize_only_supported_evidence`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 20 — The Zen of Python](https://peps.python.org/pep-0020/) (`pep`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — AI Coding Agent Pre-Flight & Honest Reporting](../handbook/conventions.md) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-ARC-001 — Decouple Core Business Logic from CLI/Web Adapters and Infrastructure via Structured Return Values or `Protocol`
+
+- **Chinese Source**: [PY-ARC-001 (核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖)](../handbook/rules/PY-ARC-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 17 · Project Structure and Module Boundaries
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to projects combining domain logic with CLI, Web API, or batch entry points.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static tools cannot evaluate whether domain boundaries stay cleanly decoupled from CLI/Web adapters.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`import_replenishment_lines`) — Pure domain importer consumes an iterable of lines and returns a typed `ImportReport` with zero `print`/`sys.exit` coupling.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`monolithic_import_prints_directly`) — Couples domain parsing directly to terminal-formatted output lines, obstructing reuse by APIs or structured callers.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Packaging User Guide — src layout vs flat layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) (`tool-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Library Core & Thin CLI/Web Adapter Separation](../examples/replenishment/__main__.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-ASY-001 — Complete Necessary Cleanup and Propagate Cancellation When Async Tasks Are Cancelled
+
+- **Chinese Source**: [PY-ASY-001 (异步任务被取消时必须完成必要资源清理并允许取消向上传播)](../handbook/rules/PY-ASY-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 14 · Async Programming and Structured Concurrency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to coroutines and async resource handlers executing under `asyncio`, `asyncio.TaskGroup`, or `asyncio.timeout`.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy verifies that async coroutines release acquired resources on cancellation or refrain from swallowing `asyncio.CancelledError` via fallback returns.
+- Cancellation propagation and `TaskGroup` interaction must be verified with deterministic event-loop tests using primitives such as `asyncio.Event`.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/async_cancellation.py`](../examples/patterns/async_cancellation.py) (`run_cancellable_batch_step`) — Acquires a tracked slot, waits deterministically via `asyncio.Event`, releases the slot in `finally`, and re-raises `asyncio.CancelledError`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`run_swallowing_cancellation`) — Catches `asyncio.CancelledError` and returns a fallback string without re-raising, causing the task to report `task.cancelled() is False`.
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_compliant_cancellation_runs_cleanup_and_propagates_cancelled_error`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_compliant_task_group_cancels_sibling_cleanly_on_error`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_compliant_normal_completion_path_succeeds_and_releases_slot`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_counterexample_swallowing_cancellation_hides_cancelled_state`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_a3_swallowing_cancellation_inside_task_group_still_exits_but_distorts_state`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_a3_cancelling_single_task_in_task_group_lets_sibling_finish`)
+- Test: [`tests/test_rule_py_asy_001.py`](../tests/test_rule_py_asy_001.py) (`test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — asyncio Coroutines and Tasks (Task Cancellation & TaskGroup)](https://docs.python.org/3.15/library/asyncio-task.html#task-cancellation) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.11 Standard Library — asyncio Coroutines and Tasks](https://docs.python.org/3.11/library/asyncio-task.html) (`python-stdlib-docs`, verified `2026-12-16`)
+
+### PY-ASY-002 — Bound Both Active Concurrency and Created Task Count in Async Batches; Avoid Event-Loop Blocking
+
+- **Chinese Source**: [PY-ASY-002 (异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞)](../handbook/rules/PY-ASY-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 14 · Async Programming and Structured Concurrency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to `asyncio` pipelines processing large or streaming batches concurrently.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N).
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can detect unbounded task pre-allocation or indirect synchronous blocking I/O inside `async def` call chains.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/concurrency_and_net.py`](../examples/patterns/concurrency_and_net.py) (`run_bounded_async_batch`) — Uses a fixed worker pool consuming a bounded `asyncio.Queue` inside `TaskGroup`, bounding both active concurrency and task allocation.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`run_unbounded_task_fanout`) — Applies `Semaphore` while still pre-creating all N tasks upfront, which exhausts memory on large streams.
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_asy_002_bounded_worker_queue_limits_both_concurrency_and_task_count`)
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_asy_002_cancel_or_fault_drains_pool`)
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_gather_returns_distinct_failure_and_control_results`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 — asyncio queues](https://docs.python.org/3.15/library/asyncio-queue.html) (`python-stdlib-docs`, verified `2026-12-17`)
+- [Python 3.15 Standard Library — asyncio Synchronization Primitives (`Semaphore`)](https://docs.python.org/3.15/library/asyncio-sync.html#asyncio.Semaphore) (`python-stdlib-docs`, verified `2026-12-17`)
+- [Python 3.15 Standard Library — asyncio TaskGroup](https://docs.python.org/3.15/library/asyncio-task.html#task-groups) (`python-stdlib-docs`, verified `2026-12-17`)
+
+### PY-CLS-001 — Never Share Mutable Objects as Class Attributes; Use `default_factory` for Mutable Dataclass Fields
+
+- **Chinese Source**: [PY-CLS-001 (禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`)](../handbook/rules/PY-CLS-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 6 · Classes, Data Models, and Composition
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to instance-level mutable state in ordinary classes and dataclasses.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Python's `@dataclass` decorator rejects bare built-in mutable defaults at class creation time, but ordinary classes allow `tags: list[str] = []` silently.
+- Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`MutableOrderDraft`) — Mutable dataclass isolates per-instance lists via `field(default_factory=list)`.
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`FinalizedOrder`) — Immutable snapshot dataclass uses `frozen=True, slots=True` and `tuple[str, ...]`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`SharedTagsBrokenOrder`) — Defines `tags: list[str] = []` on the class body so separate order instances share and corrupt one list.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_cls_001_isolated_default_factory_and_frozen_tuple_vs_shared_class_attr`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Tutorial — Class and Instance Variables](https://docs.python.org/3.15/tutorial/classes.html#class-and-instance-variables) (`python-language-reference`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — dataclasses (`default_factory` & Mutable Default Values)](https://docs.python.org/3.15/library/dataclasses.html#mutable-default-values) (`python-stdlib-docs`, verified `2026-12-16`)
+
+### PY-CLS-002 — Choose `dataclass`, `NamedTuple`, `TypedDict`, or `Protocol` by Data Role and Decoupling Needs
+
+- **Chinese Source**: [PY-CLS-002 (按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`)](../handbook/rules/PY-CLS-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 6 · Classes, Data Models, and Composition
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 when selecting Pythonic data carriers and collaborator abstractions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Selecting between dataclasses, NamedTuples, TypedDicts, and Protocols is a design trade-off that static tools cannot adjudicate beyond type consistency.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`summarize_order_value`) — Combines `Protocol` for structural decoupling, `NamedTuple` for immutable quotes, and `TypedDict` for dict-shaped boundary output.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`summarize_order_with_untyped_tuples`) — Contrast approach using raw positional tuples (`item[1] * item[2]`) and an untyped dict, which stays valid Python yet becomes brittle as fields evolve.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_cls_002_protocol_typeddict_namedtuple_role_selection`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Typing Specification — Protocols & TypedDict](https://typing.python.org/en/latest/spec/protocol.html) (`typing-spec`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — dataclasses & typing.NamedTuple](https://docs.python.org/3.15/library/dataclasses.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Pythonic Data Modeling Trade-offs](../handbook/chapters/06-classes-and-data-models.md) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-CON-001 — Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety
+
+- **Chinese Source**: [PY-CON-001 (跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证)](../handbook/rules/PY-CON-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 13 · Threads, Processes, and Shared State
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 on both standard GIL CPython and free-threaded builds whenever multiple threads share mutable business state.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`).
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can detect race conditions, insufficient lock granularity around compound invariants, lock-order deadlocks, or free-threaded C extension issues.
+- This repository's verified matrix tests standard GIL CPython (3.11.18, 3.14.11, 3.15.3); dedicated free-threaded (`3.14t`) stress testing is not executed here.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/concurrency_and_net.py`](../examples/patterns/concurrency_and_net.py) (`BoundedInventoryCounter`) — Wraps both cap validation and increment inside one `threading.Lock` critical section to uphold `max_boxes`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`UnsafeBoundedInventoryCounter`) — Unlocked check-then-act counter whose cap breach and lost update are deterministically reproduced via `threading.Barrier`.
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — threading (Lock Objects)](https://docs.python.org/3.15/library/threading.html#lock-objects) (`python-stdlib-docs`, verified `2026-12-16`)
+- [PEP 703 — Making the Global Interpreter Lock Optional in CPython & PEP 779 — Criteria for supported status for free-threaded Python](https://peps.python.org/pep-0779/) (`pep`, verified `2026-12-16`)
+
+### PY-DBT-001 — Ensure Multi-Step Database Writes Roll Back Completely on Failure and Verify Final Persisted State
+
+- **Chinese Source**: [PY-DBT-001 (多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态)](../handbook/rules/PY-DBT-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to relational database write operations spanning multiple dependent statements (such as order headers and line items) and their persistence tests.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can verify whether dependent SQL writes share a single atomic transaction, roll back cleanly on failure, or properly close `sqlite3.Connection` handles.
+- Isolated SQLite tests prove local transaction orchestration on SQLite only and must not be extrapolated as concurrency or isolation-level guarantees for PostgreSQL or MySQL.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/sqlite_transactions.py`](../examples/patterns/sqlite_transactions.py) (`save_replenishment_order_atomic`) — Uses `contextlib.closing` for deterministic closing and explicit `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` across order header and all line items, rolling back completely on any error.
+- Compliant: [`examples/patterns/sqlite_transactions.py`](../examples/patterns/sqlite_transactions.py) (`read_persisted_order_snapshot`) — Opens an independent SQLite connection to inspect final persisted rows in `orders` and `order_lines`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`save_replenishment_order_partial_commit`) — Commits after inserting the header and each line item, leaving an orphaned order header and first line persisted when the second line violates `CHECK (boxes > 0)`.
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_compliant_atomic_order_commit_persists_header_and_all_lines`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_compliant_atomic_order_rolls_back_completely_when_second_line_fails`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_counterexample_partial_commit_leaves_corrupt_orphan_rows`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_a4_primary_key_conflict_rolls_back_and_preserves_existing_order`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — sqlite3 (Controlling Transactions & Connection Context Manager)](https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute) (`python-stdlib-docs`, verified `2026-12-17`)
+- [SQLite Documentation — PRAGMA foreign_keys](https://www.sqlite.org/pragma.html#pragma_foreign_keys) (`tool-docs`, verified `2026-12-17`)
+- [Python 3.11 Standard Library — sqlite3](https://docs.python.org/3.11/library/sqlite3.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [PEP 249 — Python Database API Specification v2.0](https://peps.python.org/pep-0249/) (`pep`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Independent Connection Persistence Verification](../examples/patterns/sqlite_transactions.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-DBT-002 — Enforce Uniqueness and Idempotency via Database Constraints and Verify SQLite `PRAGMA foreign_keys` Outside Active Transactions
+
+- **Chinese Source**: [PY-DBT-002 (关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认)](../handbook/rules/PY-DBT-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to relational database persistence enforcing uniqueness, foreign keys, and idempotent write submission.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy detects silent no-op `PRAGMA foreign_keys = ON` inside active SQLite transactions or verifies database-enforced idempotency conflicts.
+- SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/sqlite_transactions.py`](../examples/patterns/sqlite_transactions.py) (`open_sqlite_foreign_keys_verified`) — Enables `PRAGMA foreign_keys = ON` outside any active transaction and reads back `1` (3.11–3.15 compatible; sibling helper covers 3.12+ PEP 249 order).
+- Compliant: [`examples/patterns/sqlite_transactions.py`](../examples/patterns/sqlite_transactions.py) (`submit_order_idempotent_sqlite`) — Enforces idempotency via DB PRIMARY KEY: identical replays return persisted state while payload mismatches raise `IdempotencyConflictError`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`enable_sqlite_fk_inside_active_tx_bug`) — Explicitly starts with foreign keys OFF and attempts to enable them inside BEGIN, leaving foreign keys disabled (`0`) and allowing orphan child inserts.
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_a1_sqlite_foreign_key_ordering_and_enforcement`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_a1_counterexample_pragma_foreign_keys_inside_active_tx_is_ignored`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_py_dbt_002_idempotent_submission_same_vs_conflicting_payload`)
+- Test: [`tests/test_rule_py_dbt_001.py`](../tests/test_rule_py_dbt_001.py) (`test_fk_enabled_cannot_be_disabled_inside_transaction`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [SQLite Documentation — PRAGMA foreign_keys & Foreign Key Support](https://www.sqlite.org/pragma.html#pragma_foreign_keys) (`tool-docs`, verified `2026-12-17`)
+- [Python 3.15 Standard Library — sqlite3 Transaction Control via `autocommit`](https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute) (`python-stdlib-docs`, verified `2026-12-17`)
+
+### PY-EXC-001 — Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors
+
+- **Chinese Source**: [PY-EXC-001 (在异常边界转换为领域异常时必须显式保留或裁决原始原因链)](../handbook/rules/PY-EXC-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 9 · Exception Handling and Error Models
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.
+
+**Tool Mappings**:
+- `ruff` (`B904`, status=`candidate`): Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
+
+**Not Covered by Static Tools**:
+- Ruff B904 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.
+- Even with Ruff B904 enabled, static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`parse_order_payload_strict`) — Translates `json.JSONDecodeError` and `ValueError` into `ReplenishmentParseError` via `raise ... from exc`, preserving explicit `__cause__`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`parse_order_payload_loses_cause`) — Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`.
+- Test: [`tests/test_rule_py_exc_001.py`](../tests/test_rule_py_exc_001.py) (`test_compliant_parse_order_payload_succeeds_for_valid_input`)
+- Test: [`tests/test_rule_py_exc_001.py`](../tests/test_rule_py_exc_001.py) (`test_compliant_translation_preserves_explicit_json_and_validation_causes`)
+- Test: [`tests/test_rule_py_exc_001.py`](../tests/test_rule_py_exc_001.py) (`test_counterexample_omits_from_clause_and_leaves_cause_none`)
+- Test: [`tests/test_rule_py_exc_001.py`](../tests/test_rule_py_exc_001.py) (`test_compliant_parser_reuses_strict_json_contract_for_duplicate_keys_and_nan`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Language Reference — The `raise` statement (Exception Chaining)](https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement) (`python-language-reference`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Exceptions (Exception context)](https://docs.python.org/3.15/library/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Explicit Exception Chaining Adjudication](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
+- [PEP 3134 — Exception Chaining and Embedded Tracebacks & PEP 409 — Suppressing exception context](https://peps.python.org/pep-0409/) (`pep`, verified `2026-12-16`)
+- [Ruff Rule B904 — raise-without-from-inside-except](https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-EXC-002 — Forbid Bare `except:` Clauses and Silent Suppression of Business Errors or Control Signals
+
+- **Chinese Source**: [PY-EXC-002 (禁止裸 `except:` 与静默吞掉业务异常或系统控制信号)](../handbook/rules/PY-EXC-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 9 · Exception Handling and Error Models
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to all exception handling, top-level boundaries, and cleanup code.
+- **Automation Coverage**: `partial` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup.
+
+**Tool Mappings**:
+- `ruff` (`E722`, status=`configured`): Ruff `E722` (`bare-except`) is already active via the existing `E7` group in root `pyproject.toml` and catches bare `except:` syntax, but does not catch explicit `except BaseException:` swallowing.
+
+**Not Covered by Static Tools**:
+- Ruff `E722` (already active via `E7` in root `pyproject.toml`) catches syntax-level bare `except:` only, not explicit `except BaseException: return 0` or overly broad `except Exception: return None`.
+- Distinguishing legitimate cleanup-and-reraise `except BaseException:` blocks from signal-swallowing bugs requires behavioral tests and code review.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/resources_and_io.py`](../examples/patterns/resources_and_io.py) (`parse_box_count_safe_errors`) — Catches only expected `ValueError` while allowing control signals and unexpected errors to propagate.
+- Violation / Counterexample: [`fixtures/violations/bare_except.py`](../fixtures/violations/bare_except.py) (`parse_boxes_bare_except_violation`) — Uses bare `except:` catching `BaseException`, caught statically by Ruff `E722`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`parse_boxes_swallowing_all_exceptions`) — Explicitly writes `except BaseException: return 0`, bypassing `E722` and silently swallowing `KeyboardInterrupt`.
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_py_exc_002_narrow_except_propagates_control_signals`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 8 — Programming Recommendations (Bare except)](https://peps.python.org/pep-0008/#programming-recommendations) (`pep`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Exceptions Hierarchy](https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Ruff Rule E722 — bare-except](https://docs.astral.sh/ruff/rules/bare-except/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-FIO-001 — Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors="ignore"`
+
+- **Chinese Source**: [PY-FIO-001 (文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误)](../handbook/rules/PY-FIO-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 11 · Files, Paths, Encoding, and Serialization
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to cross-platform text file I/O, subprocess decoding, and durable file replacement.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit.
+
+**Tool Mappings**:
+- `ruff` (`PLW1514`, status=`candidate`): In Ruff 0.17.7, `PLW1514` (`unspecified-encoding`) is a preview-only candidate rule (no effect without preview mode); combine `python -X warn_default_encoding` with cross-encoding tests.
+
+**Not Covered by Static Tools**:
+- In pinned `Ruff 0.17.7`, `PLW1514` (`unspecified-encoding`) remains preview-only (no effect without `preview = true`), so neither root `pyproject.toml` nor stable downstream templates enable it; pair `python -X warn_default_encoding` with cross-encoding tests.
+- Static checks do not prevent silent data loss via `errors='ignore'` or verify atomic replacement boundaries across filesystems and Windows file locks.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/resources_and_io.py`](../examples/patterns/resources_and_io.py) (`read_utf8_lines_strict`) — Reads text with explicit `encoding='utf-8'`, raising `UnicodeDecodeError` on corrupt bytes.
+- Compliant: [`examples/patterns/resources_and_io.py`](../examples/patterns/resources_and_io.py) (`write_text_atomic_utf8`) — Writes UTF-8 LF text into a sibling temp file and replaces via `os.replace` with failure cleanup.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`read_utf8_ignoring_errors_bug`) — Silently drops invalid UTF-8 bytes via `errors='ignore'`, masking data corruption.
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_py_fio_001_explicit_utf8_strict_and_atomic_replace`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 686 — Make UTF-8 mode default](https://peps.python.org/pep-0686/) (`pep`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — os.replace](https://docs.python.org/3.15/library/os.html#os.replace) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Ruff Rule PLW1514 — unspecified-encoding](https://docs.astral.sh/ruff/rules/unspecified-encoding/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-FUN-001 — Avoid Accidental Shared Mutable State via Default Parameter Values
+
+- **Chinese Source**: [PY-FUN-001 (避免默认参数导致意外共享可变状态)](../handbook/rules/PY-FUN-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 5 · Functions, Parameters, and Call Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to functions and methods whose omitted parameters should yield independent mutable containers.
+- **Automation Coverage**: `partial` (human review required: `True`)
+- **Source review date**: `2026-12-15`
+
+**Summary**: Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`).
+
+**Tool Mappings**:
+- `ruff` (`B006`, status=`configured`): Enabled in pyproject.toml under [tool.ruff.lint] select; tools.check_diagnostics reads this metadata directly and verifies exactly 1 B006 finding on mutable_default.py during full-fixtures scanning.
+
+**Not Covered by Static Tools**:
+- Ruff B006 ignores parameters annotated with immutable types (for example, Sequence[int] = []).
+- Mutable defaults bound via module-level variables rather than inline literals are outside B006.
+- Ruff B006 does not catch `items or []` logic bugs that break caller-supplied empty list identity.
+- Ruff marks the B006 autofix as unsafe and it must not be blindly enabled for intentional caching patterns.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`collect_box_quantities`) — Defaults to None with an explicit `is None` check, creating per-call lists while preserving identity for caller-supplied empty and non-empty lists.
+- Violation / Counterexample: [`fixtures/violations/mutable_default.py`](../fixtures/violations/mutable_default.py) (`collect_boxes_violation`) — Uses mutable default `items: list[int] = []`, causing omitted-argument calls to share and mutate the same list object.
+- Violation / Counterexample: [`fixtures/counterexamples/runtime_validation_gaps.py`](../fixtures/counterexamples/runtime_validation_gaps.py) (`collect_boxes_truthy_fallback`) — Bypasses Ruff B006 by defaulting to None, yet `items or []` treats an explicit empty list as falsy and breaks caller list identity.
+- Test: [`tests/test_rule_py_fun_001.py`](../tests/test_rule_py_fun_001.py) (`test_violation_shares_default_list_identity_and_mutates_previous_result`)
+- Test: [`tests/test_rule_py_fun_001.py`](../tests/test_rule_py_fun_001.py) (`test_compliant_omitted_calls_return_independent_lists`)
+- Test: [`tests/test_rule_py_fun_001.py`](../tests/test_rule_py_fun_001.py) (`test_compliant_explicit_empty_list_preserves_identity`)
+- Test: [`tests/test_rule_py_fun_001.py`](../tests/test_rule_py_fun_001.py) (`test_compliant_explicit_non_empty_list_mutates_in_place`)
+- Test: [`tests/test_rule_py_fun_001.py`](../tests/test_rule_py_fun_001.py) (`test_truthy_fallback_counterexample_breaks_empty_list_identity`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.11 Language Reference — Function definitions (default parameter evaluation)](https://docs.python.org/3.11/reference/compound_stmts.html#function-definitions) (`python-language-reference`, verified `2026-12-15`)
+- [Python 3.15 Language Reference — Function definitions (default parameter evaluation)](https://docs.python.org/3.15/reference/compound_stmts.html#function-definitions) (`python-language-reference`, verified `2026-12-15`)
+- [Ruff Rule B006 — mutable-parameter-default](https://docs.astral.sh/ruff/rules/mutable-parameter-default/) (`tool-docs`, verified `2026-12-15`)
+- [Google Python Style Guide — 2.12 Default Argument Values](https://google.github.io/styleguide/pyguide.html#212-default-argument-values) (`style-guide`, verified `2026-12-15`)
+
+### PY-FUN-002 — Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops
+
+- **Chinese Source**: [PY-FUN-002 (循环内构建延迟执行的闭包时必须显式捕获当次迭代值)](../handbook/rules/PY-FUN-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 5 · Functions, Parameters, and Call Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to functions and lambdas constructed inside loops or comprehensions that are invoked after the iteration advances.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).
+
+**Tool Mappings**:
+- `ruff` (`B023`, status=`candidate`): Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
+
+**Not Covered by Static Tools**:
+- Ruff B023 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.
+- Even when Ruff B023 is enabled, static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`make_sku_dispatcher`) — Uses a dedicated factory function parameter to create a per-iteration scope capturing `sku` without polluting the returned callback signature.
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`build_sku_dispatchers`) — Builds independent per-SKU deferred dispatch callbacks by invoking `make_sku_dispatcher(sku)` per iteration.
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`build_sku_dispatchers_with_partial`) — Demonstrates the equivalent `functools.partial` binding approach for top-level functions.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`build_sku_dispatchers_late_binding`) — Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU.
+- Test: [`tests/test_rule_py_fun_002.py`](../tests/test_rule_py_fun_002.py) (`test_late_binding_counterexample_all_callbacks_read_last_sku`)
+- Test: [`tests/test_rule_py_fun_002.py`](../tests/test_rule_py_fun_002.py) (`test_compliant_factory_captures_each_iteration_sku_independently`)
+- Test: [`tests/test_rule_py_fun_002.py`](../tests/test_rule_py_fun_002.py) (`test_compliant_partial_alternative_and_empty_input`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — functools.partial](https://docs.python.org/3.15/library/functools.html#functools.partial) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/) (`tool-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Prefer Factory Functions or partial Over Default-Arg Signature Leaks](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-ITR-001 — Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay
+
+- **Chinese Source**: [PY-ITR-001 (一次性迭代器不得在未明确物化或重放契约下被重复消费)](../handbook/rules/PY-ITR-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 4 · Collections, Iterators, and Generators
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to functions and pipelines accepting `Iterable`, `Iterator`, generators, or streaming file handles.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy detects when a function typed with `Iterable[T]` iterates over the same argument more than once.
+- Unit tests that pass only reusable lists completely mask silent exhaustion of generators and file iterators.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`count_and_collect_valid_skus`) — Counts total inputs and collects valid trimmed SKUs in a single pass, behaving identically for sequences, generators, and file iterators.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`count_then_collect_exhausts_iterator`) — Counts items in a first pass via `sum(1 for _ in raw_skus)` and iterates a second time to collect SKUs, silently yielding an empty list for single-pass iterators.
+- Test: [`tests/test_rule_py_itr_001.py`](../tests/test_rule_py_itr_001.py) (`test_counterexample_silently_drops_records_when_given_single_pass_iterator`)
+- Test: [`tests/test_rule_py_itr_001.py`](../tests/test_rule_py_itr_001.py) (`test_compliant_single_pass_handles_generator_and_sequence_identically`)
+- Test: [`tests/test_rule_py_itr_001.py`](../tests/test_rule_py_itr_001.py) (`test_compliant_single_pass_handles_empty_and_blank_iterators`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — Built-in Types (Iterator Types)](https://docs.python.org/3.15/library/stdtypes.html#iterator-types) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.11 Standard Library — collections.abc (Iterable vs Iterator vs Sequence)](https://docs.python.org/3.11/library/collections.abc.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Single-Pass vs Bounded Materialization vs Replay](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-LLM-001 — Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions
+
+- **Chinese Source**: [PY-LLM-001 (模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认)](../handbook/rules/PY-LLM-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 23 · AI Application Engineering
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to all applications consuming LLM structured outputs or dispatching AI tool calls.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy verifies authoritative domain lookups, candidate count conservation, or human-in-the-loop gates for high-risk tool calls.
+- Passing structural schema validation does NOT prove a SKU exists, caller authorization holds, or persistence is safe.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/data_and_ai.py`](../examples/patterns/data_and_ai.py) (`process_ai_extraction_candidates`) — Reuses strict JSON parsing, enforces candidate count conservation under explicit blank policy, checks an authoritative SKU allowlist, and flags high-risk writes for human confirmation.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`process_ai_candidates_drops_blanks_bug`) — Drops blank candidates silently when `parse_replenishment_line` returns `None`, violating count conservation and skipping SKU catalog checks.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) (`style-guide`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — AI Output Validation & Count Conservation](../examples/patterns/data_and_ai.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-MEM-001 — Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly
+
+- **Chinese Source**: [PY-MEM-001 (大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期)](../handbook/rules/PY-MEM-001.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 22 · Data Engineering, Performance, and Memory
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to data pipelines handling large record streams and services using in-process caches.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static tools cannot estimate peak memory across input volume, line size, and downstream accumulation or unbounded cache keys.
+- Memory and throughput claims must come from reproducible `tracemalloc` / `cProfile` measurements rather than fabricated figures.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/data_and_ai.py`](../examples/patterns/data_and_ai.py) (`stream_replenishment_bounded`) — Streams lines with fixed `batch_size` flushing and error callbacks so in-pipeline buffered records stay bounded by `O(batch_size)`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`accumulate_all_lines_in_memory`) — Contrast pattern: reads line-by-line yet retains every record and error in memory (`O(N)`), suitable for small CLI summaries but unsuitable for unbounded streams.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_mem_001_a5_bounded_streaming_and_cache_lifecycle`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — functools (`lru_cache` & `cached_property`)](https://docs.python.org/3.15/library/functools.html#functools.lru_cache) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — tracemalloc](https://docs.python.org/3.15/library/tracemalloc.html) (`python-stdlib-docs`, verified `2026-12-16`)
+
+### PY-MOD-001 — Avoid Uncontrolled External Side Effects at Module Import Time
+
+- **Chinese Source**: [PY-MOD-001 (公共与可复用模块在导入阶段不得产生不可控的外部副作用)](../handbook/rules/PY-MOD-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 2 · Modules, Imports, and Docstrings
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to business modules, library modules, and CLI modules imported by callers, test discovery, or multiprocessing workers.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy distinguishes pure top-level constant initialization from import-time I/O or global state mutation.
+- Import safety must be ensured via explicit entry-point separation, isolated unit tests, and code review.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`build_runtime_settings_lazy`) — Defers environment reading to an explicit function taking an injectable `Mapping` without loading business configuration during import.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`simulate_import_time_side_effect`) — Illustrates eager external I/O and global state mutation during module initialization.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_mod_001_lazy_runtime_settings_vs_import_time_side_effect`)
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_mod_001_first_import_writes_no_files`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Language Reference — The import system](https://docs.python.org/3.15/reference/import.html) (`python-language-reference`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — __main__ Top-level code environment](https://docs.python.org/3.15/library/__main__.html) (`python-stdlib-docs`, verified `2026-12-16`)
+
+### PY-MOD-002 — Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports
+
+- **Chinese Source**: [PY-MOD-002 (生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界)](../handbook/rules/PY-MOD-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 2 · Modules, Imports, and Docstrings
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Ruff's enabled `F` set includes `F403` (`star-import`) and mypy `strict` includes `no_implicit_reexport`, yet static tools cannot decide whether a package's intended public API surface in `__all__` matches business compatibility commitments.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`list_explicit_public_exports`) — Requires public modules to declare an explicit `__all__` sequence separating public symbols from imported helpers.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`inspect_public_exports_without_all`) — Shows how omitting `__all__` leaks imported helper modules (`json`, `Path`) into the implicit public namespace.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_mod_002_explicit_all_exports_boundary`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 8 — Imports & Public and Internal Interfaces](https://peps.python.org/pep-0008/#imports) (`pep`, verified `2026-12-16`)
+- [Python 3.15 Language Reference — The import statement (`__all__`)](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement) (`python-language-reference`, verified `2026-12-16`)
+- [Ruff Rule F403 — undefined-local-with-import-star](https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-NAM-001 — Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs
+
+- **Chinese Source**: [PY-NAM-001 (对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数)](../handbook/rules/PY-NAM-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 1 · Naming, Layout, and Formatting
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to public and cross-module functions carrying unit-bearing numeric parameters or multiple optional boolean/tuning switches.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can infer whether a parameter like `timeout` represents seconds or milliseconds, nor decide which optional flags should be keyword-only.
+- Public API evolution and deprecation shims require behavioral compatibility tests and code review.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`fetch_order_payload`) — Uses explicit units (`timeout_seconds`) and enforces keyword-only options via `*`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`fetch_ambiguous_positional`) — Uses opaque abbreviations (`u`, `t`, `f`) without units and accepts error-prone positional flags.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_nam_001_keyword_only_explicit_units_and_deprecation_shim`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 8 — Naming Conventions](https://peps.python.org/pep-0008/#naming-conventions) (`pep`, verified `2026-12-16`)
+- [PEP 3102 — Keyword-Only Arguments](https://peps.python.org/pep-3102/) (`pep`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Explicit Units & Keyword-Only Options](../examples/patterns/api_and_modules.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-NET-001 — Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome
+
+- **Chinese Source**: [PY-NET-001 (外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试)](../handbook/rules/PY-NET-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 15 · Networking and External Calls
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to outbound HTTP/RPC/third-party service clients and retry wrappers.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can determine whether a remote endpoint enforces idempotency keys or whether retry budgets match SLA requirements.
+- Repository tests verify policy logic with offline protocol stubs and injectable clocks; live network/TLS behavior requires integration testing.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/concurrency_and_net.py`](../examples/patterns/concurrency_and_net.py) (`submit_order_with_policy`) — Enforces per-call timeout, overall monotonic budget, no retry on permanent rejection, and pending reconciliation unless replay is safe and confirmed.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`blind_retry_on_read_timeout_bug`) — Blindly retries a non-idempotent write after `GatewayReadTimeoutError`, risking duplicate side effects.
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_net_001_timeout_budget_and_non_idempotent_read_timeout_guard`)
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_net_001_uncertainty_survives_later_failures`)
+- Test: [`tests/test_stage3_concurrency_and_net.py`](../tests/test_stage3_concurrency_and_net.py) (`test_py_net_001_reject_invalid_policy_before_dispatch`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2) (`tool-docs`, verified `2026-12-17`)
+- [Python 3.15 Standard Library — time.monotonic](https://docs.python.org/3.15/library/time.html#time.monotonic) (`python-stdlib-docs`, verified `2026-12-17`)
+
+### PY-NUM-001 — Use `Decimal` or Integer Minor Units with Explicit Contract Rounding for Money and Tax Calculations
+
+- **Chinese Source**: [PY-NUM-001 (金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略)](../handbook/rules/PY-NUM-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 12 · Time, Numbers, and Precision
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to all monetary, pricing, tax, discount, and settlement calculations.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate).
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- mypy rejects passing `float` directly to `Decimal` parameters, yet cannot catch `Decimal(0.1)` construction drift or verify whether a contract requires per-line vs aggregate rounding.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/time_and_money.py`](../examples/patterns/time_and_money.py) (`calculate_tax_per_line`) — Quantizes each line with explicit contract scale and rounding mode before summing (3 x 10.08 @ 7% -> 2.13).
+- Compliant: [`examples/patterns/time_and_money.py`](../examples/patterns/time_and_money.py) (`calculate_tax_aggregate`) — Sums line bases first then quantizes once (3 x 10.08 @ 7% -> 2.12), demonstrating that rounding granularity is a contract choice.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`calculate_tax_with_float_bug`) — Computes tax using binary `float` and built-in `round()`, introducing IEEE 754 drift and implicit rounding policy.
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_py_num_001_decimal_rounding_policies_and_float_rejection`)
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_nonfinite_timing_and_tax_parameters`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — decimal](https://docs.python.org/3.15/library/decimal.html) (`python-stdlib-docs`, verified `2026-12-17`)
+- [Python 3.15 Tutorial — Floating Point Arithmetic: Issues and Limitations](https://docs.python.org/3.15/tutorial/floatingpoint.html) (`python-language-reference`, verified `2026-12-16`)
+
+### PY-OBJ-001 — Ensure Explicit Isolation Boundaries When Copying Objects with Nested Mutable State
+
+- **Chinese Source**: [PY-OBJ-001 (复制含嵌套可变状态的业务对象时必须明确保证隔离边界)](../handbook/rules/PY-OBJ-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 3 · Object Model, Data Types, and Reference Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 whenever deriving an independent mutable copy from an object containing nested mutable containers or sub-objects.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can determine whether a shallow copy (`copy.copy`, `dict.copy`, `dataclasses.replace`) is intended to share or isolate nested mutable state.
+- `@dataclass(frozen=True)` prevents top-level attribute rebinding only and does not prevent in-place mutation of nested lists or dicts.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/core_patterns.py`](../examples/patterns/core_patterns.py) (`clone_order_draft_isolated`) — Explicitly clones the nested `lines` list, each `OrderLine` with its `tags` list, and the `notes` dict so edits to the copy never mutate the original draft.
+- Violation / Counterexample: [`fixtures/counterexamples/stage2_rule_gaps.py`](../fixtures/counterexamples/stage2_rule_gaps.py) (`clone_order_draft_shallow`) — Uses `copy.copy(draft)`, leaving nested `lines`, line items, and `notes` shared so mutations on the copy corrupt the original order draft.
+- Test: [`tests/test_rule_py_obj_001.py`](../tests/test_rule_py_obj_001.py) (`test_shallow_copy_counterexample_mutates_original_order_lines_and_notes`)
+- Test: [`tests/test_rule_py_obj_001.py`](../tests/test_rule_py_obj_001.py) (`test_compliant_isolated_clone_preserves_original_nested_state`)
+- Test: [`tests/test_rule_py_obj_001.py`](../tests/test_rule_py_obj_001.py) (`test_compliant_isolated_clone_handles_empty_draft`)
+- Test: [`tests/test_rule_py_obj_001.py`](../tests/test_rule_py_obj_001.py) (`test_intentional_shared_readonly_reference_table_and_frozen_snapshot`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — copy (Shallow and deep copy operations)](https://docs.python.org/3.15/library/copy.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.11 Standard Library — copy](https://docs.python.org/3.11/library/copy.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Language Reference — Data model (Objects, values and types)](https://docs.python.org/3.15/reference/datamodel.html#objects-values-and-types) (`python-language-reference`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Explicit Domain Cloning vs Unconditional deepcopy](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-OBJ-002 — Use `is None` / `is not None` for None Checks and Avoid Truthiness Confusion with `0` or Empty Containers
+
+- **Chinese Source**: [PY-OBJ-002 (判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器)](../handbook/rules/PY-OBJ-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 3 · Object Model, Data Types, and Reference Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to every `None` check and every boundary distinguishing omitted (`None`) from valid zero or empty values.
+- **Automation Coverage**: `partial` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs.
+
+**Tool Mappings**:
+- `ruff` (`E711`, status=`configured`): Ruff `E711` (`none-comparison`) is active via the existing `E7` selection in root `pyproject.toml`, catching `== None` / `!= None` comparisons (does not cover `x or default` truthiness bugs).
+
+**Not Covered by Static Tools**:
+- Ruff `E711` only catches explicit `== None` / `!= None` comparisons and cannot detect truthiness bugs like `limit or default_limit` that overwrite valid `0`, `""`, or `[]` values.
+- Sentinel designs distinguishing omitted arguments from explicit `None` require behavioral tests and code review.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`resolve_optional_limit`) — Uses explicit `if limit is None:` so a valid `0` limit is preserved.
+- Violation / Counterexample: [`fixtures/violations/none_comparison.py`](../fixtures/violations/none_comparison.py) (`is_missing_sku_violation`) — Uses `sku == None`, caught statically by Ruff `E711`.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`resolve_limit_truthy_bug`) — Bypasses Ruff `E711` via `limit or default_limit`, silently replacing explicit `0` with `default_limit`.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes`)
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_obj_002_overloaded_equality_does_not_mean_absence`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PEP 8 — Programming Recommendations (Comparisons to singletons like None)](https://peps.python.org/pep-0008/#programming-recommendations) (`pep`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Ruff Rule E711 — none-comparison](https://docs.astral.sh/ruff/rules/none-comparison/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-PKG-001 — Lock Reproducible Environments for Apps; Avoid Arbitrary `requires-python` Caps or Hard-Pinned Deps in Public Libraries
+
+- **Chinese Source**: [PY-PKG-001 (应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖)](../handbook/rules/PY-PKG-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 18 · Environments, Packaging, and Release
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to `pyproject.toml` metadata and lockfile strategy for both applications and publishable libraries.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- `uv lock --check` verifies lockfile parity but does not judge whether a public library imposes arbitrary `requires-python` caps or overly tight runtime pins.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/engineering_contracts.py`](../examples/patterns/engineering_contracts.py) (`audit_library_pyproject_metadata`) — Audits library `pyproject.toml` via stdlib `tomllib` for floor-only `requires-python`, non-pinned runtime deps, and SPDX license.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`accept_arbitrary_library_upper_cap`) — Blindly approves arbitrary upper caps such as `<3.15` in public library metadata, blocking downstream upgrades.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts`)
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_metadata_and_report_recognize_only_supported_evidence`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [PyPA — Dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/) (`tool-docs`, verified `2026-12-17`)
+- [Python Packaging User Guide — Writing `pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (`tool-docs`, verified `2026-12-16`)
+- [PEP 639 — Improving License Clarity with Better Package Metadata & PEP 735 — Dependency Groups](https://peps.python.org/pep-0639/) (`pep`, verified `2026-12-16`)
+- [uv Documentation — Locking and Syncing](https://docs.astral.sh/uv/concepts/projects/sync/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-RES-001 — Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles
+
+- **Chinese Source**: [PY-RES-001 (明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源)](../handbook/rules/PY-RES-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to code opening, borrowing, or composing file handles, DB connections, sockets, and context managers.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static tools cannot track resource ownership across callers or verify that borrowed streams stay open while owned handles close on exceptions.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/resources_and_io.py`](../examples/patterns/resources_and_io.py) (`count_non_empty_lines_owned`) — Uses `contextlib.ExitStack` to close self-opened files on error while keeping caller-owned `TextIO` open.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`count_lines_closes_borrowed_stream`) — Unconditionally closes a caller-borrowed stream in `finally`, breaking caller ownership.
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_py_res_001_exit_stack_preserves_borrowed_stream_and_closes_owned_file`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — contextlib (`ExitStack`, `AsyncExitStack`, `closing`)](https://docs.python.org/3.15/library/contextlib.html) (`python-stdlib-docs`, verified `2026-12-16`)
+
+### PY-SEC-001 — Fail Fast on Startup Config Validation Without Leaking Raw Values in Errors, Logs, or Default Tracebacks
+
+- **Chinese Source**: [PY-SEC-001 (启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值)](../handbook/rules/PY-SEC-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to startup configuration loaders, secret holders, and error/log redaction boundaries.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy detects secret values echoed through chained tracebacks (`from exc`), error messages, or logs.
+- `from None` suppresses default traceback formatting without erasing `__context__`, and `field(repr=False)` controls dataclass `repr` only; external boundaries must never serialize exception internals or frame locals.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/security_and_web.py`](../examples/patterns/security_and_web.py) (`load_service_config`) — Validates HTTPS base URL, required token, and finite timeout bounds upfront, raising `ConfigValidationError(...) from None` with key name and safe reason only.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`load_service_config_leaking_cause`) — Chains `from exc` on `float(raw_timeout)` failure; while `str(err)` hides the value, standard `traceback.format_exception` still exposes the raw configuration input.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_sec_001_a2_config_redaction_and_from_none_boundary`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — Built-in Exceptions (`__suppress_context__` & Exception context)](https://docs.python.org/3.15/library/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — dataclasses (`field(repr=False)`)](https://docs.python.org/3.15/library/dataclasses.html#dataclasses.field) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Config Redaction & Fail-Fast Boundary](../examples/patterns/security_and_web.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-TIM-001 — Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts
+
+- **Chinese Source**: [PY-TIM-001 (跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟)](../handbook/rules/PY-TIM-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 12 · Time, Numbers, and Precision
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.
+
+**Tool Mappings**:
+- `ruff` (`DTZ005`, status=`candidate`): Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs.
+
+**Not Covered by Static Tools**:
+- Ruff `DTZ005` (`call-datetime-now-without-tzinfo`) is recorded as a candidate rule (verified in downstream configs) and not enabled in root `pyproject.toml`.
+- Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/time_and_money.py`](../examples/patterns/time_and_money.py) (`utc_now`) — Returns timezone-aware UTC timestamps via `datetime.now(UTC)`.
+- Compliant: [`examples/patterns/time_and_money.py`](../examples/patterns/time_and_money.py) (`DeadlineBudget`) — Tracks timeout budgets via injectable `time.monotonic`, immune to wall-clock NTP jumps.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`naive_local_timestamp_bug`) — Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`compute_remaining_with_wall_clock_bug`) — Computes remaining timeout from wall-clock seconds, causing backward clock jumps to inflate deadlines.
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_py_tim_001_utc_aware_datetime_and_monotonic_deadline_budget`)
+- Test: [`tests/test_stage3_resources_time_money.py`](../tests/test_stage3_resources_time_money.py) (`test_nonfinite_timing_and_tax_parameters`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.15 Standard Library — datetime (`UTC`, `now`, `fromtimestamp`)](https://docs.python.org/3.15/library/datetime.html) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — time.monotonic](https://docs.python.org/3.15/library/time.html#time.monotonic) (`python-stdlib-docs`, verified `2026-12-17`)
+- [Ruff Rule DTZ005 — call-datetime-now-without-tzinfo](https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-TST-001 — Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing
+
+- **Chinese Source**: [PY-TST-001 (自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过)](../handbook/rules/PY-TST-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 19 · Testing and Quality Gates
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to automated test gates, CI verification scripts, and regression proof pipelines.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Vanilla `pytest` exits `0` on `--collect-only` or when `python_functions` silently hides a failing test; structured execution auditing and negative gate regressions are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/engineering_contracts.py`](../examples/patterns/engineering_contracts.py) (`verify_test_gate_evidence`) — Validates structured test execution evidence, rejecting zero execution (`--collect-only`), unexpected skips, deselections, and count mismatches.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`audit_exit_code_only_false_green`) — Relies solely on exit code `0`, producing a false green when `executed_count == 0` under `--collect-only`.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts`)
+- Test: [`tests/test_verification_guards.py`](../tests/test_verification_guards.py) (`test_pytest_audit_rejects_collect_only_and_env_addopts`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [pytest Documentation — Exit Codes & Writing Hook Functions](https://docs.pytest.org/en/stable/reference/exit-codes.html) (`tool-docs`, verified `2026-12-16`)
+- [Lingxiao Edition Engineering Decision — Anti-False-Green Audit Gate](../tools/_pytest_audit_plugin.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-TYP-001 — Calls with Statically Known Types Must Satisfy Declared Parameter Contracts
+
+- **Chinese Source**: [PY-TYP-001 (已知类型的调用应满足声明的参数契约)](../handbook/rules/PY-TYP-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 7 · Type Annotations and Public Interfaces
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to statically checked internal and public Python call sites with declared parameter annotations.
+- **Automation Coverage**: `partial` (human review required: `True`)
+- **Source review date**: `2026-12-15`
+
+**Summary**: When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation.
+
+**Tool Mappings**:
+- `mypy` (`arg-type`, status=`configured`): `arg-type` is enabled by default in mypy; tools.check_diagnostics reads this metadata directly alongside pyproject.toml strict-config verification and the separate `no-untyped-def` config probe.
+
+**Not Covered by Static Tools**:
+- Standard CPython runtime does not enforce parameter type annotations automatically.
+- Static checking loses guarantees across Any, untyped functions, dynamic dispatch, and unvalidated external deserialization boundaries (such as json.loads).
+- Static `int` annotations cannot express business value-domain invariants such as strictly positive non-bool integers.
+- mypy `arg-type` is a default error check; the separate `no-untyped-def` probe confirms `disallow_untyped_defs` but does not by itself prove every flag implied by `strict = true`, which must also be verified via config and stderr checks.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`calculate_units`) — Declares explicit `calculate_units(boxes: int) -> int` contract called with validated integers.
+- Violation / Counterexample: [`fixtures/violations/wrong_argument.py`](../fixtures/violations/wrong_argument.py) (`invoke_calculate_units_with_str`) — Passes statically typed `str` (`"3"`) to `calculate_units(boxes: int)`, triggering mypy `arg-type` while plain CPython silently evaluates `"33"`.
+- Violation / Counterexample: [`fixtures/counterexamples/runtime_validation_gaps.py`](../fixtures/counterexamples/runtime_validation_gaps.py) (`parse_boxes_relying_on_annotation_only`) — Illustrates the static-checking boundary: `json.loads` returns `Any` in typeshed, allowing malformed external inputs through mypy unless validated at runtime.
+- Test: [`tests/test_rule_py_typ_001.py`](../tests/test_rule_py_typ_001.py) (`test_compliant_calculate_units_accepts_int`)
+- Test: [`tests/test_rule_py_typ_001.py`](../tests/test_rule_py_typ_001.py) (`test_violation_runtime_repeats_string_without_type_enforcement`)
+- Test: [`tests/test_rule_py_typ_001.py`](../tests/test_rule_py_typ_001.py) (`test_annotation_only_counterexample_fails_at_json_any_boundary`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.11 Library Reference — typing (runtime does not enforce annotations)](https://docs.python.org/3.11/library/typing.html) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.15 Library Reference — typing](https://docs.python.org/3.15/library/typing.html) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python Typing Specification — Index & Meta](https://typing.python.org/en/latest/spec/index.html) (`typing-spec`, verified `2026-12-15`)
+- [PEP 484 — Type Hints](https://peps.python.org/pep-0484/) (`pep`, verified `2026-12-15`)
+- [mypy Documentation — Error codes enabled by default (arg-type)](https://mypy.readthedocs.io/en/stable/error_code_list.html) (`tool-docs`, verified `2026-12-15`)
+- [mypy Documentation — Error codes for optional checks (no-untyped-def)](https://mypy.readthedocs.io/en/stable/error_code_list2.html) (`tool-docs`, verified `2026-12-15`)
+
+### PY-TYP-002 — Annotate Unknown External Payloads as `object` and Narrow Explicitly Instead of Spreading `Any`
+
+- **Chinese Source**: [PY-TYP-002 (未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散)](../handbook/rules/PY-TYP-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 7 · Type Annotations and Public Interfaces
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to boundary functions handling JSON, configuration, or heterogeneous external payloads.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-16`
+
+**Summary**: Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- mypy `strict = true` still allows explicit `Any` annotations and `Any` returned from `json.loads` to flow into business code unless explicitly bound to `object`.
+- Behavioral tests remain necessary to verify narrowing logic correctly excludes subtleties like `bool` subclasses of `int`.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`extract_positive_box_count`) — Accepts `object`, narrows explicitly to `Mapping`, and validates `type(raw_boxes) is int` to exclude booleans and strings.
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`extract_boxes_skipping_bool_check`) — Incomplete narrowing via `isinstance(raw, int)` allows `True` to pass as `1`.
+- Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_typ_002_object_narrowing_rejects_bool_and_non_mappings`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Typing Specification — Special Types (`Any` vs `object`)](https://typing.python.org/en/latest/spec/special-types.html#any) (`typing-spec`, verified `2026-12-16`)
+- [mypy Documentation — Dynamically typed code (`Any` vs `object`)](https://mypy.readthedocs.io/en/stable/dynamic_typing.html) (`tool-docs`, verified `2026-12-16`)
+
+### PY-VAL-001 — Validate External Inputs Against Explicit Contracts Before Business Logic
+
+- **Chinese Source**: [PY-VAL-001 (外部输入进入业务逻辑前必须按契约校验)](../handbook/rules/PY-VAL-001.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 8 · Type Narrowing and Input Validation
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 at every ingestion boundary receiving untrusted external data (files, JSON, network payloads, CLI, or environment inputs).
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-15`
+
+**Summary**: Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy can verify domain input contracts such as strict positive integer bounds, boolean rejection, surrogate-free SKU rules, or protocol-specific JSON policies.
+- Code using `isinstance(value, int) and value > 0` passes both Ruff and strict mypy while silently accepting `True` at runtime.
+- Annotating values read from `json.loads` (`Any`) passes strict mypy without preventing invalid runtime payloads.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`validate_sku`) — Explicitly validates non-empty, non-blank, surrogate-free Unicode string SKUs.
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`validate_boxes`) — Explicitly validates strict built-in positive integer boxes (`type(value) is int and 1 <= value <= MAX_BOXES_PER_RECORD`), rejecting bools, zero, negatives, out-of-range integers, strings, floats, and None.
+- Compliant: [`examples/replenishment/importer.py`](../examples/replenishment/importer.py) (`parse_replenishment_line`) — Binds `json.loads` output to `object`, isolates parse-boundary failures (malformed syntax, NaN/Infinity, duplicate keys, int-digit limit, and parser RecursionError on deep nesting without claiming a uniform cross-interpreter depth cap), ignores unknown extra fields when parsed cleanly, and validates required fields before constructing a typed record.
+- Violation / Counterexample: [`fixtures/counterexamples/runtime_validation_gaps.py`](../fixtures/counterexamples/runtime_validation_gaps.py) (`parse_boxes_relying_on_annotation_only`) — Counterexample 1: trusts type annotations on external JSON payloads without validation, returning `"33"` for `"3"` and `2` for `true`.
+- Violation / Counterexample: [`fixtures/counterexamples/runtime_validation_gaps.py`](../fixtures/counterexamples/runtime_validation_gaps.py) (`parse_boxes_isinstance_int_only`) — Counterexample 2: checks only `isinstance(value, int)` and `value > 0`, silently accepting `True` because `bool` subclasses `int`.
+- Test: [`tests/test_rule_py_val_001.py`](../tests/test_rule_py_val_001.py) (`test_validate_boxes_accepts_positive_integers_including_boundary_one`)
+- Test: [`tests/test_rule_py_val_001.py`](../tests/test_rule_py_val_001.py) (`test_validate_boxes_rejects_booleans_zero_negatives_strings_floats_and_none`)
+- Test: [`tests/test_rule_py_val_001.py`](../tests/test_rule_py_val_001.py) (`test_validate_sku_accepts_non_empty_and_rejects_invalid_values`)
+- Test: [`tests/test_rule_py_val_001.py`](../tests/test_rule_py_val_001.py) (`test_counterexample_isinstance_int_silently_accepts_true`)
+- Test: [`tests/test_rule_py_val_001.py`](../tests/test_rule_py_val_001.py) (`test_counterexample_annotation_only_silently_accepts_str_and_bool`)
+- Test: [`tests/test_replenishment_importer.py`](../tests/test_replenishment_importer.py) (`test_import_mixed_jsonl_matches_expected_records_and_errors`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python 3.11 Standard Library — Built-in Functions (`bool` subclasses `int`)](https://docs.python.org/3.11/library/functions.html#bool) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.11 Standard Library — Numeric Types (`int`, `float`, `complex`) & Integer String Conversion Limit](https://docs.python.org/3.11/library/stdtypes.html#numeric-types-int-float-complex) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)](https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.15 Library Reference — typing (runtime does not enforce annotations)](https://docs.python.org/3.15/library/typing.html) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.15 Standard Library — json (parse_constant, object_pairs_hook, allow_nan)](https://docs.python.org/3.15/library/json.html) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Lingxiao Edition Engineering Decision — Replenishment Importer Input Contract](../examples/replenishment/importer.py) (`lingxiao-decision`, verified `2026-12-15`)
+
+### PY-WEB-001 — Separate Web API Schemas and Distinguish HTTP `If-Match` Precondition Failures (`412`) from Business Conflicts (`409`)
+
+- **Chinese Source**: [PY-WEB-001 (Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）)](../handbook/rules/PY-WEB-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 21 · Web APIs and Framework Practices
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 to HTTP/REST APIs handling conditional writes (`If-Match`), optimistic version conflicts, and idempotency keys.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-17`
+
+**Summary**: Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.
+- Repository tests verify HTTP decision logic with stdlib models only and do not run FastAPI/Django integration suites.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/security_and_web.py`](../examples/patterns/security_and_web.py) (`evaluate_order_update_request`) — Distinguishes failed `If-Match` (`412`, 0 writes), already-succeeded replay (`200`, 0 writes), idempotency-key mismatch (`409`), and body version conflict (`409`).
+- Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`evaluate_if_match_returns_409_bug`) — Maps a false HTTP `If-Match` precondition to `409 Conflict` and ignores the RFC 9110 already-succeeded exception.
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_web_001_a6_if_match_412_vs_already_succeeded_vs_business_409`)
+- Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_web_001_strong_lists_and_zero_write_decisions`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [RFC 9110 — HTTP Semantics (Sections 8.8.3.2 and 13.1.1 If-Match, Section 13.2.2, Section 15.5.10 409, Section 15.5.13 412)](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1) (`tool-docs`, verified `2026-12-17`)
+- [Lingxiao Edition Engineering Decision — Business Conflict 409 & Schema Separation](../handbook/chapters/21-web-apis-and-frameworks.md) (`lingxiao-decision`, verified `2026-12-16`)

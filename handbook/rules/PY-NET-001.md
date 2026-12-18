@@ -1,0 +1,251 @@
+# PY-NET-001 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试
+
+## 规则元数据
+
+```toml
+id = "PY-NET-001"
+title_zh = "外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试"
+title_en = "Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome"
+level = "mandatory"
+level_zh = "强制"
+chapter_number = 15
+chapter_zh = "第15章 网络请求与外部调用"
+chapter_en = "Chapter 15 · Networking and External Calls"
+python_scope = "Python 3.11–3.15"
+min_python = "3.11"
+max_target_python = "3.15"
+applicability_zh = "适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。"
+applicability_en = "Applies across Python 3.11–3.15 to outbound HTTP/RPC/third-party service clients and retry wrappers."
+summary_en = "Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation."
+verified_date = "2026-12-17"
+
+[automation]
+coverage = "manual"
+requires_human_review = true
+not_covered_zh = [
+  "Ruff 与 mypy 无法判断某个外部写入接口是否具备服务端幂等键保护，也无法校验整体超时预算与退避策略是否符合 SLA。",
+  "本仓库示例基于离线协议桩与可注入时钟验证策略逻辑，真实网络抖动与下游幂等协议需在集成环境中另行验证。",
+]
+not_covered_en = [
+  "Neither Ruff nor mypy can determine whether a remote endpoint enforces idempotency keys or whether retry budgets match SLA requirements.",
+  "Repository tests verify policy logic with offline protocol stubs and injectable clocks; live network/TLS behavior requires integration testing.",
+]
+
+[[examples.compliant]]
+path = "examples/patterns/concurrency_and_net.py"
+symbol = "submit_order_with_policy"
+description_zh = "结合单次超时、单调整体预算、永久错误快速失败与无幂等键读取超时即停止（返回 `unknown_pending_reconcile`）的策略包装。"
+description_en = "Enforces per-call timeout, overall monotonic budget, no retry on permanent rejection, and pending reconciliation unless replay is safe and confirmed."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/stage3_patterns.py"
+symbol = "blind_retry_on_read_timeout_bug"
+description_zh = "对无幂等键保护的写接口在 `GatewayReadTimeoutError` 后盲目自动重试，造成重复下单/重复扣款风险。"
+description_en = "Blindly retries a non-idempotent write after `GatewayReadTimeoutError`, risking duplicate side effects."
+
+[[tests]]
+path = "tests/test_stage3_concurrency_and_net.py"
+symbol = "test_py_net_001_timeout_budget_and_non_idempotent_read_timeout_guard"
+description_zh = "使用离线模拟网关与可注入时钟验证无幂等键超时停重、服务端保证幂等时安全重试、永久错误零重试及总预算熔断。"
+
+[[tests]]
+path = "tests/test_stage3_concurrency_and_net.py"
+symbol = "test_py_net_001_uncertainty_survives_later_failures"
+description_zh = "同键同载荷重放、抖动、剩余超时及未知结果保持。"
+
+[[tests]]
+path = "tests/test_stage3_concurrency_and_net.py"
+symbol = "test_py_net_001_reject_invalid_policy_before_dispatch"
+description_zh = "拒绝非法次数和非有限参数，确认未调用网关。"
+
+[[sources]]
+title = "RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)"
+url = "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2"
+kind = "tool-docs"
+verified_date = "2026-12-17"
+note_zh = "HTTP 标准严格区分安全方法、幂等方法与非幂等写方法的重放语义。"
+
+[[sources]]
+title = "Python 3.15 Standard Library — time.monotonic"
+url = "https://docs.python.org/3.15/library/time.html#time.monotonic"
+kind = "python-stdlib-docs"
+verified_date = "2026-12-17"
+note_zh = "使用单调时钟管控端到端整体截止预算。"
+```
+
+---
+
+## 规则正文
+
+**【强制】** 所有外部网络调用**必须**设置显式单次超时并受单调时钟整体超时预算（`deadline`）约束；错误重试必须区分错误类别与幂等前提：
+
+1. **永久性客户端/权限错误（如 `400`/`401`/`403`/`404`/`422`）严禁重试**；
+2. **读取超时或连接中途重置（状态未知）**：若操作不具备幂等性且未携带服务端支持的显式 `idempotency_key`，**严禁**盲目自动重试，必须返回“状态未知 / 待对账”并转入查单或人工核对流程；
+3. **有条件重试**：仅在确知本次未生效或操作幂等、剩余总预算充足且采用带抖动有限退避时允许重试。
+
+---
+
+## 设计理由
+
+1. **读取超时不代表服务端失败**：请求载荷可能已送达服务端并完成写库，只是响应回包超时；此时对非幂等 `POST` 自动重试会直接制造重复扣款或双倍订单。
+2. **防止重试放大拖垮 SLA**：无整体预算约束的“3 次重试 × 10 秒单次超时”会悄悄把接口延迟拉长到 30 秒以上并引发上游级联超时。
+
+---
+
+## 违规反例
+
+源码位置：[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py)（函数 `blind_retry_on_read_timeout_bug`）。对没有 `idempotency_key` 的写请求发生读取超时后直接循环重发。
+
+<!-- sync-code: fixtures/counterexamples/stage3_patterns.py#blind_retry_on_read_timeout_bug -->
+```python
+def blind_retry_on_read_timeout_bug(
+    gateway: OrderGateway,
+    req: SubmitOrderRequest,
+    *,
+    max_attempts: int = 3,
+) -> int:
+    """Counterexample for PY-NET-001: blindly retries non-idempotent write after timeout."""
+    attempts = 0
+    while attempts < max_attempts:
+        attempts += 1
+        try:
+            gateway.submit(req, timeout_seconds=5.0)
+            return attempts
+        except GatewayReadTimeoutError:
+            continue
+    return attempts
+```
+
+---
+
+## 合规正例
+
+网关按协议区分确知未生效、已发送但结果未知、明确拒绝与已确认成功。只有确知未生效才可按瞬时故障处理。`429`、`503` 本身不能证明写入未发生。写入结果未知后，只有服务端在整个重试窗口内保证同作用域、同键、同载荷重放，并且键符合本例非空可见 ASCII 约定，才能重复发送。后续超时、拒绝、退避或预算耗尽都保留待对账状态，直至取得权威成功回执。
+
+单次超时取配置上限和剩余预算的较小值。网关须实际执行超时，调用侧不能强制中断阻塞的同步函数。退避用非负基数加 `[0, 基数]` 的抖动，睡前和下一次发送前都检查剩余时间。零基数仅用于无需等待的受控场景。
+
+源码位置：[`examples/patterns/concurrency_and_net.py`](../../examples/patterns/concurrency_and_net.py)（函数 `submit_order_with_policy`）。
+
+<!-- sync-code: examples/patterns/concurrency_and_net.py#submit_order_with_policy -->
+```python
+def submit_order_with_policy(
+    gateway: OrderGateway,
+    req: SubmitOrderRequest,
+    *,
+    per_call_timeout_seconds: float,
+    total_budget_seconds: float,
+    max_attempts: int = 3,
+    backoff_seconds: float = 0.1,
+    server_guarantees_replay: bool = False,
+    jitter_fn: Callable[[float], float] = _jitter,
+    clock: Callable[[], float] = time.monotonic,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> SubmitOrderOutcome:
+    """Budget dispatches. The gateway must enforce each timeout and classify delivery.
+
+    PY-NET-001. The server guarantee covers the same key, scope and frozen
+    payload for the full retry window. Only a confirmed receipt clears doubt.
+    """
+    if type(max_attempts) is not int or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
+    if (
+        isinstance(per_call_timeout_seconds, bool)
+        or not math.isfinite(per_call_timeout_seconds)
+        or per_call_timeout_seconds <= 0
+    ):
+        raise ValueError("per-call timeout must be finite and positive")
+    if (
+        isinstance(backoff_seconds, bool)
+        or not math.isfinite(backoff_seconds)
+        or backoff_seconds < 0
+    ):
+        raise ValueError("backoff must be finite and non-negative")
+
+    budget = DeadlineBudget.start(total_budget_seconds, clock=clock)
+    key = req.idempotency_key
+    replay_safe = (
+        server_guarantees_replay is True
+        and isinstance(key, str)
+        and bool(key)
+        and all("!" <= ch <= "~" for ch in key)
+    )
+    attempts = 0
+    unknown = False
+    reason = "attempt limit reached"
+    while attempts < max_attempts:
+        remaining = budget.remaining_seconds()
+        if remaining <= 0:
+            reason = "deadline reached"
+            break
+        attempts += 1
+        try:
+            receipt = gateway.submit(
+                req, timeout_seconds=min(per_call_timeout_seconds, remaining)
+            )
+        except PermanentClientError:
+            if not unknown:
+                return SubmitOrderOutcome(
+                    SubmitStatus.PERMANENT_FAILURE, attempts, reason="request rejected"
+                )
+            reason = "later rejection did not resolve prior write"
+            break
+        except GatewayReadTimeoutError:
+            unknown = True
+            if not replay_safe:
+                reason = "no safe replay agreement"
+                break
+        except TransientGatewayError:
+            pass  # This attempt was not applied. Do not reset prior uncertainty.
+        else:
+            return SubmitOrderOutcome(
+                SubmitStatus.SUCCEEDED, attempts, receipt_id=receipt
+            )
+
+        if attempts == max_attempts:
+            break
+        jitter = jitter_fn(backoff_seconds)
+        delay = backoff_seconds + jitter
+        if not math.isfinite(delay) or not 0 <= jitter <= backoff_seconds:
+            reason = "invalid jitter or delay"
+            break
+        if budget.remaining_seconds() <= delay:
+            reason = "insufficient budget for backoff"
+            break
+        if delay:
+            sleep_fn(delay)
+
+    status = (
+        SubmitStatus.UNKNOWN_PENDING_RECONCILE
+        if unknown
+        else SubmitStatus.BUDGET_EXHAUSTED
+    )
+    return SubmitOrderOutcome(status, attempts, reason=reason)
+```
+
+---
+
+## 适用边界与例外
+
+1. **天然只读或具备明确幂等键协议的操作**：在整体 `deadline` 预算内，允许对 `429`（尊重 `Retry-After`）、`503` 或带同一 `idempotency_key` 的读取超时执行有限次退避抖动重试。
+
+---
+
+## 检查工具与覆盖边界
+
+- **工具映射**：`coverage = "manual"`，`requires_human_review = true`。
+
+---
+
+## 对应自动化测试
+
+- [`test_py_net_001_uncertainty_survives_later_failures`](../../tests/test_stage3_concurrency_and_net.py) 验证同键同载荷重放、抖动、剩余超时及未知结果保持。
+- [`test_py_net_001_reject_invalid_policy_before_dispatch`](../../tests/test_stage3_concurrency_and_net.py) 验证拒绝非法次数和非有限参数，确认未调用网关。
+
+- [`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py)（`test_py_net_001_timeout_budget_and_non_idempotent_read_timeout_guard`）：覆盖非幂等读取超时禁止重试、有服务端幂等保证时重试成功、永久错误零重试与总预算耗尽保护。
+
+---
+
+## 权威来源
+
+- [RFC 9110 — HTTP Semantics Section 9.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2)（`tool-docs`，核验日期：`2026-12-17`）
+- [Python 3.15 Standard Library — `time.monotonic`](https://docs.python.org/3.15/library/time.html#time.monotonic)（`python-stdlib-docs`，核验日期：`2026-12-17`）

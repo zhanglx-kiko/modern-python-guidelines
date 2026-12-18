@@ -1,0 +1,48 @@
+[project]
+name = "modern-python-guidelines"
+version = "0.0.0"
+description = "《现代 Python 开发手册（凌霄版）》第一轮可运行规范与验证工程（Unreleased）"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+# 仅声明通用源码兼容下限，不设置人为的版本上限，避免向公共库使用者传播私有工程上限策略。
+# 当前规划支持范围与实际验证的解释器版本见 handbook/version-policy.md。
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.7",
+]
+
+[tool.uv]
+# 当前仓库是开发验证用途的非发布工程，不构建也不发布分发包。
+package = false
+# uv 0.13.15 正式包含 CPython 3.11.18、3.14.11 与 3.15.3 下载元数据（早期版本如 0.12.14 仅含 3.15.0rc2）。
+required-version = ">=0.13.15"
+default-groups = ["dev"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B006"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+show_error_codes = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-ra", "--strict-markers", "--strict-config"]

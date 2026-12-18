@@ -1,0 +1,126 @@
+# Local GitHub Actions CI workflow definition for Modern Python Guidelines.
+# Status: Unreleased — authored and structurally validated locally; NOT yet executed on remote GitHub Actions runners.
+
+name: Verify Repository
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-python:
+    name: Verify (${{ matrix.os }} / Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11.18", "3.14.11", "3.15.3"]
+
+    env:
+      UV_PROJECT_ENVIRONMENT: target/ci-venv
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install locked uv (0.13.15)
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+
+      - name: Install managed CPython ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }} --no-bin --no-registry
+
+      - name: Verify lockfile and sync isolated virtualenv (Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv lock --check --python ${{ matrix.python-version }}
+          uv sync --locked --python ${{ matrix.python-version }}
+
+      - name: Run read-only verification suite (Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VENV_PY="target/ci-venv/bin/python"
+          "$VENV_PY" -m tools.generate --check
+          "$VENV_PY" -m tools.check_diagnostics
+          "$VENV_PY" -m tools.verify --expected-python "${{ matrix.python-version }}"
+          set +e
+          "$VENV_PY" -m examples.replenishment examples/data/mixed.jsonl > /dev/null
+          CLI_EXIT=$?
+          set -e
+          test "$CLI_EXIT" -eq 2
+
+      - name: Run read-only verification suite (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          uv lock --check --python ${{ matrix.python-version }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv sync --locked --python ${{ matrix.python-version }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $venvPy = 'target/ci-venv/Scripts/python.exe'
+          & $venvPy -m tools.generate --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $venvPy -m tools.check_diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $venvPy -m tools.verify --expected-python "${{ matrix.python-version }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $venvPy -m examples.replenishment examples/data/mixed.jsonl | Out-Null
+          if ($LASTEXITCODE -ne 2) {
+            Write-Error "Expected exit code 2 for mixed.jsonl, got $LASTEXITCODE"
+            exit 1
+          }
+          exit 0
+
+      - name: Check Windows step exit branches
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: target/ci-venv/Scripts/python.exe -m tools.check_windows_runner
+
+  verify-docs-site:
+    name: Build Static Docs Site (VitePress)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install uv for the standard-library site checker
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.15"
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "site/package-lock.json"
+
+      - name: Install isolated site dependencies and build
+        run: |
+          npm --prefix site ci
+          npm --prefix site run docs:build
+          test -f target/site-dist/index.html
+          test -f target/site-dist/rules/index.html
+          test -f target/site-dist/rules/PY-FUN-001.html
+          test -f target/site-dist/en/rules.html
+          uv run --no-project --python 3.14.11 python -m tools.check_site

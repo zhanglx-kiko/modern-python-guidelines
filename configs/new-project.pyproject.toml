@@ -1,0 +1,70 @@
+# Modern Python Guidelines (Lingxiao Edition) — New Application / Service Template
+# Copy this file to your downstream repository root as `pyproject.toml`
+# and customize `[project]` metadata and source package paths.
+
+[project]
+name = "replace-with-your-service-name"
+version = "0.1.0"
+description = "Replace with a concise summary of your Python application."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.7",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.13.15"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+fix = false
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.ruff.lint]
+# Zero-conflict rule set aligned with Modern Python Guidelines:
+# - E4/E7/E9/F/I: core syntax, imports, E711 (PY-OBJ-002), E722 (PY-EXC-002), F403 (PY-MOD-002)
+# - B006 (PY-FUN-001), B008, B023 (PY-FUN-002), B904 (PY-EXC-001)
+# - DTZ (PY-TIM-001); note: in Ruff 0.17.7, PLW1514 requires preview mode,
+#   so enforce explicit encoding via `python -X warn_default_encoding` & tests
+# - S301 (pickle), S602 (subprocess shell=True)
+select = [
+  "E4",
+  "E7",
+  "E9",
+  "F",
+  "I",
+  "B006",
+  "B008",
+  "B023",
+  "B904",
+  "DTZ",
+  "S301",
+  "S602",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+show_error_codes = true
+warn_unreachable = true
+pretty = false
+
+[tool.pytest.ini_options]
+# Non-packaged app/ imports must work with the pytest console script.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true

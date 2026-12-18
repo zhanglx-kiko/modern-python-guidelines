@@ -1,0 +1,3267 @@
+{
+  "schema_version": 1,
+  "project": "modern-python-guidelines",
+  "release_status": "unreleased",
+  "license": "Apache-2.0",
+  "source_of_truth": "handbook/rules",
+  "verification_note": "Static rule catalog and configuration mappings generated from handbook/rules/*.md. Dynamic runtime verification results are produced by tools.verify and recorded in execution outputs or delivery reports, never hardcoded here.",
+  "rule_count": 33,
+  "rules": [
+    {
+      "id": "PY-AGT-001",
+      "source_path": "handbook/rules/PY-AGT-001.md",
+      "title_zh": "AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界",
+      "title_en": "Verify Target Python Version and Workspace State Before Edits; Report Tested Evidence Separately from Unverified Scope",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 24,
+        "title_zh": "第24章 AI Coding Agent 协同规约",
+        "title_en": "Chapter 24 · AI Coding Agent Collaboration"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 研发仓库中所有参与编码、重构、文档更新与验收报告的 AI Coding Agent 协同工作流。",
+        "applicability_en": "Applies across Python 3.11–3.15 to AI coding agents participating in authoring, refactoring, documentation, and verification reporting."
+      },
+      "summary_en": "Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "AI Coding Agent 的指令遵守度、是否越权执行外部/Git 操作以及交付摘要是否诚实对应真实运行输出，最终必须由独立复现审核与人类负责人把关。"
+        ],
+        "not_covered_en": [
+          "Whether an AI coding agent respected authorization boundaries and reported honest verification evidence requires independent reproduction and human review."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/engineering_contracts.py",
+            "symbol": "build_verification_evidence_summary",
+            "description_zh": "根据实际执行的命令与精确正式版本自动推导未验证次版本，拒绝空命令声明与预发布版冒充正式版。",
+            "description_en": "Deterministically computes unverified minor versions from executed commands and exact final versions while rejecting pre-release tags.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "agent_infers_untested_minors_bug",
+            "description_zh": "反例：仅因 3.11 与 3.14 通过，就擅自把未实际测试的中间版本 3.12 与 3.13 推断为已验证通过。",
+            "description_en": "Falsely infers untested intermediate minors (3.12, 3.13) as verified solely because 3.11 and 3.14 passed.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts",
+          "description_zh": "验证诚实验证边界摘要准确标出未测次版本并拒绝 `3.15.0rc2` 等预发布标记。"
+        },
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_metadata_and_report_recognize_only_supported_evidence",
+          "description_zh": "版本下限、依赖标记与命令记录的判定边界。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 20 — The Zen of Python",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "显式优于隐式、面对歧义拒绝猜测的原则同样适用于人机协同工程验收。",
+          "url": "https://peps.python.org/pep-0020/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — AI Coding Agent Pre-Flight & Honest Reporting",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版 AI 协同核心约定：先读真实配置、支持范围与工作区，按候选和阶段核对证据，区分已实测与未验证项。",
+          "ref": "handbook/conventions.md"
+        }
+      ]
+    },
+    {
+      "id": "PY-ARC-001",
+      "source_path": "handbook/rules/PY-ARC-001.md",
+      "title_zh": "核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖",
+      "title_en": "Decouple Core Business Logic from CLI/Web Adapters and Infrastructure via Structured Return Values or `Protocol`",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 17,
+        "title_zh": "第17章 项目结构与模块边界",
+        "title_en": "Chapter 17 · Project Structure and Module Boundaries"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有兼具核心业务规则与 CLI / Web / 批处理入口的工程项目。",
+        "applicability_en": "Applies across Python 3.11–3.15 to projects combining domain logic with CLI, Web API, or batch entry points."
+      },
+      "summary_en": "Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查器无法衡量架构分层边界是否合理或核心模块是否被耦合到框架细节中。"
+        ],
+        "not_covered_en": [
+          "Static tools cannot evaluate whether domain boundaries stay cleanly decoupled from CLI/Web adapters."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "import_replenishment_lines",
+            "description_zh": "核心业务函数接收抽象行流并返回不可变结构化 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 CLI 参数耦合。",
+            "description_en": "Pure domain importer consumes an iterable of lines and returns a typed `ImportReport` with zero `print`/`sys.exit` coupling.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "monolithic_import_prints_directly",
+            "description_zh": "对照反例：把解析校验与面向终端的文本拼接混在一起，导致上层 API 或统计调用方不得不反向解析文本行。",
+            "description_en": "Couples domain parsing directly to terminal-formatted output lines, obstructing reuse by APIs or structured callers.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts",
+          "description_zh": "对比验证结构化 `ImportReport` 返回值与耦合文本拼接实现的调用差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Packaging User Guide — src layout vs flat layout",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明项目布局应匹配分发形态与可测试性目标，而非机械套用单一模板。",
+          "url": "https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Library Core & Thin CLI/Web Adapter Separation",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版推荐架构：业务核与薄入口分层，不引入无意义的 Java 式空壳接口与深层目录。",
+          "ref": "examples/replenishment/__main__.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-ASY-001",
+      "source_path": "handbook/rules/PY-ASY-001.md",
+      "title_zh": "异步任务被取消时必须完成必要资源清理并允许取消向上传播",
+      "title_en": "Complete Necessary Cleanup and Propagate Cancellation When Async Tasks Are Cancelled",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 14,
+        "title_zh": "第14章 异步编程与结构化并发",
+        "title_en": "Chapter 14 · Async Programming and Structured Concurrency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有运行在 `asyncio` 事件循环、`asyncio.TaskGroup` 或 `asyncio.timeout` 内的协程与异步资源管理逻辑。",
+        "applicability_en": "Applies across Python 3.11–3.15 to coroutines and async resource handlers executing under `asyncio`, `asyncio.TaskGroup`, or `asyncio.timeout`."
+      },
+      "summary_en": "Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法验证异步协程在被取消时是否真正释放了资源槽位，也无法可靠阻止通过返回默认值或宽泛 `except BaseException:` 静默吞掉 `asyncio.CancelledError`。",
+          "异步取消行为与 `TaskGroup` 联动必须依赖基于确定性同步原语（如 `asyncio.Event`）的真实事件循环测试验证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy verifies that async coroutines release acquired resources on cancellation or refrain from swallowing `asyncio.CancelledError` via fallback returns.",
+          "Cancellation propagation and `TaskGroup` interaction must be verified with deterministic event-loop tests using primitives such as `asyncio.Event`."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/async_cancellation.py",
+            "symbol": "run_cancellable_batch_step",
+            "description_zh": "获取资源槽位并经 `asyncio.Event` 确定性等待；取消时在 `finally` 释放资源并原样重新抛出 `asyncio.CancelledError`。",
+            "description_en": "Acquires a tracked slot, waits deterministically via `asyncio.Event`, releases the slot in `finally`, and re-raises `asyncio.CancelledError`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "run_swallowing_cancellation",
+            "description_zh": "捕获 `asyncio.CancelledError` 后返回降级字符串而未重新抛出，导致任务错误呈现为正常完成（`task.cancelled() is False`）。",
+            "description_en": "Catches `asyncio.CancelledError` and returns a fallback string without re-raising, causing the task to report `task.cancelled() is False`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_compliant_cancellation_runs_cleanup_and_propagates_cancelled_error",
+          "description_zh": "确定性验证任务进入等待后取消：资源清理被执行、`active_slots == 0` 且 `CancelledError` 正确传播。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_compliant_task_group_cancels_sibling_cleanly_on_error",
+          "description_zh": "验证 `asyncio.TaskGroup` 兄弟任务失败时，等待任务被干净取消、释放资源且无遗留任务。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_compliant_normal_completion_path_succeeds_and_releases_slot",
+          "description_zh": "验证无取消的正常完成路径返回预期结果并释放资源。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_counterexample_swallowing_cancellation_hides_cancelled_state",
+          "description_zh": "对比验证吞掉 `CancelledError` 的反例破坏 `task.cancelled()` 状态。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_a3_swallowing_cancellation_inside_task_group_still_exits_but_distorts_state",
+          "description_zh": "验证反例在 TaskGroup 兄弟失败时虽能退出并抛出 ExceptionGroup，但被吞取消的子任务错误表现为正常返回（`cancelled() == False`）。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_a3_cancelling_single_task_in_task_group_lets_sibling_finish",
+          "description_zh": "验证单独取消 TaskGroup 中的一个子任务不会误取消正常兄弟任务。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract",
+          "description_zh": "验证吞掉取消会破坏 `asyncio.timeout` 契约，使调用方收到降级返回值而非 `TimeoutError`。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — asyncio Coroutines and Tasks (Task Cancellation & TaskGroup)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方明确指出 `TaskGroup` 与 `asyncio.timeout` 内部依赖取消机制，吞掉 `CancelledError` 会破坏结构化并发正确性。",
+          "url": "https://docs.python.org/3.15/library/asyncio-task.html#task-cancellation"
+        },
+        {
+          "title": "Python 3.11 Standard Library — asyncio Coroutines and Tasks",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "确认 Python 3.11 引入 `TaskGroup` 与 `timeout` 并沿用 `CancelledError` 继承自 `BaseException` 的传播语义。",
+          "url": "https://docs.python.org/3.11/library/asyncio-task.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-ASY-002",
+      "source_path": "handbook/rules/PY-ASY-002.md",
+      "title_zh": "异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞",
+      "title_en": "Bound Both Active Concurrency and Created Task Count in Async Batches; Avoid Event-Loop Blocking",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 14,
+        "title_zh": "第14章 异步编程与结构化并发",
+        "title_en": "Chapter 14 · Async Programming and Structured Concurrency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下需要对大批量或流式输入发起异步并发处理的 `asyncio` 任务管道。",
+        "applicability_en": "Applies across Python 3.11–3.15 to `asyncio` pipelines processing large or streaming batches concurrently."
+      },
+      "summary_en": "Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N).",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断异步批处理是否一次性创建了数十万个待调度 `Task` 对象，也无法全面识别间接调用同步阻塞 I/O 的路径。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can detect unbounded task pre-allocation or indirect synchronous blocking I/O inside `async def` call chains."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/concurrency_and_net.py",
+            "symbol": "run_bounded_async_batch",
+            "description_zh": "以固定数量 Worker 消费有界 `asyncio.Queue` 并由 `TaskGroup` 管理取消与清理，同时限制在途并发数与已创建任务数。",
+            "description_en": "Uses a fixed worker pool consuming a bounded `asyncio.Queue` inside `TaskGroup`, bounding both active concurrency and task allocation.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "run_unbounded_task_fanout",
+            "description_zh": "对照反例：仅套 `Semaphore` 却循环预先为全部 N 个元素创建 N 个任务，面对百万级流式输入时任务对象本身会撑爆内存。",
+            "description_en": "Applies `Semaphore` while still pre-creating all N tasks upfront, which exhausts memory on large streams.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_asy_002_bounded_worker_queue_limits_both_concurrency_and_task_count",
+          "description_zh": "验证固定工作池同时将峰值并发与工作任务数严格限制为 `max_concurrency`，对比预先创建全部任务的差异。"
+        },
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_asy_002_cancel_or_fault_drains_pool",
+          "description_zh": "消费者取消、批次取消与普通失败均收回任务。"
+        },
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_gather_returns_distinct_failure_and_control_results",
+          "description_zh": "区分 gather 的成功、普通异常与取消结果。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 — asyncio queues",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "有限容量的队列满时 put 等待可用空间。",
+          "url": "https://docs.python.org/3.15/library/asyncio-queue.html"
+        },
+        {
+          "title": "Python 3.15 Standard Library — asyncio Synchronization Primitives (`Semaphore`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "官方文档明确 `Semaphore` 控制进入临界区的并发数，而流控背压需配合有界队列或固定工作池控制任务总量。",
+          "url": "https://docs.python.org/3.15/library/asyncio-sync.html#asyncio.Semaphore"
+        },
+        {
+          "title": "Python 3.15 Standard Library — asyncio TaskGroup",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "结构化并发 `TaskGroup` 保证退出块前所有工作协程均已完成或清理。",
+          "url": "https://docs.python.org/3.15/library/asyncio-task.html#task-groups"
+        }
+      ]
+    },
+    {
+      "id": "PY-CLS-001",
+      "source_path": "handbook/rules/PY-CLS-001.md",
+      "title_zh": "禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`",
+      "title_en": "Never Share Mutable Objects as Class Attributes; Use `default_factory` for Mutable Dataclass Fields",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 6,
+        "title_zh": "第6章 类、数据模型与组合设计",
+        "title_en": "Chapter 6 · Classes, Data Models, and Composition"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有普通类及 `dataclass` 领域模型中的实例级状态初始化。",
+        "applicability_en": "Applies across Python 3.11–3.15 to instance-level mutable state in ordinary classes and dataclasses."
+      },
+      "summary_en": "Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Python `dataclasses` 运行期仅会拒绝直接把内置不可哈希容器（如 `[]`/`{}`）写成字段默认值，不会阻止普通类体中写 `tags: list[str] = []`。",
+          "Ruff 基线规则与 mypy `strict = true` 均允许普通类上的 `tags: list[str] = []` 合法通过，必须依靠测试与评审防范跨实例污染。"
+        ],
+        "not_covered_en": [
+          "Python's `@dataclass` decorator rejects bare built-in mutable defaults at class creation time, but ordinary classes allow `tags: list[str] = []` silently.",
+          "Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "MutableOrderDraft",
+            "description_zh": "可变数据类使用 `field(default_factory=list)` 为每个实例创建独立列表。",
+            "description_en": "Mutable dataclass isolates per-instance lists via `field(default_factory=list)`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "FinalizedOrder",
+            "description_zh": "只读快照数据类采用 `frozen=True, slots=True` 与不可变 `tuple[str, ...]`，杜绝嵌套可变共享。",
+            "description_en": "Immutable snapshot dataclass uses `frozen=True, slots=True` and `tuple[str, ...]`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "SharedTagsBrokenOrder",
+            "description_zh": "在普通类体中声明 `tags: list[str] = []`，导致不同订单实例共享并互相篡改同一标签列表。",
+            "description_en": "Defines `tags: list[str] = []` on the class body so separate order instances share and corrupt one list.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_cls_001_isolated_default_factory_and_frozen_tuple_vs_shared_class_attr",
+          "description_zh": "对比验证普通类可变类属性污染兄弟实例，以及 `default_factory` 与不可变快照的隔离效果。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Tutorial — Class and Instance Variables",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方明确指出将可变列表定义为类变量会导致所有实例共享同一个列表对象。",
+          "url": "https://docs.python.org/3.15/tutorial/classes.html#class-and-instance-variables"
+        },
+        {
+          "title": "Python 3.15 Standard Library — dataclasses (`default_factory` & Mutable Default Values)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "说明 `dataclass` 必须通过 `field(default_factory=...)` 构造可变字段默认值，并明确 `frozen=True` 仅保护顶层重绑定。",
+          "url": "https://docs.python.org/3.15/library/dataclasses.html#mutable-default-values"
+        }
+      ]
+    },
+    {
+      "id": "PY-CLS-002",
+      "source_path": "handbook/rules/PY-CLS-002.md",
+      "title_zh": "按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`",
+      "title_en": "Choose `dataclass`, `NamedTuple`, `TypedDict`, or `Protocol` by Data Role and Decoupling Needs",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 6,
+        "title_zh": "第6章 类、数据模型与组合设计",
+        "title_en": "Chapter 6 · Classes, Data Models, and Composition"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下领域数据模型、JSON 边界适配器与协作者接口抽象的架构选型。",
+        "applicability_en": "Applies across Python 3.11–3.15 when selecting Pythonic data carriers and collaborator abstractions."
+      },
+      "summary_en": "Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "数据模型与抽象层次选型属于架构权衡，静态检查器仅能验证所选结构的类型一致性，无法判定抽象是否过度或载体是否贴合业务演进。"
+        ],
+        "not_covered_en": [
+          "Selecting between dataclasses, NamedTuples, TypedDicts, and Protocols is a design trade-off that static tools cannot adjudicate beyond type consistency."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "summarize_order_value",
+            "description_zh": "结合 `Protocol` 解耦价格查询、`NamedTuple` 表达轻量不可变报价、`TypedDict` 描述边界字典输出。",
+            "description_en": "Combines `Protocol` for structural decoupling, `NamedTuple` for immutable quotes, and `TypedDict` for dict-shaped boundary output.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "summarize_order_with_untyped_tuples",
+            "description_zh": "对照方案：以位置下标访问无具名原始三元组并返回宽泛字典，字段增长后可读性与演进安全性明显下降（属合法 Python 语法但非复杂业务首选）。",
+            "description_en": "Contrast approach using raw positional tuples (`item[1] * item[2]`) and an untyped dict, which stays valid Python yet becomes brittle as fields evolve.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_cls_002_protocol_typeddict_namedtuple_role_selection",
+          "description_zh": "验证结构化 `Protocol` 与轻量值载体无须强制基类继承即可完成业务汇总与测试替身注入。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Typing Specification — Protocols & TypedDict",
+          "kind": "typing-spec",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方 Typing Specification 定义结构化子类型 `Protocol` 契约。",
+          "url": "https://typing.python.org/en/latest/spec/protocol.html"
+        },
+        {
+          "title": "Python 3.15 Standard Library — dataclasses & typing.NamedTuple",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "标准库提供轻量数据类与具名元组机制，避免手写样板。",
+          "url": "https://docs.python.org/3.15/library/dataclasses.html"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Pythonic Data Modeling Trade-offs",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版参考指南：按实际职责选用 Python 原生数据模型，拒绝机械照搬 Java 多层接口与实现后缀。",
+          "ref": "handbook/chapters/06-classes-and-data-models.md"
+        }
+      ]
+    },
+    {
+      "id": "PY-CON-001",
+      "source_path": "handbook/rules/PY-CON-001.md",
+      "title_zh": "跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证",
+      "title_en": "Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 13,
+        "title_zh": "第13章 线程、进程与共享状态",
+        "title_en": "Chapter 13 · Threads, Processes, and Shared State"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下常规带 GIL CPython 与自由线程构建（3.13+ 实验 / 3.14+ 官方支持）的所有多线程共享可变状态。",
+        "applicability_en": "Applies across Python 3.11–3.15 on both standard GIL CPython and free-threaded builds whenever multiple threads share mutable business state."
+      },
+      "summary_en": "Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`).",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法检测竞态条件、锁粒度是否覆盖完整业务不变量、锁顺序死锁或自由线程 C 扩展兼容性。",
+          "本仓库实测环境为常规带 GIL 的 CPython 3.11.18 / 3.14.11 / 3.15.3，自由线程构建（如 3.14t）尚未执行专项压测。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can detect race conditions, insufficient lock granularity around compound invariants, lock-order deadlocks, or free-threaded C extension issues.",
+          "This repository's verified matrix tests standard GIL CPython (3.11.18, 3.14.11, 3.15.3); dedicated free-threaded (`3.14t`) stress testing is not executed here."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/concurrency_and_net.py",
+            "symbol": "BoundedInventoryCounter",
+            "description_zh": "在单把 `threading.Lock` 临界区内原子完成“校验上限 + 扣减/预留累加”，严格守住 `max_boxes` 业务不变量。",
+            "description_en": "Wraps both cap validation and increment inside one `threading.Lock` critical section to uphold `max_boxes`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "UnsafeBoundedInventoryCounter",
+            "description_zh": "未加锁的检查-后更新操作：借助 `threading.Barrier` 确定性交错即可复现两线程同时越过上限并丢失更新。",
+            "description_en": "Unlocked check-then-act counter whose cap breach and lost update are deterministically reproduced via `threading.Barrier`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots",
+          "description_zh": "使用 `threading.Barrier` 确定性验证无锁反例超卖并丢更新，而加锁正例严格只放行一次且最终值准确。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — threading (Lock Objects)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "标准库提供 `threading.Lock` 配合 `with` 上下文管理器保障临界区互斥与异常释放。",
+          "url": "https://docs.python.org/3.15/library/threading.html#lock-objects"
+        },
+        {
+          "title": "PEP 703 — Making the Global Interpreter Lock Optional in CPython & PEP 779 — Criteria for supported status for free-threaded Python",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 703（Final，Python 3.13）与 PEP 779（Final，Python 3.14）正式确立自由线程 CPython 支持，进一步消除了对 GIL 隐式串行化的侥幸空间。",
+          "url": "https://peps.python.org/pep-0779/"
+        }
+      ]
+    },
+    {
+      "id": "PY-DBT-001",
+      "source_path": "handbook/rules/PY-DBT-001.md",
+      "title_zh": "多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态",
+      "title_en": "Ensure Multi-Step Database Writes Roll Back Completely on Failure and Verify Final Persisted State",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 16,
+        "title_zh": "第16章 数据库、事务与缓存一致性",
+        "title_en": "Chapter 16 · Databases, Transactions, and Cache Consistency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有包含多条关联写入（如主表与明细表）的关系型数据库持久化用例与事务集成测试。",
+        "applicability_en": "Applies across Python 3.11–3.15 to relational database write operations spanning multiple dependent statements (such as order headers and line items) and their persistence tests."
+      },
+      "summary_en": "Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断多步 SQL 写入是否落在同一原子事务中、是否在失败路径正确执行 ROLLBACK，也无法发现 `with sqlite3.connect(...)` 遗漏关闭连接的问题。",
+          "隔离临时 SQLite 测试仅证明当前事务编排逻辑在 SQLite 下的持久化原子性，不能替代 PostgreSQL / MySQL 生产数据库上的并发锁、隔离级别与外键/迁移集成验证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can verify whether dependent SQL writes share a single atomic transaction, roll back cleanly on failure, or properly close `sqlite3.Connection` handles.",
+          "Isolated SQLite tests prove local transaction orchestration on SQLite only and must not be extrapolated as concurrency or isolation-level guarantees for PostgreSQL or MySQL."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "save_replenishment_order_atomic",
+            "description_zh": "以 `contextlib.closing` 确保连接释放，在显式 `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` 原子事务内写入订单主记录与全部明细，任一步失败即整笔回滚。",
+            "description_en": "Uses `contextlib.closing` for deterministic closing and explicit `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` across order header and all line items, rolling back completely on any error.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "read_persisted_order_snapshot",
+            "description_zh": "新开一条独立 SQLite 连接读取订单主表与明细表的最终落盘状态，避免在原连接内自证清白。",
+            "description_en": "Opens an independent SQLite connection to inspect final persisted rows in `orders` and `order_lines`.",
+            "sync_in_doc": false
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "save_replenishment_order_partial_commit",
+            "description_zh": "写入订单主表后立即提交，随后逐条提交明细；当第二条明细违反 `CHECK (boxes > 0)` 时，数据库永久残留半完成孤儿订单与第一条明细。",
+            "description_en": "Commits after inserting the header and each line item, leaving an orphaned order header and first line persisted when the second line violates `CHECK (boxes > 0)`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_compliant_atomic_order_commit_persists_header_and_all_lines",
+          "description_zh": "验证正常事务提交后，独立连接能读到完整订单主表与全部明细。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_compliant_atomic_order_rolls_back_completely_when_second_line_fails",
+          "description_zh": "验证第二条明细失败后整笔事务回滚，独立连接读到 0 行残留，且资源释放后相同订单号可重新正常写入。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_counterexample_partial_commit_leaves_corrupt_orphan_rows",
+          "description_zh": "对比验证提前分步提交的反例在失败后向磁盘残留孤儿主记录与部分明细。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_a4_primary_key_conflict_rolls_back_and_preserves_existing_order",
+          "description_zh": "验证真实主键冲突场景回滚后，独立连接核对原订单头与原明细均未被修改或插入重复行。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — sqlite3 (Controlling Transactions & Connection Context Manager)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "官方明确说明 `with conn:` 仅管理提交/回滚而不关闭连接，且 Python 3.12+ 以 `autocommit=False` 建连后会立即进入活动事务，修改 `PRAGMA foreign_keys` 必须在无活动事务时执行。",
+          "url": "https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute"
+        },
+        {
+          "title": "SQLite Documentation — PRAGMA foreign_keys",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "SQLite 官方明确指出在事务内部执行 `PRAGMA foreign_keys` 无效，且不能假设不同构建的默认开启状态一致。",
+          "url": "https://www.sqlite.org/pragma.html#pragma_foreign_keys"
+        },
+        {
+          "title": "Python 3.11 Standard Library — sqlite3",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "确认 Python 3.11 通过 `isolation_level=None` 配合显式 `BEGIN`/`COMMIT`/`ROLLBACK` 可获得跨 3.11–3.15 一致的显式事务语义。",
+          "url": "https://docs.python.org/3.11/library/sqlite3.html"
+        },
+        {
+          "title": "PEP 249 — Python Database API Specification v2.0",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "Python 关系型数据库驱动的标准事务接口契约（`commit` / `rollback` / `close`）。",
+          "url": "https://peps.python.org/pep-0249/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Independent Connection Persistence Verification",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程决策：事务提交与回滚测试必须使用独立连接读取最终落盘状态，且明确区分本地 SQLite 样板验证与生产数据库差异。",
+          "ref": "examples/patterns/sqlite_transactions.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-DBT-002",
+      "source_path": "handbook/rules/PY-DBT-002.md",
+      "title_zh": "关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认",
+      "title_en": "Enforce Uniqueness and Idempotency via Database Constraints and Verify SQLite `PRAGMA foreign_keys` Outside Active Transactions",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 16,
+        "title_zh": "第16章 数据库、事务与缓存一致性",
+        "title_en": "Chapter 16 · Databases, Transactions, and Cache Consistency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下依赖关系型数据库维护唯一性、外键参照完整性与重复提交幂等裁决的持久化层。",
+        "applicability_en": "Applies across Python 3.11–3.15 to relational database persistence enforcing uniqueness, foreign keys, and idempotent write submission."
+      },
+      "summary_en": "Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法检测 `PRAGMA foreign_keys = ON` 是否在活动事务内静默失效，也无法验证数据库唯一约束和同键异参冲突是否按协议拒绝。",
+          "SQLite 样板验证仅证明 SQLite 行为，不能外推为 PostgreSQL 或 MySQL 的锁与隔离保证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy detects silent no-op `PRAGMA foreign_keys = ON` inside active SQLite transactions or verifies database-enforced idempotency conflicts.",
+          "SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "open_sqlite_foreign_keys_verified",
+            "description_zh": "在无活动事务状态下执行 `PRAGMA foreign_keys = ON` 并读回验证等于 `1`（兼容 Python 3.11–3.15；同文件另提供 3.12+ 的 `open_sqlite_pep249_with_foreign_keys`）。",
+            "description_en": "Enables `PRAGMA foreign_keys = ON` outside any active transaction and reads back `1` (3.11–3.15 compatible; sibling helper covers 3.12+ PEP 249 order).",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "submit_order_idempotent_sqlite",
+            "description_zh": "依赖数据库主键约束裁决重复提交：同键同参幂等返回既有结果，同键异参抛出 `IdempotencyConflictError` 且不改写原数据。",
+            "description_en": "Enforces idempotency via DB PRIMARY KEY: identical replays return persisted state while payload mismatches raise `IdempotencyConflictError`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "enable_sqlite_fk_inside_active_tx_bug",
+            "description_zh": "在事务外显式关闭外键，进入事务后才执行 `PRAGMA foreign_keys = ON`，导致 SQLite 静默忽略并放行孤儿子行写入。",
+            "description_en": "Explicitly starts with foreign keys OFF and attempts to enable them inside BEGIN, leaving foreign keys disabled (`0`) and allowing orphan child inserts.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_a1_sqlite_foreign_key_ordering_and_enforcement",
+          "description_zh": "验证无活动事务开启外键并读回 1、拒绝孤儿子行（`SQLITE_CONSTRAINT_FOREIGNKEY`）、3.12+ 正确顺序及连接显式关闭证明。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_a1_counterexample_pragma_foreign_keys_inside_active_tx_is_ignored",
+          "description_zh": "从显式 OFF 开始，复现活动事务内执行 `PRAGMA foreign_keys = ON` 静默失效（读回 0）且孤儿子行被写入的反例。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_py_dbt_002_idempotent_submission_same_vs_conflicting_payload",
+          "description_zh": "验证数据库主键兜底下的同键同参幂等重放与同键异参冲突拒绝。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_fk_enabled_cannot_be_disabled_inside_transaction",
+          "description_zh": "事务外先启用外键，事务内关闭无效，孤儿行被拒。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "SQLite Documentation — PRAGMA foreign_keys & Foreign Key Support",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "SQLite 官方明确规定 `PRAGMA foreign_keys` 在事务内执行无效果，且不能假设所有 SQLite 构建默认值相同。",
+          "url": "https://www.sqlite.org/pragma.html#pragma_foreign_keys"
+        },
+        {
+          "title": "Python 3.15 Standard Library — sqlite3 Transaction Control via `autocommit`",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "官方说明 Python 3.12+ 以 `autocommit=False` 建连即打开事务（`in_transaction == True`），开启外键须先于该事务完成。",
+          "url": "https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute"
+        }
+      ]
+    },
+    {
+      "id": "PY-EXC-001",
+      "source_path": "handbook/rules/PY-EXC-001.md",
+      "title_zh": "在异常边界转换为领域异常时必须显式保留或裁决原始原因链",
+      "title_en": "Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 9,
+        "title_zh": "第9章 异常处理与错误模型",
+        "title_en": "Chapter 9 · Exception Handling and Error Models"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有在 `except` 处理器内将底层异常转换为领域异常或公共接口异常的边界模块。",
+        "applicability_en": "Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks."
+      },
+      "summary_en": "When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "B904"
+            ],
+            "config_status": "candidate",
+            "scope_note_zh": "Ruff 0.17.7 提供候选规则 B904（raise-without-from-inside-except），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。",
+            "scope_note_en": "Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.",
+            "diagnostic_fixture": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "diagnostic_symbol": "parse_order_payload_loses_cause"
+          }
+        ],
+        "not_covered_zh": [
+          "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B904（已记录为候选规则），故当前通过行为测试与人工评审把关。",
+          "即便启用 Ruff B904，静态工具只能检测语法上是否缺少 `from` 子句，无法判断业务边界应选 `from exc` 还是脱敏用的 `from None`，也无法验证领域异常携带的上下文是否准确且无凭据泄漏。"
+        ],
+        "not_covered_en": [
+          "Ruff B904 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
+          "Even with Ruff B904 enabled, static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "parse_order_payload_strict",
+            "description_zh": "在 `except` 中将底层 `json.JSONDecodeError` 与 `ValueError` 通过 `raise ReplenishmentParseError(...) from exc` 转换为领域异常，显式保留 `__cause__`。",
+            "description_en": "Translates `json.JSONDecodeError` and `ValueError` into `ReplenishmentParseError` via `raise ... from exc`, preserving explicit `__cause__`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "parse_order_payload_loses_cause",
+            "description_zh": "在 `except` 块内直接 `raise ReplenishmentParseError(...)` 而省略 `from exc`，导致领域异常的 `__cause__` 为 `None`。",
+            "description_en": "Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_exc_001.py",
+          "symbol": "test_compliant_parse_order_payload_succeeds_for_valid_input",
+          "description_zh": "验证合规解析器在合法 JSON 载荷下正常返回强类型结果。"
+        },
+        {
+          "path": "tests/test_rule_py_exc_001.py",
+          "symbol": "test_compliant_translation_preserves_explicit_json_and_validation_causes",
+          "description_zh": "验证合规异常转换同时保留领域异常属性、精确 `__cause__` 类型及 `__suppress_context__ == True`。"
+        },
+        {
+          "path": "tests/test_rule_py_exc_001.py",
+          "symbol": "test_counterexample_omits_from_clause_and_leaves_cause_none",
+          "description_zh": "对比验证省略 `from` 子句的反例将 `__cause__` 置为 `None`，仅留隐式 `__context__`。"
+        },
+        {
+          "path": "tests/test_rule_py_exc_001.py",
+          "symbol": "test_compliant_parser_reuses_strict_json_contract_for_duplicate_keys_and_nan",
+          "description_zh": "验证 `parse_order_payload_strict` 复用与补货单主导入器一致的严格 JSON 契约，拒绝重复键与 NaN 并保留 `__cause__`。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Language Reference — The `raise` statement (Exception Chaining)",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方语言参考定义 `raise ... from exc` 设置 `__cause__` 与 `raise ... from None` 抑制默认 `__context__` 展示的语义（不删除 `__context__` 属性）。",
+          "url": "https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement"
+        },
+        {
+          "title": "Python 3.15 Standard Library — Built-in Exceptions (Exception context)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明隐式异常链（`__context__`）仅表示在处理一个异常期间抛出了另一个异常；显式裁决 `from exc` / `from None` 属于凌霄版工程约定。",
+          "url": "https://docs.python.org/3.15/library/exceptions.html#exception-context"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Explicit Exception Chaining Adjudication",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程决定：在异常转换边界强制显式裁决 `from exc` 或 `from None`，避免与隐式上下文混淆。",
+          "ref": "examples/patterns/core_patterns.py"
+        },
+        {
+          "title": "PEP 3134 — Exception Chaining and Embedded Tracebacks & PEP 409 — Suppressing exception context",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 3134（Final，3.0）与 PEP 409（Final，3.3）确立了显式原因链与显式上下文抑制的双轨模型。",
+          "url": "https://peps.python.org/pep-0409/"
+        },
+        {
+          "title": "Ruff Rule B904 — raise-without-from-inside-except",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实候选静态检查覆盖范围。",
+          "url": "https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/"
+        }
+      ]
+    },
+    {
+      "id": "PY-EXC-002",
+      "source_path": "handbook/rules/PY-EXC-002.md",
+      "title_zh": "禁止裸 `except:` 与静默吞掉业务异常或系统控制信号",
+      "title_en": "Forbid Bare `except:` Clauses and Silent Suppression of Business Errors or Control Signals",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 9,
+        "title_zh": "第9章 异常处理与错误模型",
+        "title_en": "Chapter 9 · Exception Handling and Error Models"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有业务异常处理、边界兜底与资源清理代码。",
+        "applicability_en": "Applies across Python 3.11–3.15 to all exception handling, top-level boundaries, and cleanup code."
+      },
+      "summary_en": "Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "partial",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "E722"
+            ],
+            "config_status": "configured",
+            "scope_note_zh": "Ruff `E722`（`bare-except`）已由根仓库既有 `pyproject.toml` 中的 `E7` 规则组启用（非新增配置），可精确拦截语法上的裸 `except:`，不覆盖显式 `except BaseException:` 吞错。",
+            "scope_note_en": "Ruff `E722` (`bare-except`) is already active via the existing `E7` group in root `pyproject.toml` and catches bare `except:` syntax, but does not catch explicit `except BaseException:` swallowing.",
+            "diagnostic_fixture": "fixtures/violations/bare_except.py",
+            "diagnostic_symbol": "parse_boxes_bare_except_violation",
+            "diagnostic_location": "bare_except",
+            "expected_count": 1
+          }
+        ],
+        "not_covered_zh": [
+          "Ruff `E722`（通过根配置既有 `E7` 规则组生效）仅拦截语法上的裸 `except:`，无法拦截显式写成 `except BaseException: return 0` 或过度宽泛的 `except Exception: return None` 静默吞错。",
+          "区分“清理/回滚后原样 `raise` 的合法 `except BaseException:`”与“吞掉控制信号的违规写法”，仍依赖行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Ruff `E722` (already active via `E7` in root `pyproject.toml`) catches syntax-level bare `except:` only, not explicit `except BaseException: return 0` or overly broad `except Exception: return None`.",
+          "Distinguishing legitimate cleanup-and-reraise `except BaseException:` blocks from signal-swallowing bugs requires behavioral tests and code review."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/resources_and_io.py",
+            "symbol": "parse_box_count_safe_errors",
+            "description_zh": "仅捕获预期内的 `ValueError`，不捕获也不吞掉 `BaseException` 控制信号及其他未预期异常。",
+            "description_en": "Catches only expected `ValueError` while allowing control signals and unexpected errors to propagate.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/violations/bare_except.py",
+            "symbol": "parse_boxes_bare_except_violation",
+            "description_zh": "使用裸 `except:` 捕获包括 `KeyboardInterrupt`/`SystemExit` 在内的全部异常，触发 Ruff `E722`。",
+            "description_en": "Uses bare `except:` catching `BaseException`, caught statically by Ruff `E722`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "parse_boxes_swallowing_all_exceptions",
+            "description_zh": "显式写 `except BaseException: return 0` 绕过 `E722`，在运行期静默吞掉 `KeyboardInterrupt`。",
+            "description_en": "Explicitly writes `except BaseException: return 0`, bypassing `E722` and silently swallowing `KeyboardInterrupt`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_py_exc_002_narrow_except_propagates_control_signals",
+          "description_zh": "验证窄范围 `except ValueError:` 正常处理非法文本，对比 `except BaseException:` 静默吞掉 `KeyboardInterrupt` 的缺陷。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 8 — Programming Recommendations (Bare except)",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 8 明确建议捕获具体异常并避免裸 `except:` 掩盖 `SystemExit` 与 `KeyboardInterrupt`。",
+          "url": "https://peps.python.org/pep-0008/#programming-recommendations"
+        },
+        {
+          "title": "Python 3.15 Standard Library — Built-in Exceptions Hierarchy",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "`KeyboardInterrupt`、`SystemExit` 与 `asyncio.CancelledError` 均直接继承自 `BaseException` 而非 `Exception`。",
+          "url": "https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy"
+        },
+        {
+          "title": "Ruff Rule E722 — bare-except",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "核实 Ruff 0.17.7 中 `E722` 已通过根配置 `E7` 启用及精确诊断位置。",
+          "url": "https://docs.astral.sh/ruff/rules/bare-except/"
+        }
+      ]
+    },
+    {
+      "id": "PY-FIO-001",
+      "source_path": "handbook/rules/PY-FIO-001.md",
+      "title_zh": "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误",
+      "title_en": "Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors=\"ignore\"`",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 11,
+        "title_zh": "第11章 文件、路径、编码与序列化",
+        "title_en": "Chapter 11 · Files, Paths, Encoding, and Serialization"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有跨平台文本文件读写、子进程输出解码及重要状态文件替换操作。",
+        "applicability_en": "Applies across Python 3.11–3.15 to cross-platform text file I/O, subprocess decoding, and durable file replacement."
+      },
+      "summary_en": "Always pass explicit `encoding='utf-8'` (and `newline='\\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "PLW1514"
+            ],
+            "config_status": "candidate",
+            "scope_note_zh": "Ruff 0.17.7 中 `PLW1514`（`unspecified-encoding`）仍属 preview 候选规则（未开启 preview 模式时不生效），需结合 `python -X warn_default_encoding` 与跨编码测试共同落实。",
+            "scope_note_en": "In Ruff 0.17.7, `PLW1514` (`unspecified-encoding`) is a preview-only candidate rule (no effect without preview mode); combine `python -X warn_default_encoding` with cross-encoding tests."
+          }
+        ],
+        "not_covered_zh": [
+          "Ruff `PLW1514`（`unspecified-encoding`）在锁定版本 `Ruff 0.17.7` 中仍属 preview 规则（未启用 `preview = true` 时选入不生效）；因此根仓库与稳定下游模板均未将其设为强制静态门禁，推荐结合 `python -X warn_default_encoding` 与跨编码测试检查。",
+          "静态检查无法判断是否误用 `errors='ignore'` 静默丢字节，也无法验证跨卷原子替换与 Windows 文件句柄锁边界。"
+        ],
+        "not_covered_en": [
+          "In pinned `Ruff 0.17.7`, `PLW1514` (`unspecified-encoding`) remains preview-only (no effect without `preview = true`), so neither root `pyproject.toml` nor stable downstream templates enable it; pair `python -X warn_default_encoding` with cross-encoding tests.",
+          "Static checks do not prevent silent data loss via `errors='ignore'` or verify atomic replacement boundaries across filesystems and Windows file locks."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/resources_and_io.py",
+            "symbol": "read_utf8_lines_strict",
+            "description_zh": "显式传入 `encoding=\"utf-8\"` 严格读取文本行，遇到非法 UTF-8 字节立即抛出 `UnicodeDecodeError`。",
+            "description_en": "Reads text with explicit `encoding='utf-8'`, raising `UnicodeDecodeError` on corrupt bytes.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/resources_and_io.py",
+            "symbol": "write_text_atomic_utf8",
+            "description_zh": "在目标同目录写入 UTF-8 LF 临时文件并关闭后调用 `os.replace`，避免半写入撕裂并清理失败残留。",
+            "description_en": "Writes UTF-8 LF text into a sibling temp file and replaces via `os.replace` with failure cleanup.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "read_utf8_ignoring_errors_bug",
+            "description_zh": "使用 `errors=\"ignore\"` 静默丢弃损坏字节，把受损文件伪装成正常文本。",
+            "description_en": "Silently drops invalid UTF-8 bytes via `errors='ignore'`, masking data corruption.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_py_fio_001_explicit_utf8_strict_and_atomic_replace",
+          "description_zh": "验证含中文路径与扩展 Unicode 的原子 UTF-8 LF 写入、无临时文件残留及损坏字节严格拒收。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 686 — Make UTF-8 mode default",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 686（Final，Python 3.15）将 UTF-8 Mode 设为默认，但 Python 3.11–3.14 在 Windows 默认仍受本地代码页影响。",
+          "url": "https://peps.python.org/pep-0686/"
+        },
+        {
+          "title": "Python 3.15 Standard Library — os.replace",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "定义跨平台路径替换语义及同文件系统要求。",
+          "url": "https://docs.python.org/3.15/library/os.html#os.replace"
+        },
+        {
+          "title": "Ruff Rule PLW1514 — unspecified-encoding",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "核实 Ruff 0.17.7 中 `PLW1514` 候选规则的检测能力。",
+          "url": "https://docs.astral.sh/ruff/rules/unspecified-encoding/"
+        }
+      ]
+    },
+    {
+      "id": "PY-FUN-001",
+      "source_path": "handbook/rules/PY-FUN-001.md",
+      "title_zh": "避免默认参数导致意外共享可变状态",
+      "title_en": "Avoid Accidental Shared Mutable State via Default Parameter Values",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 5,
+        "title_zh": "第5章 函数、参数与调用语义",
+        "title_en": "Chapter 5 · Functions, Parameters, and Call Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用语义下所有需要独立可变容器（list、dict、set 或自定义可变对象）的函数与方法参数。",
+        "applicability_en": "Applies across Python 3.11–3.15 to functions and methods whose omitted parameters should yield independent mutable containers."
+      },
+      "summary_en": "Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`).",
+      "verified_date": "2026-12-15",
+      "automation": {
+        "coverage": "partial",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "B006"
+            ],
+            "config_status": "configured",
+            "scope_note_zh": "pyproject.toml 已显式启用 B006；tools.check_diagnostics 直接读取本元数据，在全量扫描 fixtures 时核验 mutable_default.py 精确命中 1 条 B006。",
+            "scope_note_en": "Enabled in pyproject.toml under [tool.ruff.lint] select; tools.check_diagnostics reads this metadata directly and verifies exactly 1 B006 finding on mutable_default.py during full-fixtures scanning.",
+            "diagnostic_fixture": "fixtures/violations/mutable_default.py",
+            "diagnostic_symbol": "collect_boxes_violation",
+            "diagnostic_location": "default_value",
+            "expected_count": 1
+          }
+        ],
+        "not_covered_zh": [
+          "Ruff B006 会忽略声明为不可变类型注解的参数（例如 Sequence[int] = []），实际运行仍可能共享对象。",
+          "通过模块级可变变量赋值作为默认参数（例如 DEFAULT = []; def f(x=DEFAULT): ...）超出 B006 字面量检测范围。",
+          "Ruff B006 不会检测合规签名下错误使用 `items or []` 替代 `items is None` 所导致的空列表身份丢失缺陷。",
+          "Ruff 对 B006 提供的自动修复标记为 unsafe，默认不应盲目自动启用，以免破坏有意缓存或特殊对象语义。"
+        ],
+        "not_covered_en": [
+          "Ruff B006 ignores parameters annotated with immutable types (for example, Sequence[int] = []).",
+          "Mutable defaults bound via module-level variables rather than inline literals are outside B006.",
+          "Ruff B006 does not catch `items or []` logic bugs that break caller-supplied empty list identity.",
+          "Ruff marks the B006 autofix as unsafe and it must not be blindly enabled for intentional caching patterns."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "collect_box_quantities",
+            "description_zh": "使用 `list[int] | None = None` 与显式 `if items is None` 创建独立列表，同时保留显式传入空列表与非空列表的对象身份。",
+            "description_en": "Defaults to None with an explicit `is None` check, creating per-call lists while preserving identity for caller-supplied empty and non-empty lists.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/violations/mutable_default.py",
+            "symbol": "collect_boxes_violation",
+            "description_zh": "在函数定义中使用可变默认参数 `items: list[int] = []`，导致连续省略参数的调用共享并互相污染同一列表。",
+            "description_en": "Uses mutable default `items: list[int] = []`, causing omitted-argument calls to share and mutate the same list object.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/runtime_validation_gaps.py",
+            "symbol": "collect_boxes_truthy_fallback",
+            "description_zh": "虽然参数默认值为 None 从而绕过 Ruff B006，但使用 `items or []` 会把调用方显式传入的空列表 `[]` 误判为假值并丢弃原对象身份。",
+            "description_en": "Bypasses Ruff B006 by defaulting to None, yet `items or []` treats an explicit empty list as falsy and breaks caller list identity.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_fun_001.py",
+          "symbol": "test_violation_shares_default_list_identity_and_mutates_previous_result",
+          "description_zh": "证明违规函数连续省略参数调用返回同一对象身份，且第二次调用篡改第一次返回列表内容。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_001.py",
+          "symbol": "test_compliant_omitted_calls_return_independent_lists",
+          "description_zh": "证明合规实现连续省略参数调用返回独立列表对象与独立内容。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_001.py",
+          "symbol": "test_compliant_explicit_empty_list_preserves_identity",
+          "description_zh": "证明合规实现显式传入空列表时保留原对象身份并在原地追加。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_001.py",
+          "symbol": "test_compliant_explicit_non_empty_list_mutates_in_place",
+          "description_zh": "证明合规实现显式传入非空列表时按约定原地追加。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_001.py",
+          "symbol": "test_truthy_fallback_counterexample_breaks_empty_list_identity",
+          "description_zh": "证明 `items or []` 反例在显式传入空列表时丢失对象身份。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.11 Language Reference — Function definitions (default parameter evaluation)",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-15",
+          "note_zh": "明确默认参数表达式在执行 def 语句定义函数时按从左到右求值一次。",
+          "url": "https://docs.python.org/3.11/reference/compound_stmts.html#function-definitions"
+        },
+        {
+          "title": "Python 3.15 Language Reference — Function definitions (default parameter evaluation)",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-15",
+          "note_zh": "确认 Python 3.15 保持相同的默认参数定义期求值语义。",
+          "url": "https://docs.python.org/3.15/reference/compound_stmts.html#function-definitions"
+        },
+        {
+          "title": "Ruff Rule B006 — mutable-parameter-default",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "结合 Ruff 0.17.7 源码核实：B006 忽略不可变类型注解参数，支持 extend-immutable-calls，且自动修复标记为 unsafe。",
+          "url": "https://docs.astral.sh/ruff/rules/mutable-parameter-default/"
+        },
+        {
+          "title": "Google Python Style Guide — 2.12 Default Argument Values",
+          "kind": "style-guide",
+          "verified_date": "2026-12-15",
+          "note_zh": "企业工程实践参考：避免在函数与方法定义中使用可变对象作为默认值。",
+          "url": "https://google.github.io/styleguide/pyguide.html#212-default-argument-values"
+        }
+      ]
+    },
+    {
+      "id": "PY-FUN-002",
+      "source_path": "handbook/rules/PY-FUN-002.md",
+      "title_zh": "循环内构建延迟执行的闭包时必须显式捕获当次迭代值",
+      "title_en": "Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 5,
+        "title_zh": "第5章 函数、参数与调用语义",
+        "title_en": "Chapter 5 · Functions, Parameters, and Call Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有在 `for`/`while` 循环或推导式中构造并在循环结束后（或异步/事件回调时机）延迟调用的闭包函数与 lambda。",
+        "applicability_en": "Applies across Python 3.11–3.15 to functions and lambdas constructed inside loops or comprehensions that are invoked after the iteration advances."
+      },
+      "summary_en": "Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "B023"
+            ],
+            "config_status": "candidate",
+            "scope_note_zh": "Ruff 0.17.7 提供候选规则 B023（function-uses-loop-variable），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。",
+            "scope_note_en": "Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.",
+            "diagnostic_fixture": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "diagnostic_symbol": "build_sku_dispatchers_late_binding"
+          }
+        ],
+        "not_covered_zh": [
+          "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B023（已记录为候选规则），故当前通过行为测试与人工评审把关。",
+          "即便启用 Ruff B023，也无法自动区分“有意的共享状态延迟绑定”与“无意的循环变量误捕获”，且难以覆盖跨多层嵌套间接赋值的复杂闭包。"
+        ],
+        "not_covered_en": [
+          "Ruff B023 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
+          "Even when Ruff B023 is enabled, static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "make_sku_dispatcher",
+            "description_zh": "通过独立工厂函数参数为每次迭代创建隔离作用域，捕获当次 `sku` 且保持返回回调签名干净。",
+            "description_en": "Uses a dedicated factory function parameter to create a per-iteration scope capturing `sku` without polluting the returned callback signature.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "build_sku_dispatchers",
+            "description_zh": "在循环/推导式中调用 `make_sku_dispatcher(sku)` 批量构造彼此独立的延迟派发回调。",
+            "description_en": "Builds independent per-SKU deferred dispatch callbacks by invoking `make_sku_dispatcher(sku)` per iteration.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "build_sku_dispatchers_with_partial",
+            "description_zh": "展示使用标准库 `functools.partial` 绑定顶层函数首参数的等价合规写法。",
+            "description_en": "Demonstrates the equivalent `functools.partial` binding approach for top-level functions.",
+            "sync_in_doc": false
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "build_sku_dispatchers_late_binding",
+            "description_zh": "在 `for sku in skus:` 内定义直接引用自由变量 `sku` 的闭包，延迟调用时所有回调都只读到最后一个 SKU。",
+            "description_en": "Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_fun_002.py",
+          "symbol": "test_late_binding_counterexample_all_callbacks_read_last_sku",
+          "description_zh": "证明延迟绑定反例创建的全部回调在循环结束后调用都错误返回最后一个 SKU。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_002.py",
+          "symbol": "test_compliant_factory_captures_each_iteration_sku_independently",
+          "description_zh": "证明工厂函数合规方案在正序、逆序与重复延迟调用及不同箱数输入下均绑定各自 SKU。"
+        },
+        {
+          "path": "tests/test_rule_py_fun_002.py",
+          "symbol": "test_compliant_partial_alternative_and_empty_input",
+          "description_zh": "验证 `functools.partial` 替代方案及空输入边界。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "Python 官方编程 FAQ 解释循环闭包按名称延迟查表机制以及捕获绑定方式。",
+          "url": "https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result"
+        },
+        {
+          "title": "Python 3.15 Standard Library — functools.partial",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方标准库偏函数文档，适用于将具名函数的部分参数按迭代值冻结绑定。",
+          "url": "https://docs.python.org/3.15/library/functools.html#functools.partial"
+        },
+        {
+          "title": "Ruff Rule B023 — function-uses-loop-variable",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B023`) 核实该候选规则覆盖范围与建议方案。",
+          "url": "https://docs.astral.sh/ruff/rules/function-uses-loop-variable/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Prefer Factory Functions or partial Over Default-Arg Signature Leaks",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程决策：对外或带严格静态签名的延迟回调优先采用工厂函数或 functools.partial，避免默认参数绑定污染公开函数签名。",
+          "ref": "examples/patterns/core_patterns.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-ITR-001",
+      "source_path": "handbook/rules/PY-ITR-001.md",
+      "title_zh": "一次性迭代器不得在未明确物化或重放契约下被重复消费",
+      "title_en": "Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 4,
+        "title_zh": "第4章 集合、迭代器与生成器",
+        "title_en": "Chapter 4 · Collections, Iterators, and Generators"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有接收 `Iterable` / `Iterator`、生成器或流式文件对象的处理函数与数据管道。",
+        "applicability_en": "Applies across Python 3.11–3.15 to functions and pipelines accepting `Iterable`, `Iterator`, generators, or streaming file handles."
+      },
+      "summary_en": "Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法检测接收 `Iterable[T]` 的函数体内是否对同一参数执行了两次及以上迭代。",
+          "仅使用 `list` 运行单元测试会完全掩盖一次性生成器被静默耗尽的运行期缺陷。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy detects when a function typed with `Iterable[T]` iterates over the same argument more than once.",
+          "Unit tests that pass only reusable lists completely mask silent exhaustion of generators and file iterators."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "count_and_collect_valid_skus",
+            "description_zh": "在单次遍历内同步统计总输入条数并收集非空去空白 SKU，对列表、生成器表达式与文件迭代器行为完全一致。",
+            "description_en": "Counts total inputs and collects valid trimmed SKUs in a single pass, behaving identically for sequences, generators, and file iterators.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "count_then_collect_exhausts_iterator",
+            "description_zh": "先用 `sum(1 for _ in raw_skus)` 统计总数，再二次遍历 `raw_skus` 收集 SKU，传入一次性生成器时第二次遍历静默得到空列表。",
+            "description_en": "Counts items in a first pass via `sum(1 for _ in raw_skus)` and iterates a second time to collect SKUs, silently yielding an empty list for single-pass iterators.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_itr_001.py",
+          "symbol": "test_counterexample_silently_drops_records_when_given_single_pass_iterator",
+          "description_zh": "证明反例在传入列表时伪装正常，但在传入一次性迭代器时静默丢失全部有效记录。"
+        },
+        {
+          "path": "tests/test_rule_py_itr_001.py",
+          "symbol": "test_compliant_single_pass_handles_generator_and_sequence_identically",
+          "description_zh": "证明合规单次遍历在列表、生成器函数和生成器表达式上返回完全一致的统计与记录。"
+        },
+        {
+          "path": "tests/test_rule_py_itr_001.py",
+          "symbol": "test_compliant_single_pass_handles_empty_and_blank_iterators",
+          "description_zh": "覆盖空迭代器与纯空白迭代器输入边界。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — Built-in Types (Iterator Types)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方规范明确迭代器协议 `__iter__()` 返回自身，且耗尽后再次迭代保持空而不抛异常。",
+          "url": "https://docs.python.org/3.15/library/stdtypes.html#iterator-types"
+        },
+        {
+          "title": "Python 3.11 Standard Library — collections.abc (Iterable vs Iterator vs Sequence)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "确认 `Iterator` 是 `Iterable` 的子类型，因此标注 `Iterable[T]` 必然合法接收一次性迭代器。",
+          "url": "https://docs.python.org/3.11/library/collections.abc.html"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Single-Pass vs Bounded Materialization vs Replay",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程决策：优先单次流式归约，不要求所有迭代器一律先转为 list；按数据规模在单次消费、显式有界物化与重放源之间合理取舍。",
+          "ref": "examples/patterns/core_patterns.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-LLM-001",
+      "source_path": "handbook/rules/PY-LLM-001.md",
+      "title_zh": "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认",
+      "title_en": "Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 23,
+        "title_zh": "第23章 AI 应用工程实践",
+        "title_en": "Chapter 23 · AI Application Engineering"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有消费大语言模型结构化输出或执行 AI 工具调用（Tool Calling）的业务应用。",
+        "applicability_en": "Applies across Python 3.11–3.15 to all applications consuming LLM structured outputs or dispatching AI tool calls."
+      },
+      "summary_en": "Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断模型输出是否经过了权威主数据校验、是否静默丢弃了空白候选，也无法验证高危工具是否落实人工审批门禁。",
+          "通过字段结构校验仅能证明格式与数值类型合法，不能证明 SKU 真实存在、数据已获租户授权或数据库写入安全正确。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy verifies authoritative domain lookups, candidate count conservation, or human-in-the-loop gates for high-risk tool calls.",
+          "Passing structural schema validation does NOT prove a SKU exists, caller authorization holds, or persistence is safe."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/data_and_ai.py",
+            "symbol": "process_ai_extraction_candidates",
+            "description_zh": "复用严格 JSON 校验、显式配置空白候选策略（拒绝或显式计数跳过）确保总数守恒、核验受控 SKU 白名单，并对超阈值写入标记需人工确认。",
+            "description_en": "Reuses strict JSON parsing, enforces candidate count conservation under explicit blank policy, checks an authoritative SKU allowlist, and flags high-risk writes for human confirmation.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "process_ai_candidates_drops_blanks_bug",
+            "description_zh": "忽略 `parse_replenishment_line` 对空白行返回 `None` 的分支导致静默丢失候选计数，且未核对权威 SKU 列表。",
+            "description_en": "Drops blank candidates silently when `parse_replenishment_line` returns `None`, violating count conservation and skipping SKU catalog checks.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate",
+          "description_zh": "离线验证严格拒绝空白与显式跳过空白两种模式下的计数守恒、未知 SKU 拦截、超阈值人工确认标记以及反例静默丢候选缺陷。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "OWASP Top 10 for Large Language Model Applications",
+          "kind": "style-guide",
+          "verified_date": "2026-12-16",
+          "note_zh": "行业安全实践参考：不安全输出处理（Improper Output Handling）与过度代理权限（Excessive Agency）是生产 AI 应用核心风险。",
+          "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — AI Output Validation & Count Conservation",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版 AI 应用工程决策：离线可测的模型输出边界、候选计数守恒与高危副作用人工确认门禁。",
+          "ref": "examples/patterns/data_and_ai.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-MEM-001",
+      "source_path": "handbook/rules/PY-MEM-001.md",
+      "title_zh": "大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期",
+      "title_en": "Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 22,
+        "title_zh": "第22章 数据工程、性能与内存",
+        "title_en": "Chapter 22 · Data Engineering, Performance, and Memory"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下处理大文件、长数据流或高频进程内缓存的数据管道与服务端组件。",
+        "applicability_en": "Applies across Python 3.11–3.15 to data pipelines handling large record streams and services using in-process caches."
+      },
+      "summary_en": "Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法估算管道在真实输入规模、单行长度与下游累计下的峰值内存，也无法识别无界缓存键空间。",
+          "真实内存与吞吐结论必须通过代表性数据集上的 `tracemalloc` / `cProfile` 实测获得，严禁编造基准比例。"
+        ],
+        "not_covered_en": [
+          "Static tools cannot estimate peak memory across input volume, line size, and downstream accumulation or unbounded cache keys.",
+          "Memory and throughput claims must come from reproducible `tracemalloc` / `cProfile` measurements rather than fabricated figures."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/data_and_ai.py",
+            "symbol": "stream_replenishment_bounded",
+            "description_zh": "逐行读取并按固定 `batch_size` 刷出有效批次与逐条回调错误，使缓冲记录数保持在 `O(batch_size)` 上界（不含单行自身长度与下游消费存储）。",
+            "description_en": "Streams lines with fixed `batch_size` flushing and error callbacks so in-pipeline buffered records stay bounded by `O(batch_size)`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "accumulate_all_lines_in_memory",
+            "description_zh": "对照方案：虽逐行读取输入，但把全部成功记录与错误记录累计保留在列表中（空间复杂度 `O(N)`）；中小规模全量汇总合理，但不适合无界大文件。",
+            "description_en": "Contrast pattern: reads line-by-line yet retains every record and error in memory (`O(N)`), suitable for small CLI summaries but unsuitable for unbounded streams.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_mem_001_a5_bounded_streaming_and_cache_lifecycle",
+          "description_zh": "对比验证有界分批流式处理、线性累计报告、`lru_cache(maxsize=1)` 淘汰后弱引用回收以及 `cached_property` 对 `__slots__` 的限制。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — functools (`lru_cache` & `cached_property`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明 `lru_cache` 持有键参强引用直至条目被淘汰或 `cache_clear()`，以及 `cached_property` 需要实例具备可写 `__dict__`。",
+          "url": "https://docs.python.org/3.15/library/functools.html#functools.lru_cache"
+        },
+        {
+          "title": "Python 3.15 Standard Library — tracemalloc",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "提供精确的 Python 内存分配快照与对比工具。",
+          "url": "https://docs.python.org/3.15/library/tracemalloc.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-MOD-001",
+      "source_path": "handbook/rules/PY-MOD-001.md",
+      "title_zh": "公共与可复用模块在导入阶段不得产生不可控的外部副作用",
+      "title_en": "Avoid Uncontrolled External Side Effects at Module Import Time",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 2,
+        "title_zh": "第2章 模块、导入与文档字符串",
+        "title_en": "Chapter 2 · Modules, Imports, and Docstrings"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有业务模块、公共库模块与 CLI 模块（测试收集与多进程 spawn/forkserver 均会导入模块）。",
+        "applicability_en": "Applies across Python 3.11–3.15 to business modules, library modules, and CLI modules imported by callers, test discovery, or multiprocessing workers."
+      },
+      "summary_en": "Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法区分模块顶层函数调用是纯常量构造还是触发磁盘/网络/全局状态修改的副作用。",
+          "导入安全性必须依赖隔离测试、入口分离设计（`__main__.py`）与人工评审保证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy distinguishes pure top-level constant initialization from import-time I/O or global state mutation.",
+          "Import safety must be ensured via explicit entry-point separation, isolated unit tests, and code review."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "build_runtime_settings_lazy",
+            "description_zh": "将运行时环境变量读取延迟到显式调用的函数中并接收可注入 `Mapping`，导入时不主动读取业务配置。",
+            "description_en": "Defers environment reading to an explicit function taking an injectable `Mapping` without loading business configuration during import.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "simulate_import_time_side_effect",
+            "description_zh": "模拟在初始化/导入阶段立即执行外部 I/O 或改写全局状态的反模式。",
+            "description_en": "Illustrates eager external I/O and global state mutation during module initialization.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_mod_001_lazy_runtime_settings_vs_import_time_side_effect",
+          "description_zh": "验证显式延迟加载函数按注入配置运行且不依赖隐式导入副作用。"
+        },
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_mod_001_first_import_writes_no_files",
+          "description_zh": "新进程首次导入与隔离副本顶层写文件对照。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Language Reference — The import system",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方语言参考说明首次导入模块时按顺序执行模块体顶层代码。",
+          "url": "https://docs.python.org/3.15/reference/import.html"
+        },
+        {
+          "title": "Python 3.15 Standard Library — __main__ Top-level code environment",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明可执行入口应通过 `if __name__ == '__main__':` 与可复用模块逻辑隔离。",
+          "url": "https://docs.python.org/3.15/library/__main__.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-MOD-002",
+      "source_path": "handbook/rules/PY-MOD-002.md",
+      "title_zh": "生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界",
+      "title_en": "Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 2,
+        "title_zh": "第2章 模块、导入与文档字符串",
+        "title_en": "Chapter 2 · Modules, Imports, and Docstrings"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。",
+        "applicability_en": "Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules."
+      },
+      "summary_en": "Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "根仓库 Ruff `F` 规则集已包含 `F403`（`star-import`，模块级通配符导入会被静态拦截），mypy `strict = true` 包含 `no_implicit_reexport`；但工具无法判断某个对外模块的 `__all__` 业务边界是否设计合理，也无法覆盖所有动态重导出场景。"
+        ],
+        "not_covered_en": [
+          "Ruff's enabled `F` set includes `F403` (`star-import`) and mypy `strict` includes `no_implicit_reexport`, yet static tools cannot decide whether a package's intended public API surface in `__all__` matches business compatibility commitments."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "list_explicit_public_exports",
+            "description_zh": "要求对外模块显式声明字符串序列 `__all__`，明确区分公共导出符号与内部导入依赖。",
+            "description_en": "Requires public modules to declare an explicit `__all__` sequence separating public symbols from imported helpers.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "inspect_public_exports_without_all",
+            "description_zh": "缺少 `__all__` 时，模块内顺带导入的 `json`、`Path` 等非下划线名称会被误视为公共导出成员。",
+            "description_en": "Shows how omitting `__all__` leaks imported helper modules (`json`, `Path`) into the implicit public namespace.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_mod_002_explicit_all_exports_boundary",
+          "description_zh": "验证公共包 `__all__` 仅导出预期符号而不泄露内部导入模块，并拒绝缺少 `__all__` 的命名空间。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 8 — Imports & Public and Internal Interfaces",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 8 明确反对通配符导入，并建议通过 `__all__` 显式声明公共接口。",
+          "url": "https://peps.python.org/pep-0008/#imports"
+        },
+        {
+          "title": "Python 3.15 Language Reference — The import statement (`__all__`)",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "定义模块 `__all__` 与公共命名空间导出的语言语义。",
+          "url": "https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement"
+        },
+        {
+          "title": "Ruff Rule F403 — undefined-local-with-import-star",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块级导入静态检查）。",
+          "url": "https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/"
+        }
+      ]
+    },
+    {
+      "id": "PY-NAM-001",
+      "source_path": "handbook/rules/PY-NAM-001.md",
+      "title_zh": "对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数",
+      "title_en": "Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 1,
+        "title_zh": "第1章 命名、布局与格式",
+        "title_en": "Chapter 1 · Naming, Layout, and Formatting"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下跨模块或对外暴露、带有时长/容量/重试次数等量纲参数或多项可选布尔开关的公共函数与方法。",
+        "applicability_en": "Applies across Python 3.11–3.15 to public and cross-module functions carrying unit-bearing numeric parameters or multiple optional boolean/tuning switches."
+      },
+      "summary_en": "Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断 `timeout` 参数的语义单位究竟是秒还是毫秒，也无法自动裁决哪些可选布尔开关应放入仅关键字区。",
+          "对外接口的命名改造与弃用过渡策略必须结合调用方范围通过代码评审与兼容测试验证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can infer whether a parameter like `timeout` represents seconds or milliseconds, nor decide which optional flags should be keyword-only.",
+          "Public API evolution and deprecation shims require behavioral compatibility tests and code review."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "fetch_order_payload",
+            "description_zh": "使用 `timeout_seconds` 显式表达单位，并通过 `*` 将可选开关与重试参数限定为仅关键字参数。",
+            "description_en": "Uses explicit units (`timeout_seconds`) and enforces keyword-only options via `*`.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "fetch_ambiguous_positional",
+            "description_zh": "使用单字母缩写 `u`/`t`/`f` 且无单位标注，允许按位置误传超时与布尔开关。",
+            "description_en": "Uses opaque abbreviations (`u`, `t`, `f`) without units and accepts error-prone positional flags.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_nam_001_keyword_only_explicit_units_and_deprecation_shim",
+          "description_zh": "验证仅关键字显式单位接口、非法参数校验以及过渡期 `DeprecationWarning` 兼容包装。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 8 — Naming Conventions",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "Python 官方风格指南强调可读性与明确命名约定。",
+          "url": "https://peps.python.org/pep-0008/#naming-conventions"
+        },
+        {
+          "title": "PEP 3102 — Keyword-Only Arguments",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "正式确立 `*` 之后的仅关键字参数语法，提升调用点自解释性与演进安全性。",
+          "url": "https://peps.python.org/pep-3102/"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Explicit Units & Keyword-Only Options",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程推荐：对外接口涉及量纲与多开关时优先显式单位与仅关键字参数。",
+          "ref": "examples/patterns/api_and_modules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-NET-001",
+      "source_path": "handbook/rules/PY-NET-001.md",
+      "title_zh": "外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试",
+      "title_en": "Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 15,
+        "title_zh": "第15章 网络请求与外部调用",
+        "title_en": "Chapter 15 · Networking and External Calls"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。",
+        "applicability_en": "Applies across Python 3.11–3.15 to outbound HTTP/RPC/third-party service clients and retry wrappers."
+      },
+      "summary_en": "Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断某个外部写入接口是否具备服务端幂等键保护，也无法校验整体超时预算与退避策略是否符合 SLA。",
+          "本仓库示例基于离线协议桩与可注入时钟验证策略逻辑，真实网络抖动与下游幂等协议需在集成环境中另行验证。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can determine whether a remote endpoint enforces idempotency keys or whether retry budgets match SLA requirements.",
+          "Repository tests verify policy logic with offline protocol stubs and injectable clocks; live network/TLS behavior requires integration testing."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/concurrency_and_net.py",
+            "symbol": "submit_order_with_policy",
+            "description_zh": "结合单次超时、单调整体预算、永久错误快速失败与无幂等键读取超时即停止（返回 `unknown_pending_reconcile`）的策略包装。",
+            "description_en": "Enforces per-call timeout, overall monotonic budget, no retry on permanent rejection, and pending reconciliation unless replay is safe and confirmed.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "blind_retry_on_read_timeout_bug",
+            "description_zh": "对无幂等键保护的写接口在 `GatewayReadTimeoutError` 后盲目自动重试，造成重复下单/重复扣款风险。",
+            "description_en": "Blindly retries a non-idempotent write after `GatewayReadTimeoutError`, risking duplicate side effects.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_net_001_timeout_budget_and_non_idempotent_read_timeout_guard",
+          "description_zh": "使用离线模拟网关与可注入时钟验证无幂等键超时停重、服务端保证幂等时安全重试、永久错误零重试及总预算熔断。"
+        },
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_net_001_uncertainty_survives_later_failures",
+          "description_zh": "同键同载荷重放、抖动、剩余超时及未知结果保持。"
+        },
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_net_001_reject_invalid_policy_before_dispatch",
+          "description_zh": "拒绝非法次数和非有限参数，确认未调用网关。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "HTTP 标准严格区分安全方法、幂等方法与非幂等写方法的重放语义。",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2"
+        },
+        {
+          "title": "Python 3.15 Standard Library — time.monotonic",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "使用单调时钟管控端到端整体截止预算。",
+          "url": "https://docs.python.org/3.15/library/time.html#time.monotonic"
+        }
+      ]
+    },
+    {
+      "id": "PY-NUM-001",
+      "source_path": "handbook/rules/PY-NUM-001.md",
+      "title_zh": "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略",
+      "title_en": "Use `Decimal` or Integer Minor Units with Explicit Contract Rounding for Money and Tax Calculations",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 12,
+        "title_zh": "第12章 时间、数值与精度",
+        "title_en": "Chapter 12 · Time, Numbers, and Precision"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有涉及金额、单价、税额、折扣、汇率与对账清结算的业务代码。",
+        "applicability_en": "Applies across Python 3.11–3.15 to all monetary, pricing, tax, discount, and settlement calculations."
+      },
+      "summary_en": "Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate).",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "mypy 可阻止把 `float` 直接传给标注为 `Decimal` 的形参，但无法拦截在函数体内用 `Decimal(0.1)` 注入二进制误差，也无法判断某业务合同应采逐行舍入还是汇总舍入。"
+        ],
+        "not_covered_en": [
+          "mypy rejects passing `float` directly to `Decimal` parameters, yet cannot catch `Decimal(0.1)` construction drift or verify whether a contract requires per-line vs aggregate rounding."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/time_and_money.py",
+            "symbol": "calculate_tax_per_line",
+            "description_zh": "逐行按业务合同标度与舍入模式（如 `ROUND_HALF_UP`）量化后汇总；三笔 `10.08` 按 7% 得 `2.13`。",
+            "description_en": "Quantizes each line with explicit contract scale and rounding mode before summing (3 x 10.08 @ 7% -> 2.13).",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/time_and_money.py",
+            "symbol": "calculate_tax_aggregate",
+            "description_zh": "先汇总基数再一次性量化舍入；同样三笔 `10.08` 按 7% 得 `2.12`，证明口径须由业务契约明确。",
+            "description_en": "Sums line bases first then quantizes once (3 x 10.08 @ 7% -> 2.12), demonstrating that rounding granularity is a contract choice.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "calculate_tax_with_float_bug",
+            "description_zh": "使用二进制 `float` 与内置 `round()`（银行家舍入）计算税额，既受 IEEE 754 精度漂移影响又未声明财务舍入模式。",
+            "description_en": "Computes tax using binary `float` and built-in `round()`, introducing IEEE 754 drift and implicit rounding policy.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_py_num_001_decimal_rounding_policies_and_float_rejection",
+          "description_zh": "实测断言三笔 `Decimal(\"10.08\")` 7% `ROUND_HALF_UP` 下逐行 `2.13` vs 汇总 `2.12`、`10.01` 同值对照及拒绝 `float`/`bool`/`NaN`。"
+        },
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_nonfinite_timing_and_tax_parameters",
+          "description_zh": "验证非有限时钟、费率和非法量化参数被拒。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — decimal",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "标准库 `decimal` 模块支持精确十进制表示、显式 `quantize()` 标度与多种金融舍入模式。",
+          "url": "https://docs.python.org/3.15/library/decimal.html"
+        },
+        {
+          "title": "Python 3.15 Tutorial — Floating Point Arithmetic: Issues and Limitations",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明二进制浮点无法精确表示多数十进制小数（如 `0.1 + 0.2 != 0.3`）。",
+          "url": "https://docs.python.org/3.15/tutorial/floatingpoint.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-OBJ-001",
+      "source_path": "handbook/rules/PY-OBJ-001.md",
+      "title_zh": "复制含嵌套可变状态的业务对象时必须明确保证隔离边界",
+      "title_en": "Ensure Explicit Isolation Boundaries When Copying Objects with Nested Mutable State",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 3,
+        "title_zh": "第3章 对象模型、数据类型与引用语义",
+        "title_en": "Chapter 3 · Object Model, Data Types, and Reference Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有基于已有业务对象（含嵌套 list、dict、set 或可变子对象）派生独立副本以便后续修改的场景。",
+        "applicability_en": "Applies across Python 3.11–3.15 whenever deriving an independent mutable copy from an object containing nested mutable containers or sub-objects."
+      },
+      "summary_en": "Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断某次 `copy.copy()`、`dict.copy()` 或 `dataclasses.replace()` 在业务上是否需要隔离嵌套可变成员。",
+          "`@dataclass(frozen=True)` 仅阻止顶层字段重绑定，无法阻止嵌套 `list`/`dict` 被原地修改。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can determine whether a shallow copy (`copy.copy`, `dict.copy`, `dataclasses.replace`) is intended to share or isolate nested mutable state.",
+          "`@dataclass(frozen=True)` prevents top-level attribute rebinding only and does not prevent in-place mutation of nested lists or dicts."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/core_patterns.py",
+            "symbol": "clone_order_draft_isolated",
+            "description_zh": "显式重建嵌套 `lines` 列表、每个 `OrderLine` 及其 `tags` 列表与 `notes` 字典，保证副本改单不污染原始订单草稿。",
+            "description_en": "Explicitly clones the nested `lines` list, each `OrderLine` with its `tags` list, and the `notes` dict so edits to the copy never mutate the original draft.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "symbol": "clone_order_draft_shallow",
+            "description_zh": "仅调用 `copy.copy(draft)` 执行浅拷贝，修改副本明细箱数、标签或备注时会直接篡改原始订单草稿。",
+            "description_en": "Uses `copy.copy(draft)`, leaving nested `lines`, line items, and `notes` shared so mutations on the copy corrupt the original order draft.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_obj_001.py",
+          "symbol": "test_shallow_copy_counterexample_mutates_original_order_lines_and_notes",
+          "description_zh": "证明浅拷贝反例在修改副本明细箱数、标签与备注时会篡改原始订单对象。"
+        },
+        {
+          "path": "tests/test_rule_py_obj_001.py",
+          "symbol": "test_compliant_isolated_clone_preserves_original_nested_state",
+          "description_zh": "证明合规显式隔离复制在副本修改全部嵌套结构后仍保持原订单完整不变。"
+        },
+        {
+          "path": "tests/test_rule_py_obj_001.py",
+          "symbol": "test_compliant_isolated_clone_handles_empty_draft",
+          "description_zh": "验证空草稿复制后新建的容器同样彼此独立。"
+        },
+        {
+          "path": "tests/test_rule_py_obj_001.py",
+          "symbol": "test_intentional_shared_readonly_reference_table_and_frozen_snapshot",
+          "description_zh": "验证有意共享只读参考表（`MappingProxyType`）与全链路不可变快照（`FrozenOrderSnapshot`）的边界行为。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — copy (Shallow and deep copy operations)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方明确区分浅拷贝（仅构造外层容器并插入原对象引用）与深拷贝（递归复制子对象）。",
+          "url": "https://docs.python.org/3.15/library/copy.html"
+        },
+        {
+          "title": "Python 3.11 Standard Library — copy",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "确认 Python 3.11 具备相同的浅拷贝与深拷贝对象引用语义。",
+          "url": "https://docs.python.org/3.11/library/copy.html"
+        },
+        {
+          "title": "Python 3.15 Language Reference — Data model (Objects, values and types)",
+          "kind": "python-language-reference",
+          "verified_date": "2026-12-16",
+          "note_zh": "明确对象身份、类型与值，以及不可变容器仍可能持有可变对象引用的语言模型。",
+          "url": "https://docs.python.org/3.15/reference/datamodel.html#objects-values-and-types"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Explicit Domain Cloning vs Unconditional deepcopy",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版工程决策：对结构明确的领域对象优先显式结构化克隆或不可变值模型，不要求所有复制一律无条件调用 copy.deepcopy。",
+          "ref": "examples/patterns/core_patterns.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-OBJ-002",
+      "source_path": "handbook/rules/PY-OBJ-002.md",
+      "title_zh": "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器",
+      "title_en": "Use `is None` / `is not None` for None Checks and Avoid Truthiness Confusion with `0` or Empty Containers",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 3,
+        "title_zh": "第3章 对象模型、数据类型与引用语义",
+        "title_en": "Chapter 3 · Object Model, Data Types, and Reference Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有 `None` 身份判断及需要区分“未提供（None）”与“合法零值/空串/空容器”的业务边界。",
+        "applicability_en": "Applies across Python 3.11–3.15 to every `None` check and every boundary distinguishing omitted (`None`) from valid zero or empty values."
+      },
+      "summary_en": "Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `\"\"`, or `[]` are valid distinct inputs.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "partial",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "E711"
+            ],
+            "config_status": "configured",
+            "scope_note_zh": "Ruff `E711`（`none-comparison`）通过根仓库 `pyproject.toml` 既有 `E7` 规则组生效，可精确拦截 `== None` / `!= None` 比较（不覆盖 `x or default` 真值混淆）。",
+            "scope_note_en": "Ruff `E711` (`none-comparison`) is active via the existing `E7` selection in root `pyproject.toml`, catching `== None` / `!= None` comparisons (does not cover `x or default` truthiness bugs).",
+            "diagnostic_fixture": "fixtures/violations/none_comparison.py",
+            "diagnostic_symbol": "is_missing_sku_violation",
+            "diagnostic_location": "none_comparison",
+            "expected_count": 1
+          }
+        ],
+        "not_covered_zh": [
+          "Ruff `E711` 仅拦截显式的 `== None` / `!= None` 语法比较，无法识别用 `limit or default_limit` 或 `if not value:` 静默覆盖合法 `0`、`\"\"` 或 `[]` 的逻辑缺陷。",
+          "涉及需要区分“省略参数”与“显式传 None”的哨兵设计，仍需依赖行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Ruff `E711` only catches explicit `== None` / `!= None` comparisons and cannot detect truthiness bugs like `limit or default_limit` that overwrite valid `0`, `\"\"`, or `[]` values.",
+          "Sentinel designs distinguishing omitted arguments from explicit `None` require behavioral tests and code review."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "resolve_optional_limit",
+            "description_zh": "使用显式 `if limit is None:` 判断缺省，完整保留合法边界值 `0`。",
+            "description_en": "Uses explicit `if limit is None:` so a valid `0` limit is preserved.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/violations/none_comparison.py",
+            "symbol": "is_missing_sku_violation",
+            "description_zh": "使用 `sku == None` 触发 Ruff `E711` 静态诊断。",
+            "description_en": "Uses `sku == None`, caught statically by Ruff `E711`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "resolve_limit_truthy_bug",
+            "description_zh": "使用 `limit or default_limit` 绕过 `E711` 静态检查，却把合法输入 `0` 静默替换成默认值。",
+            "description_en": "Bypasses Ruff `E711` via `limit or default_limit`, silently replacing explicit `0` with `default_limit`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes",
+          "description_zh": "验证 `is None` 保留合法 `0`、反例 `limit or default` 吞掉 `0`，并配合 `E711` 夹具构成静动态双层证明。"
+        },
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_obj_002_overloaded_equality_does_not_mean_absence",
+          "description_zh": "字符串子类重载相等运算不影响身份判断。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PEP 8 — Programming Recommendations (Comparisons to singletons like None)",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 8 明确要求与 `None` 比较始终使用 `is` 或 `is not`，不使用等号运算符。",
+          "url": "https://peps.python.org/pep-0008/#programming-recommendations"
+        },
+        {
+          "title": "Python 3.15 Standard Library — Truth Value Testing",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "明确 `None`、`0`、`0.0`、`\"\"` 与空容器在布尔上下文中均为假值。",
+          "url": "https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing"
+        },
+        {
+          "title": "Ruff Rule E711 — none-comparison",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "结合 Ruff 0.17.7 核实 `E711` 已由根配置 `E7` 组启用及精确诊断跨度。",
+          "url": "https://docs.astral.sh/ruff/rules/none-comparison/"
+        }
+      ]
+    },
+    {
+      "id": "PY-PKG-001",
+      "source_path": "handbook/rules/PY-PKG-001.md",
+      "title_zh": "应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖",
+      "title_en": "Lock Reproducible Environments for Apps; Avoid Arbitrary `requires-python` Caps or Hard-Pinned Deps in Public Libraries",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 18,
+        "title_zh": "第18章 环境、包管理与构建发布",
+        "title_en": "Chapter 18 · Environments, Packaging, and Release"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有应用服务、验证工程与对外发布公共库/SDK 的 `pyproject.toml` 与依赖锁定治理。",
+        "applicability_en": "Applies across Python 3.11–3.15 to `pyproject.toml` metadata and lockfile strategy for both applications and publishable libraries."
+      },
+      "summary_en": "Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "`uv lock --check` 与 `uv sync --locked` 保证锁文件一致性，但无法判断某个对外公共库是否误加了无依据的 `requires-python` 上限或过窄运行依赖约束。"
+        ],
+        "not_covered_en": [
+          "`uv lock --check` verifies lockfile parity but does not judge whether a public library imposes arbitrary `requires-python` caps or overly tight runtime pins."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/engineering_contracts.py",
+            "symbol": "audit_library_pyproject_metadata",
+            "description_zh": "基于标准库 `tomllib` 核验公共库 `pyproject.toml` 是否声明最低版本下限、避免无依据上限、避免硬锁 `==` 消费依赖并声明 SPDX 许可证。",
+            "description_en": "Audits library `pyproject.toml` via stdlib `tomllib` for floor-only `requires-python`, non-pinned runtime deps, and SPDX license.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "accept_arbitrary_library_upper_cap",
+            "description_zh": "对照反例：不做区分地放行公共库写死 `>=3.11,<3.15` 上限，阻塞下游用户平滑升级 Python。",
+            "description_en": "Blindly approves arbitrary upper caps such as `<3.15` in public library metadata, blocking downstream upgrades.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts",
+          "description_zh": "验证合规公共库元数据通过检查，含 `<3.15` 上限、硬锁 `==` 依赖与缺 SPDX 许可的配置被全部检出。"
+        },
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_metadata_and_report_recognize_only_supported_evidence",
+          "description_zh": "版本下限、依赖标记与命令记录的判定边界。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "PyPA — Dependency specifiers",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "版本约束和环境标记属于不同的语法位置。",
+          "url": "https://packaging.python.org/en/latest/specifications/dependency-specifiers/"
+        },
+        {
+          "title": "Python Packaging User Guide — Writing `pyproject.toml`",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方打包指南说明标准 `[project]` 元数据与 `requires-python` 声明规范。",
+          "url": "https://packaging.python.org/en/latest/guides/writing-pyproject-toml/"
+        },
+        {
+          "title": "PEP 639 — Improving License Clarity with Better Package Metadata & PEP 735 — Dependency Groups",
+          "kind": "pep",
+          "verified_date": "2026-12-16",
+          "note_zh": "PEP 639（Final）确立 SPDX 许可证表达式，PEP 735（Final）确立开发依赖组 `[dependency-groups]`。",
+          "url": "https://peps.python.org/pep-0639/"
+        },
+        {
+          "title": "uv Documentation — Locking and Syncing",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "说明 `uv lock --check` 与 `uv sync --locked` 的外层环境复现机制。",
+          "url": "https://docs.astral.sh/uv/concepts/projects/sync/"
+        }
+      ]
+    },
+    {
+      "id": "PY-RES-001",
+      "source_path": "handbook/rules/PY-RES-001.md",
+      "title_zh": "明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源",
+      "title_en": "Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 10,
+        "title_zh": "第10章 日志、上下文与资源生命周期",
+        "title_en": "Chapter 10 · Logging, Context, and Resource Lifecycles"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下管理文件句柄、数据库连接、网络会话、临时目录与多资源组合的同步/异步代码。",
+        "applicability_en": "Applies across Python 3.11–3.15 to code opening, borrowing, or composing file handles, DB connections, sockets, and context managers."
+      },
+      "summary_en": "Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态工具无法跟踪函数参数是自有打开还是外部借入的流，也无法保证异常路径下 Windows 文件锁及时释放。"
+        ],
+        "not_covered_en": [
+          "Static tools cannot track resource ownership across callers or verify that borrowed streams stay open while owned handles close on exceptions."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/resources_and_io.py",
+            "symbol": "count_non_empty_lines_owned",
+            "description_zh": "利用 `contextlib.ExitStack` 仅接管函数内部 `open()` 出的文件句柄，对外部借入的 `TextIO` 保持不关闭。",
+            "description_en": "Uses `contextlib.ExitStack` to close self-opened files on error while keeping caller-owned `TextIO` open.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "count_lines_closes_borrowed_stream",
+            "description_zh": "在 `finally` 中无条件关闭调用方传入的流对象，破坏外部调用方对流的后续控制权。",
+            "description_en": "Unconditionally closes a caller-borrowed stream in `finally`, breaking caller ownership.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_py_res_001_exit_stack_preserves_borrowed_stream_and_closes_owned_file",
+          "description_zh": "验证自有文件异常后句柄立刻关闭可删除，借入 `StringIO` 异常后仍保持未关闭，对比反例误关借入流。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — contextlib (`ExitStack`, `AsyncExitStack`, `closing`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "标准库提供 `ExitStack` 与 `closing` 实现条件性资源注册与后进先出（LIFO）确定释放。",
+          "url": "https://docs.python.org/3.15/library/contextlib.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-SEC-001",
+      "source_path": "handbook/rules/PY-SEC-001.md",
+      "title_zh": "启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值",
+      "title_en": "Fail Fast on Startup Config Validation Without Leaking Raw Values in Errors, Logs, or Default Tracebacks",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有读取环境变量、密钥配置与输出启动/拒绝日志的安全边界代码。",
+        "applicability_en": "Applies across Python 3.11–3.15 to startup configuration loaders, secret holders, and error/log redaction boundaries."
+      },
+      "summary_en": "Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断某条异常消息、异常链回溯（`from exc`）或日志语句是否间接回显了敏感配置原值。",
+          "`from None` 仅将 `__suppress_context__` 设为 `True` 以抑制默认 traceback 展示，不会删除对象上的 `__context__` 属性；`field(repr=False)` 也仅控制数据类 `repr` 表示。外部接口严禁直接序列化异常对象或采集原始帧局部变量。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy detects secret values echoed through chained tracebacks (`from exc`), error messages, or logs.",
+          "`from None` suppresses default traceback formatting without erasing `__context__`, and `field(repr=False)` controls dataclass `repr` only; external boundaries must never serialize exception internals or frame locals."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/security_and_web.py",
+            "symbol": "load_service_config",
+            "description_zh": "启动期一次性校验 HTTPS 地址、必填令牌与有限超时范围；解析失败使用 `raise ConfigValidationError(...) from None`，仅暴露配置键名与安全原因。",
+            "description_en": "Validates HTTPS base URL, required token, and finite timeout bounds upfront, raising `ConfigValidationError(...) from None` with key name and safe reason only.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "load_service_config_leaking_cause",
+            "description_zh": "解析 `float(raw_timeout)` 失败时使用 `from exc` 链接原始 `ValueError`，外层 `str(err)` 虽无原值，但标准 `traceback.format_exception` 仍会暴露原始配置内容。",
+            "description_en": "Chains `from exc` on `float(raw_timeout)` failure; while `str(err)` hides the value, standard `traceback.format_exception` still exposes the raw configuration input.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_sec_001_a2_config_redaction_and_from_none_boundary",
+          "description_zh": "使用虚构敏感标记验证外层消息、标准格式化回溯、`repr(cfg)` 与对外日志均零泄露，并复现 `from exc` 反例在回溯中的真实泄露。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — Built-in Exceptions (`__suppress_context__` & Exception context)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方说明 `raise ... from None` 设置 `__suppress_context__ = True` 抑制默认回溯展示，但不清除 `__context__` 引用。",
+          "url": "https://docs.python.org/3.15/library/exceptions.html#exception-context"
+        },
+        {
+          "title": "Python 3.15 Standard Library — dataclasses (`field(repr=False)`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "说明 `repr=False` 仅控制生成的 `__repr__` 字符串，不替代外部序列化与日志脱敏。",
+          "url": "https://docs.python.org/3.15/library/dataclasses.html#dataclasses.field"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Config Redaction & Fail-Fast Boundary",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版安全红线：配置报错只留键名与安全原因，用虚构标记验证消息、默认回溯与对外日志均不泄露原值。",
+          "ref": "examples/patterns/security_and_web.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-TIM-001",
+      "source_path": "handbook/rules/PY-TIM-001.md",
+      "title_zh": "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟",
+      "title_en": "Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 12,
+        "title_zh": "第12章 时间、数值与精度",
+        "title_en": "Chapter 12 · Time, Numbers, and Precision"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有事件时间戳存储、跨服务时间传输、耗时测量与截止超时计算。",
+        "applicability_en": "Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets."
+      },
+      "summary_en": "Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "DTZ005"
+            ],
+            "config_status": "candidate",
+            "scope_note_zh": "Ruff 0.17.7 提供候选规则 `DTZ005`（及 `DTZ` 组）检查无 `tz` 的 `datetime.now()`，已在下游配置样板验证，根仓库未启用。",
+            "scope_note_en": "Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs.",
+            "diagnostic_fixture": "fixtures/counterexamples/stage3_patterns.py",
+            "diagnostic_symbol": "naive_local_timestamp_bug"
+          }
+        ],
+        "not_covered_zh": [
+          "Ruff `DTZ005`（`call-datetime-now-without-tzinfo`）已登记为候选规则（在下游配置样板实测），尚未在根仓库启用。",
+          "静态工具无法判断某段 `time.time()` 减法是否被错误用于超时截止判断，也无法检查夏令时（DST）业务规则。"
+        ],
+        "not_covered_en": [
+          "Ruff `DTZ005` (`call-datetime-now-without-tzinfo`) is recorded as a candidate rule (verified in downstream configs) and not enabled in root `pyproject.toml`.",
+          "Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/time_and_money.py",
+            "symbol": "utc_now",
+            "description_zh": "使用 `from datetime import UTC, datetime` 与 `datetime.now(UTC)` 返回带时区的 UTC 时刻。",
+            "description_en": "Returns timezone-aware UTC timestamps via `datetime.now(UTC)`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/time_and_money.py",
+            "symbol": "DeadlineBudget",
+            "description_zh": "基于可注入的单调时钟（默认 `time.monotonic`）管理截止时间，不受系统墙钟回拨干扰。",
+            "description_en": "Tracks timeout budgets via injectable `time.monotonic`, immune to wall-clock NTP jumps.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "naive_local_timestamp_bug",
+            "description_zh": "调用无时区参数的 `datetime.now()`，产生 naive 时间对象导致跨时区歧义。",
+            "description_en": "Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "compute_remaining_with_wall_clock_bug",
+            "description_zh": "以墙钟时间计算剩余超时，一旦系统时钟回拨 60 秒会使 5 秒超时膨胀为 65 秒。",
+            "description_en": "Computes remaining timeout from wall-clock seconds, causing backward clock jumps to inflate deadlines.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_py_tim_001_utc_aware_datetime_and_monotonic_deadline_budget",
+          "description_zh": "验证 `datetime.now(UTC)`、`datetime.fromtimestamp(ts, tz=UTC)`、可注入单调时钟预算及墙钟回拨反例。"
+        },
+        {
+          "path": "tests/test_stage3_resources_time_money.py",
+          "symbol": "test_nonfinite_timing_and_tax_parameters",
+          "description_zh": "验证非有限时钟、费率和非法量化参数被拒。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.15 Standard Library — datetime (`UTC`, `now`, `fromtimestamp`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "自 Python 3.11 起提供 `datetime.UTC` 别名，自 Python 3.12 起废弃返回 naive 对象的 `utcnow()` / `utcfromtimestamp()`。",
+          "url": "https://docs.python.org/3.15/library/datetime.html"
+        },
+        {
+          "title": "Python 3.15 Standard Library — time.monotonic",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "单调时钟保证不会倒退，专用于超时与时间间隔测量。",
+          "url": "https://docs.python.org/3.15/library/time.html#time.monotonic"
+        },
+        {
+          "title": "Ruff Rule DTZ005 — call-datetime-now-without-tzinfo",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "核实 Ruff 0.17.7 中 `DTZ005` 候选规则的检测范围。",
+          "url": "https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/"
+        }
+      ]
+    },
+    {
+      "id": "PY-TST-001",
+      "source_path": "handbook/rules/PY-TST-001.md",
+      "title_zh": "自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过",
+      "title_en": "Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 19,
+        "title_zh": "第19章 测试与工程质量门禁",
+        "title_en": "Chapter 19 · Testing and Quality Gates"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有工程测试验收入口、CI 质量门禁脚本与缺陷回归验证流程。",
+        "applicability_en": "Applies across Python 3.11–3.15 to automated test gates, CI verification scripts, and regression proof pipelines."
+      },
+      "summary_en": "Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "原生 `pytest` 在 `--collect-only` 或 `python_functions` 过滤掉核心失败用例时仍会返回退出码 `0`；必须由受控审计钩子（如本仓库 `tools/_pytest_audit_plugin.py`）与隔离负向门禁测试共同把关。"
+        ],
+        "not_covered_en": [
+          "Vanilla `pytest` exits `0` on `--collect-only` or when `python_functions` silently hides a failing test; structured execution auditing and negative gate regressions are required."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/engineering_contracts.py",
+            "symbol": "verify_test_gate_evidence",
+            "description_zh": "校验结构化执行证据：拒绝零收集、零执行（`--collect-only`）、意外跳过、意外筛除以及计数不一致。",
+            "description_en": "Validates structured test execution evidence, rejecting zero execution (`--collect-only`), unexpected skips, deselections, and count mismatches.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "audit_exit_code_only_false_green",
+            "description_zh": "仅依据进程退出码为 `0` 即判为通过，面对 `PYTEST_ADDOPTS=--collect-only`（0 条测试执行）产生虚假绿灯。",
+            "description_en": "Relies solely on exit code `0`, producing a false green when `executed_count == 0` under `--collect-only`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts",
+          "description_zh": "验证门禁证据校验拒绝 `executed_count == 0` 的虚假绿灯。"
+        },
+        {
+          "path": "tests/test_verification_guards.py",
+          "symbol": "test_pytest_audit_rejects_collect_only_and_env_addopts",
+          "description_zh": "本仓库真实隔离回归测试：在临时副本中注入 `--collect-only` 与 `PYTEST_ADDOPTS` 验证完整门禁真实拦截。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "pytest Documentation — Exit Codes & Writing Hook Functions",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "pytest 官方退出码与钩子文档说明退出码 `0` 并不自动证明全部预期测试经过完整三阶段执行。",
+          "url": "https://docs.pytest.org/en/stable/reference/exit-codes.html"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Anti-False-Green Audit Gate",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版门禁工程决定：测试验收必须提供可机器核验的收集、执行、通过、跳过与节点唯一性证据。",
+          "ref": "tools/_pytest_audit_plugin.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-TYP-001",
+      "source_path": "handbook/rules/PY-TYP-001.md",
+      "title_zh": "已知类型的调用应满足声明的参数契约",
+      "title_en": "Calls with Statically Known Types Must Satisfy Declared Parameter Contracts",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 7,
+        "title_zh": "第7章 类型注解与公共接口",
+        "title_en": "Chapter 7 · Type Annotations and Public Interfaces"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下受静态类型检查覆盖的业务函数、模块内部接口及库公共契约调用。",
+        "applicability_en": "Applies across Python 3.11–3.15 to statically checked internal and public Python call sites with declared parameter annotations."
+      },
+      "summary_en": "When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation.",
+      "verified_date": "2026-12-15",
+      "automation": {
+        "coverage": "partial",
+        "requires_human_review": true,
+        "tools": [
+          {
+            "tool": "mypy",
+            "codes": [
+              "arg-type"
+            ],
+            "config_status": "configured",
+            "scope_note_zh": "arg-type 属于 mypy 默认错误检查能力；tools.check_diagnostics 直接读取本元数据，结合 pyproject.toml 关键严格配置核验与独立 no-untyped-def 配置探针共同验收。",
+            "scope_note_en": "`arg-type` is enabled by default in mypy; tools.check_diagnostics reads this metadata directly alongside pyproject.toml strict-config verification and the separate `no-untyped-def` config probe.",
+            "diagnostic_fixture": "fixtures/violations/wrong_argument.py",
+            "diagnostic_symbol": "invoke_calculate_units_with_str",
+            "diagnostic_location": "call",
+            "diagnostic_callee": "calculate_units",
+            "expected_count": 1
+          }
+        ],
+        "not_covered_zh": [
+          "普通 CPython 运行时不会自动强制执行函数参数类型注解；仅写注解而不运行静态类型检查器不会拦截错误调用。",
+          "进入 Any、未注解函数、动态反射（getattr/setattr）或反序列化边界（如 json.loads 返回 Any）后，mypy 无法保证运行期实际对象类型。",
+          "静态类型 int 无法表达“严格正整数且拒绝 bool”等业务值域约束（在 Python 类型系统中 bool 仍是 int 的子类型）。",
+          "arg-type 属于 mypy 默认启用的错误检查；独立的 no-untyped-def 配置探针仅用于确认 disallow_untyped_defs 生效，单一探针本身不能证明 strict 全部子选项已启用，需配合配置项与 stderr 核验。"
+        ],
+        "not_covered_en": [
+          "Standard CPython runtime does not enforce parameter type annotations automatically.",
+          "Static checking loses guarantees across Any, untyped functions, dynamic dispatch, and unvalidated external deserialization boundaries (such as json.loads).",
+          "Static `int` annotations cannot express business value-domain invariants such as strictly positive non-bool integers.",
+          "mypy `arg-type` is a default error check; the separate `no-untyped-def` probe confirms `disallow_untyped_defs` but does not by itself prove every flag implied by `strict = true`, which must also be verified via config and stderr checks."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "calculate_units",
+            "description_zh": "声明明确的整型参数与返回契约 `calculate_units(boxes: int) -> int`，仅在完成边界校验后接收整数调用。",
+            "description_en": "Declares explicit `calculate_units(boxes: int) -> int` contract called with validated integers.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/violations/wrong_argument.py",
+            "symbol": "invoke_calculate_units_with_str",
+            "description_zh": "将明确类型为 `str` 的 `raw_boxes = \"3\"` 传入 `calculate_units(boxes: int)`，静态检查触发 mypy `arg-type`，普通 CPython 运行则静默得到 `\"33\"`。",
+            "description_en": "Passes statically typed `str` (`\"3\"`) to `calculate_units(boxes: int)`, triggering mypy `arg-type` while plain CPython silently evaluates `\"33\"`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/runtime_validation_gaps.py",
+            "symbol": "parse_boxes_relying_on_annotation_only",
+            "description_zh": "演示静态检查边界：`json.loads` 在 typeshed 中返回 `Any`，未做运行期校验直接标注 `boxes: int` 会绕过 mypy 并在运行期产生静默错误。",
+            "description_en": "Illustrates the static-checking boundary: `json.loads` returns `Any` in typeshed, allowing malformed external inputs through mypy unless validated at runtime.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_typ_001.py",
+          "symbol": "test_compliant_calculate_units_accepts_int",
+          "description_zh": "验证合规整数调用 `calculate_units` 返回正确件数。"
+        },
+        {
+          "path": "tests/test_rule_py_typ_001.py",
+          "symbol": "test_violation_runtime_repeats_string_without_type_enforcement",
+          "description_zh": "验证普通 CPython 运行违规调用时不会拦截 `str` 参数，且 `\"3\" * 2` 实际返回 `\"33\"`。"
+        },
+        {
+          "path": "tests/test_rule_py_typ_001.py",
+          "symbol": "test_annotation_only_counterexample_fails_at_json_any_boundary",
+          "description_zh": "验证外部 JSON 边界经由 `Any` 绕过静态类型检查时，运行期产生非预期结果。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.11 Library Reference — typing (runtime does not enforce annotations)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "官方标准库明确声明 Python 运行时不强制检查函数与变量类型注解。",
+          "url": "https://docs.python.org/3.11/library/typing.html"
+        },
+        {
+          "title": "Python 3.15 Library Reference — typing",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "确认 Python 3.15 保持运行时不自动强制参数类型注解的语义。",
+          "url": "https://docs.python.org/3.15/library/typing.html"
+        },
+        {
+          "title": "Python Typing Specification — Index & Meta",
+          "kind": "typing-spec",
+          "verified_date": "2026-12-15",
+          "note_zh": "当前 Python 静态类型系统的权威活规范，接替早期 PEP 484 的规范章节。",
+          "url": "https://typing.python.org/en/latest/spec/index.html"
+        },
+        {
+          "title": "PEP 484 — Type Hints",
+          "kind": "pep",
+          "verified_date": "2026-12-15",
+          "note_zh": "状态 Final（Python 3.5 引入）；规范细节现由 Typing Specification 持续维护。",
+          "url": "https://peps.python.org/pep-0484/"
+        },
+        {
+          "title": "mypy Documentation — Error codes enabled by default (arg-type)",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "说明 arg-type 属于 mypy 默认启用的参数类型检查错误码。",
+          "url": "https://mypy.readthedocs.io/en/stable/error_code_list.html"
+        },
+        {
+          "title": "mypy Documentation — Error codes for optional checks (no-untyped-def)",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "说明 no-untyped-def 属于可选严格检查项（由 disallow_untyped_defs 或 strict 启用）。",
+          "url": "https://mypy.readthedocs.io/en/stable/error_code_list2.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-TYP-002",
+      "source_path": "handbook/rules/PY-TYP-002.md",
+      "title_zh": "未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散",
+      "title_en": "Annotate Unknown External Payloads as `object` and Narrow Explicitly Instead of Spreading `Any`",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 7,
+        "title_zh": "第7章 类型注解与公共接口",
+        "title_en": "Chapter 7 · Type Annotations and Public Interfaces"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下解析 JSON、环境变量、配置文件或异质外部字典边界的类型签名设计。",
+        "applicability_en": "Applies across Python 3.11–3.15 to boundary functions handling JSON, configuration, or heterogeneous external payloads."
+      },
+      "summary_en": "Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls.",
+      "verified_date": "2026-12-16",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "mypy `strict = true` 允许显式写出的 `Any` 类型声明（以及标准库 `json.loads` 返回的 `Any`）继续向业务函数传递，除非开发者主动收窄或绑定为 `object`。",
+          "即使函数参数标注了 `object`，运行期收窄逻辑是否准确排除了 `bool`（`isinstance(True, int)` 为 `True`）仍需行为测试验证。"
+        ],
+        "not_covered_en": [
+          "mypy `strict = true` still allows explicit `Any` annotations and `Any` returned from `json.loads` to flow into business code unless explicitly bound to `object`.",
+          "Behavioral tests remain necessary to verify narrowing logic correctly excludes subtleties like `bool` subclasses of `int`."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "extract_positive_box_count",
+            "description_zh": "入参声明为 `object`，依次显式收窄为 `Mapping` 并用 `type(raw_boxes) is int` 排除布尔值与非整数。",
+            "description_en": "Accepts `object`, narrows explicitly to `Mapping`, and validates `type(raw_boxes) is int` to exclude booleans and strings.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "extract_boxes_skipping_bool_check",
+            "description_zh": "收窄不严谨：仅做 `isinstance(raw, int)` 未排除 `bool`，令 `True` 静默通过校验返回 `1`。",
+            "description_en": "Incomplete narrowing via `isinstance(raw, int)` allows `True` to pass as `1`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_foundations.py",
+          "symbol": "test_py_typ_002_object_narrowing_rejects_bool_and_non_mappings",
+          "description_zh": "验证 `object` 显式收窄拒绝非映射、布尔、字符串与零值，对比宽松收窄放行 `True` 的行为。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Typing Specification — Special Types (`Any` vs `object`)",
+          "kind": "typing-spec",
+          "verified_date": "2026-12-16",
+          "note_zh": "官方 Typing Specification 阐明 `Any` 同时兼容所有类型（关闭静态检查），而 `object` 是要求收窄后才能消费的顶层类型。",
+          "url": "https://typing.python.org/en/latest/spec/special-types.html#any"
+        },
+        {
+          "title": "mypy Documentation — Dynamically typed code (`Any` vs `object`)",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-16",
+          "note_zh": "说明优先使用 `object` 替代 `Any` 以保留静态类型检查保护。",
+          "url": "https://mypy.readthedocs.io/en/stable/dynamic_typing.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-VAL-001",
+      "source_path": "handbook/rules/PY-VAL-001.md",
+      "title_zh": "外部输入进入业务逻辑前必须按契约校验",
+      "title_en": "Validate External Inputs Against Explicit Contracts Before Business Logic",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 8,
+        "title_zh": "第8章 类型收窄与输入校验",
+        "title_en": "Chapter 8 · Type Narrowing and Input Validation"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下所有接收文件、JSON、网络请求、环境变量或命令行等外部不可信数据的系统入口与解析边界。",
+        "applicability_en": "Applies across Python 3.11–3.15 at every ingestion boundary receiving untrusted external data (files, JSON, network payloads, CLI, or environment inputs)."
+      },
+      "summary_en": "Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone.",
+      "verified_date": "2026-12-15",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判断业务输入契约（如正整数上下界、是否允许布尔值、非空有效 Unicode 字符串要求、非标准 JSON 数值或重复键策略）。",
+          "仅依赖 `isinstance(value, int) and value > 0` 的代码可通过 Ruff 与严格 mypy 检查，却会在运行期静默接受 `True`。",
+          "经 `json.loads` 等返回 `Any` 的入口读取字段并直接标注类型，可通过严格 mypy 检查却无法拦截非法外部输入。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy can verify domain input contracts such as strict positive integer bounds, boolean rejection, surrogate-free SKU rules, or protocol-specific JSON policies.",
+          "Code using `isinstance(value, int) and value > 0` passes both Ruff and strict mypy while silently accepting `True` at runtime.",
+          "Annotating values read from `json.loads` (`Any`) passes strict mypy without preventing invalid runtime payloads."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "validate_sku",
+            "description_zh": "按补货单契约显式校验非空、非纯空白且不含孤立 Unicode 代理项的字符串 SKU。",
+            "description_en": "Explicitly validates non-empty, non-blank, surrogate-free Unicode string SKUs.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "validate_boxes",
+            "description_zh": "按补货单契约显式校验严格内置正整数（`type(value) is int and 1 <= value <= MAX_BOXES_PER_RECORD`），拒绝布尔值、零、负数、超上限整数、字符串、浮点数与 None。",
+            "description_en": "Explicitly validates strict built-in positive integer boxes (`type(value) is int and 1 <= value <= MAX_BOXES_PER_RECORD`), rejecting bools, zero, negatives, out-of-range integers, strings, floats, and None.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/replenishment/importer.py",
+            "symbol": "parse_replenishment_line",
+            "description_zh": "将 `json.loads` 结果先收窄为 `object`，隔离解析异常（畸形 JSON、非标准数值常量、重复键、整数转换位数限制及解释器递归深度限制触发的 RecursionError），在解析成功时按前向兼容忽略未知额外字段并逐字段校验构造强类型内部记录。",
+            "description_en": "Binds `json.loads` output to `object`, isolates parse-boundary failures (malformed syntax, NaN/Infinity, duplicate keys, int-digit limit, and parser RecursionError on deep nesting without claiming a uniform cross-interpreter depth cap), ignores unknown extra fields when parsed cleanly, and validates required fields before constructing a typed record.",
+            "sync_in_doc": false
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/runtime_validation_gaps.py",
+            "symbol": "parse_boxes_relying_on_annotation_only",
+            "description_zh": "反例 1：完全依赖类型注解接收外部 JSON 值，未校验即进入乘法计算，导致字符串 `\"3\"` 返回 `\"33\"`、`true` 返回 `2`。",
+            "description_en": "Counterexample 1: trusts type annotations on external JSON payloads without validation, returning `\"33\"` for `\"3\"` and `2` for `true`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "fixtures/counterexamples/runtime_validation_gaps.py",
+            "symbol": "parse_boxes_isinstance_int_only",
+            "description_zh": "反例 2：仅判断 `isinstance(value, int)` 与 `value > 0`，因 `bool` 是 `int` 的子类而静默接受 `True`。",
+            "description_en": "Counterexample 2: checks only `isinstance(value, int)` and `value > 0`, silently accepting `True` because `bool` subclasses `int`.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_rule_py_val_001.py",
+          "symbol": "test_validate_boxes_accepts_positive_integers_including_boundary_one",
+          "description_zh": "验证合规校验接受边界值 1、常规正整数与样板上限值。"
+        },
+        {
+          "path": "tests/test_rule_py_val_001.py",
+          "symbol": "test_validate_boxes_rejects_booleans_zero_negatives_strings_floats_and_none",
+          "description_zh": "验证合规校验拒绝 True、False、0、负数、超上限整数、字符串、浮点数与 None。"
+        },
+        {
+          "path": "tests/test_rule_py_val_001.py",
+          "symbol": "test_validate_sku_accepts_non_empty_and_rejects_invalid_values",
+          "description_zh": "验证合规 SKU 校验接受中文与合法扩展 Unicode 字符，并拒绝空串、空白串、孤立代理项与非字符串对象。"
+        },
+        {
+          "path": "tests/test_rule_py_val_001.py",
+          "symbol": "test_counterexample_isinstance_int_silently_accepts_true",
+          "description_zh": "对比验证仅用 isinstance(value, int) 的反例会错误接受 True，而合规实现稳定拒绝。"
+        },
+        {
+          "path": "tests/test_rule_py_val_001.py",
+          "symbol": "test_counterexample_annotation_only_silently_accepts_str_and_bool",
+          "description_zh": "对比验证仅依赖类型注解的反例会错误接受字符串和布尔值，而合规实现稳定拒绝。"
+        },
+        {
+          "path": "tests/test_replenishment_importer.py",
+          "symbol": "test_import_mixed_jsonl_matches_expected_records_and_errors",
+          "description_zh": "在真实补货单 JSON Lines 混合样板中验证行号、错误代码与成功件数。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python 3.11 Standard Library — Built-in Functions (`bool` subclasses `int`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "Python 3.11 官方文档明确声明 bool 是 int 的子类（核验页面锚点有效）。",
+          "url": "https://docs.python.org/3.11/library/functions.html#bool"
+        },
+        {
+          "title": "Python 3.11 Standard Library — Numeric Types (`int`, `float`, `complex`) & Integer String Conversion Limit",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "说明 Python 数值层次中布尔值是整数的子类型；另见同页 #integer-string-conversion-length-limitation。",
+          "url": "https://docs.python.org/3.11/library/stdtypes.html#numeric-types-int-float-complex"
+        },
+        {
+          "title": "Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "确认 Python 3.15 维持 bool 继承自 int 的对象模型语义。",
+          "url": "https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool"
+        },
+        {
+          "title": "Python 3.15 Library Reference — typing (runtime does not enforce annotations)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "确认运行期不会自动基于类型注解执行外部数据校验。",
+          "url": "https://docs.python.org/3.15/library/typing.html"
+        },
+        {
+          "title": "Python 3.15 Standard Library — json (parse_constant, object_pairs_hook, allow_nan)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-15",
+          "note_zh": "提供 JSON 解析与序列化技术依据（默认接受 NaN/Infinity、重复键覆写等需按业务契约显式收紧）。",
+          "url": "https://docs.python.org/3.15/library/json.html"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Replenishment Importer Input Contract",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-15",
+          "note_zh": "凌霄版补货单样板自主契约：sku 为非空有效无代理项 Unicode 字符串，boxes 为 1..1_000_000 的严格内置整数，拒绝布尔值/字符串数字/浮点数/非标准 JSON 常量/重复键；不额外规定跨解释器统一 JSON 深度上限，触发解释器 RecursionError 时记录级隔离为 invalid_json，解析成功且必填字段合规时未知额外字段按前向兼容忽略。",
+          "ref": "examples/replenishment/importer.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-WEB-001",
+      "source_path": "handbook/rules/PY-WEB-001.md",
+      "title_zh": "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）",
+      "title_en": "Separate Web API Schemas and Distinguish HTTP `If-Match` Precondition Failures (`412`) from Business Conflicts (`409`)",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 21,
+        "title_zh": "第21章 Web API 与框架实践",
+        "title_en": "Chapter 21 · Web APIs and Framework Practices"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 下实现条件更新（ETag / `If-Match`）、业务乐观锁与幂等键冲突裁决的 HTTP/REST Web API。",
+        "applicability_en": "Applies across Python 3.11–3.15 to HTTP/REST APIs handling conditional writes (`If-Match`), optimistic version conflicts, and idempotency keys."
+      },
+      "summary_en": "Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts.",
+      "verified_date": "2026-12-17",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "Ruff 与 mypy 无法判定 HTTP 路由是否按 RFC 9110 正确区分 `412 Precondition Failed` 与 `409 Conflict`，也无法验证请求/响应模型是否泄漏了内部 ORM 字段。",
+          "本仓库示例以纯标准库状态机验证 HTTP 决策语义，尚未在本仓库接入 FastAPI / Django 等第三方 Web 框架运行集成测试。"
+        ],
+        "not_covered_en": [
+          "Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.",
+          "Repository tests verify HTTP decision logic with stdlib models only and do not run FastAPI/Django integration suites."
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/security_and_web.py",
+            "symbol": "evaluate_order_update_request",
+            "description_zh": "准确区分 `If-Match` 不匹配（`412` 且零写入）、已确认先前成功的重放例外（`200` 且零写入）、同幂等键异参冲突（`409` 且零写入）与普通业务版本冲突（`409`）。",
+            "description_en": "Distinguishes failed `If-Match` (`412`, 0 writes), already-succeeded replay (`200`, 0 writes), idempotency-key mismatch (`409`), and body version conflict (`409`).",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "symbol": "evaluate_if_match_returns_409_bug",
+            "description_zh": "将评估为假的 HTTP `If-Match` 前置条件错误映射为 `409 Conflict`，且忽略了已成功重放的 RFC 9110 标准例外。",
+            "description_en": "Maps a false HTTP `If-Match` precondition to `409 Conflict` and ignores the RFC 9110 already-succeeded exception.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_web_001_a6_if_match_412_vs_already_succeeded_vs_business_409",
+          "description_zh": "逐场景验证 `412`、`200` 已成功重放例外、同键异参 `409`、业务版本 `409` 与正常匹配 `200` 写入决策。"
+        },
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_py_web_001_strong_lists_and_zero_write_decisions",
+          "description_zh": "列表、弱标签、通配符、畸形输入与离线写入计数。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "RFC 9110 — HTTP Semantics (Sections 8.8.3.2 and 13.1.1 If-Match, Section 13.2.2, Section 15.5.10 409, Section 15.5.13 412)",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-17",
+          "note_zh": "RFC 9110 规定 `If-Match` 评估为假时禁止执行目标方法并返回 `412 Precondition Failed`，除非服务端可确认相同状态变更此前已成功反映在当前资源状态上。",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1"
+        },
+        {
+          "title": "Lingxiao Edition Engineering Decision — Business Conflict 409 & Schema Separation",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-16",
+          "note_zh": "凌霄版 API 工程约定：请求体业务版本号冲突与同幂等键异参冲突返回 `409 Conflict`（属于应用契约设计，并非 HTTP 协议唯一强制规定）。",
+          "ref": "handbook/chapters/21-web-apis-and-frameworks.md"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+# 《现代 Python 开发手册（凌霄版）》中文规范手册
+
+- **当前状态**：`Unreleased`（第三阶段：24 章精修正文、正式规则与完整工程配套）
+- **规范体系**：两层结构——24 章精修工程正文（`handbook/chapters/*.md`）+ 唯一规范事实源正式规则（`handbook/rules/*.md`）
+- **英文规则速查（自动生成）**：[generated/rules.en.md](../generated/rules.en.md)
+- **结构化规则字典（自动生成）**：[generated/rules.json](../generated/rules.json)
+- **配套可运行样板**：[补货单逐行导入样板](../examples/replenishment/importer.py) · [核心语言、并发、事务、安全与 AI 样板](../examples/patterns/)
+- **下游工程套件**：[configs/](../configs/README.md) · [ide/](../ide/README.md) · [ai/](../ai/README.md) · [Agent Skill](../skills/modern-python-guidelines/SKILL.md) · [本地静态文档站](../site/README.md)
+
+---
+
+## 基础体系文档
+
+- [凡例、约束等级与冲突裁决](./conventions.md)：定义两层手册体例、规则 ID 格式、三级约束、来源分类、工具覆盖边界、存量接入策略与 AI Agent 前置核查原则。
+- [Python 版本策略与验证范围](./version-policy.md)：记录官方生命周期核验事实、凌霄版工程基线定位、解释器构建来源差异以及规划范围与实际验证环境的边界。
+
+---
+
+## 按角色与场景推荐阅读路径
+
+| 读者角色 / 工程场景 | 推荐阅读顺序 |
+| --- | --- |
+| **Python 开发基础（新人 / 语言迁移）** | [凡例](./conventions.md) → [第1章](./chapters/01-naming-and-formatting.md) → [第2章](./chapters/02-imports-and-docstrings.md) → [第3章](./chapters/03-object-model-and-references.md) → [第4章](./chapters/04-collections-and-iterators.md) → [第5章](./chapters/05-functions-and-call-semantics.md) → [第6章](./chapters/06-classes-and-data-models.md) → [第9章](./chapters/09-exceptions-and-error-models.md) |
+| **企业后端与 Web API** | [第7章](./chapters/07-type-annotations-and-interfaces.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第9章](./chapters/09-exceptions-and-error-models.md) → [第10章](./chapters/10-logging-context-and-resources.md) → [第15章](./chapters/15-networking-and-external-calls.md) → [第16章](./chapters/16-databases-transactions-and-cache.md) → [第20章](./chapters/20-security-and-configuration.md) → [第21章](./chapters/21-web-apis-and-frameworks.md) |
+| **通用应用、脚本与 CLI** | [第2章](./chapters/02-imports-and-docstrings.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第10章](./chapters/10-logging-context-and-resources.md) → [第11章](./chapters/11-files-encoding-and-serialization.md) → [第17章](./chapters/17-project-structure-and-boundaries.md) → [第18章](./chapters/18-environments-packaging-and-release.md) |
+| **公共库与 SDK** | [第1章](./chapters/01-naming-and-formatting.md) → [第2章](./chapters/02-imports-and-docstrings.md) → [第5章](./chapters/05-functions-and-call-semantics.md) → [第6章](./chapters/06-classes-and-data-models.md) → [第7章](./chapters/07-type-annotations-and-interfaces.md) → [第9章](./chapters/09-exceptions-and-error-models.md) → [第17章](./chapters/17-project-structure-and-boundaries.md) → [第18章](./chapters/18-environments-packaging-and-release.md) |
+| **异步并发与数据库** | [第10章](./chapters/10-logging-context-and-resources.md) → [第12章](./chapters/12-time-numbers-and-precision.md) → [第13章](./chapters/13-threads-processes-and-state.md) → [第14章](./chapters/14-async-and-structured-concurrency.md) → [第15章](./chapters/15-networking-and-external-calls.md) → [第16章](./chapters/16-databases-transactions-and-cache.md) |
+| **数据处理与 AI 应用** | [第4章](./chapters/04-collections-and-iterators.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第11章](./chapters/11-files-encoding-and-serialization.md) → [第12章](./chapters/12-time-numbers-and-precision.md) → [第22章](./chapters/22-data-performance-and-memory.md) → [第23章](./chapters/23-ai-application-engineering.md) |
+| **团队质量门禁与 AI Coding Agent** | [凡例](./conventions.md) → [版本策略](./version-policy.md) → [第18章](./chapters/18-environments-packaging-and-release.md) → [第19章](./chapters/19-testing-and-quality-gates.md) → [第20章](./chapters/20-security-and-configuration.md) → [第24章](./chapters/24-ai-coding-agents.md) |
+
+---
+
+## 全书 24 章完整导航
+
+下表按章列出主题与关联规则。
+
+<!-- derived: chapters -->
+| 章节 | 主题（点击阅读正文） | 关联正式规则 | 当前状态说明 |
+| --- | --- | --- | --- |
+| 第1章 | [命名、布局与格式](./chapters/01-naming-and-formatting.md) | [PY-NAM-001](./rules/PY-NAM-001.md) | 正式规则 1 条 |
+| 第2章 | [模块、导入与文档字符串](./chapters/02-imports-and-docstrings.md) | [PY-MOD-001](./rules/PY-MOD-001.md)、[PY-MOD-002](./rules/PY-MOD-002.md) | 正式规则 2 条 |
+| 第3章 | [对象模型、数据类型与引用语义](./chapters/03-object-model-and-references.md) | [PY-OBJ-001](./rules/PY-OBJ-001.md)、[PY-OBJ-002](./rules/PY-OBJ-002.md) | 正式规则 2 条 |
+| 第4章 | [集合、迭代器与生成器](./chapters/04-collections-and-iterators.md) | [PY-ITR-001](./rules/PY-ITR-001.md) | 正式规则 1 条 |
+| 第5章 | [函数、参数与调用语义](./chapters/05-functions-and-call-semantics.md) | [PY-FUN-001](./rules/PY-FUN-001.md)、[PY-FUN-002](./rules/PY-FUN-002.md) | 正式规则 2 条 |
+| 第6章 | [类、数据模型与组合设计](./chapters/06-classes-and-data-models.md) | [PY-CLS-001](./rules/PY-CLS-001.md)、[PY-CLS-002](./rules/PY-CLS-002.md) | 正式规则 2 条 |
+| 第7章 | [类型注解与公共接口](./chapters/07-type-annotations-and-interfaces.md) | [PY-TYP-001](./rules/PY-TYP-001.md)、[PY-TYP-002](./rules/PY-TYP-002.md) | 正式规则 2 条 |
+| 第8章 | [类型收窄与输入校验](./chapters/08-narrowing-and-input-validation.md) | [PY-VAL-001](./rules/PY-VAL-001.md) | 正式规则 1 条 |
+| 第9章 | [异常处理与错误模型](./chapters/09-exceptions-and-error-models.md) | [PY-EXC-001](./rules/PY-EXC-001.md)、[PY-EXC-002](./rules/PY-EXC-002.md) | 正式规则 2 条 |
+| 第10章 | [日志、上下文与资源生命周期](./chapters/10-logging-context-and-resources.md) | [PY-RES-001](./rules/PY-RES-001.md) | 正式规则 1 条 |
+| 第11章 | [文件、路径、编码与序列化](./chapters/11-files-encoding-and-serialization.md) | [PY-FIO-001](./rules/PY-FIO-001.md) | 正式规则 1 条 |
+| 第12章 | [时间、数值与精度](./chapters/12-time-numbers-and-precision.md) | [PY-NUM-001](./rules/PY-NUM-001.md)、[PY-TIM-001](./rules/PY-TIM-001.md) | 正式规则 2 条 |
+| 第13章 | [线程、进程与共享状态](./chapters/13-threads-processes-and-state.md) | [PY-CON-001](./rules/PY-CON-001.md) | 正式规则 1 条 |
+| 第14章 | [异步编程与结构化并发](./chapters/14-async-and-structured-concurrency.md) | [PY-ASY-001](./rules/PY-ASY-001.md)、[PY-ASY-002](./rules/PY-ASY-002.md) | 正式规则 2 条 |
+| 第15章 | [网络请求与外部调用](./chapters/15-networking-and-external-calls.md) | [PY-NET-001](./rules/PY-NET-001.md) | 正式规则 1 条 |
+| 第16章 | [数据库、事务与缓存一致性](./chapters/16-databases-transactions-and-cache.md) | [PY-DBT-001](./rules/PY-DBT-001.md)、[PY-DBT-002](./rules/PY-DBT-002.md) | 正式规则 2 条 |
+| 第17章 | [项目结构与模块边界](./chapters/17-project-structure-and-boundaries.md) | [PY-ARC-001](./rules/PY-ARC-001.md) | 正式规则 1 条 |
+| 第18章 | [环境、包管理与构建发布](./chapters/18-environments-packaging-and-release.md) | [PY-PKG-001](./rules/PY-PKG-001.md) | 正式规则 1 条 |
+| 第19章 | [测试与工程质量门禁](./chapters/19-testing-and-quality-gates.md) | [PY-TST-001](./rules/PY-TST-001.md) | 正式规则 1 条 |
+| 第20章 | [安全编码及配置管理](./chapters/20-security-and-configuration.md) | [PY-SEC-001](./rules/PY-SEC-001.md) | 正式规则 1 条 |
+| 第21章 | [Web API 与框架实践](./chapters/21-web-apis-and-frameworks.md) | [PY-WEB-001](./rules/PY-WEB-001.md) | 正式规则 1 条 |
+| 第22章 | [数据工程、性能与内存](./chapters/22-data-performance-and-memory.md) | [PY-MEM-001](./rules/PY-MEM-001.md) | 正式规则 1 条 |
+| 第23章 | [AI 应用工程实践](./chapters/23-ai-application-engineering.md) | [PY-LLM-001](./rules/PY-LLM-001.md) | 正式规则 1 条 |
+| 第24章 | [AI Coding Agent 协同规约](./chapters/24-ai-coding-agents.md) | [PY-AGT-001](./rules/PY-AGT-001.md) | 正式规则 1 条 |
+<!-- /derived -->
+
+---
+
+## 正式规则索引
+
+以下全部正式规则均以 `handbook/rules/*.md` 为唯一事实源，配套真实可执行正反例、自动化行为测试及（适用范围内的）静态诊断验收，并自动生成 [英文规则速查](../generated/rules.en.md)、[JSON 规则字典](../generated/rules.json) 与 [Agent Skill 引用切片](../skills/modern-python-guidelines/references/04-rule-index-and-chapters.md)：
+
+<!-- derived: rules -->
+| 规则 ID | 约束等级 | 所属章节 | 版本作用域 | 中文标题 | 工具覆盖程度 |
+| --- | --- | --- | --- | --- | --- |
+| [PY-AGT-001](./rules/PY-AGT-001.md) | 【参考】 | 第24章 AI Coding Agent 协同规约 | Python 3.11–3.15 | AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界 | 行为测试 + 人工评审 |
+| [PY-ARC-001](./rules/PY-ARC-001.md) | 【推荐】 | 第17章 项目结构与模块边界 | Python 3.11–3.15 | 核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖 | 行为测试 + 人工评审 |
+| [PY-ASY-001](./rules/PY-ASY-001.md) | 【强制】 | 第14章 异步编程与结构化并发 | Python 3.11–3.15 | 异步任务被取消时必须完成必要资源清理并允许取消向上传播 | 行为测试 + 人工评审 |
+| [PY-ASY-002](./rules/PY-ASY-002.md) | 【推荐】 | 第14章 异步编程与结构化并发 | Python 3.11–3.15 | 异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞 | 行为测试 + 人工评审 |
+| [PY-CLS-001](./rules/PY-CLS-001.md) | 【强制】 | 第6章 类、数据模型与组合设计 | Python 3.11–3.15 | 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory` | 行为测试 + 人工评审 |
+| [PY-CLS-002](./rules/PY-CLS-002.md) | 【参考】 | 第6章 类、数据模型与组合设计 | Python 3.11–3.15 | 按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol` | 行为测试 + 人工评审 |
+| [PY-CON-001](./rules/PY-CON-001.md) | 【强制】 | 第13章 线程、进程与共享状态 | Python 3.11–3.15 | 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证 | 行为测试 + 人工评审 |
+| [PY-DBT-001](./rules/PY-DBT-001.md) | 【强制】 | 第16章 数据库、事务与缓存一致性 | Python 3.11–3.15 | 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态 | 行为测试 + 人工评审 |
+| [PY-DBT-002](./rules/PY-DBT-002.md) | 【强制】 | 第16章 数据库、事务与缓存一致性 | Python 3.11–3.15 | 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认 | 行为测试 + 人工评审 |
+| [PY-EXC-001](./rules/PY-EXC-001.md) | 【强制】 | 第9章 异常处理与错误模型 | Python 3.11–3.15 | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 | ruff `B904`（candidate） + 行为测试 + 人工评审 |
+| [PY-EXC-002](./rules/PY-EXC-002.md) | 【强制】 | 第9章 异常处理与错误模型 | Python 3.11–3.15 | 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号 | ruff `E722`（configured） + 行为测试 + 人工评审 |
+| [PY-FIO-001](./rules/PY-FIO-001.md) | 【强制】 | 第11章 文件、路径、编码与序列化 | Python 3.11–3.15 | 文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误 | ruff `PLW1514`（candidate） + 行为测试 + 人工评审 |
+| [PY-FUN-001](./rules/PY-FUN-001.md) | 【强制】 | 第5章 函数、参数与调用语义 | Python 3.11–3.15 | 避免默认参数导致意外共享可变状态 | ruff `B006`（configured） + 行为测试 + 人工评审 |
+| [PY-FUN-002](./rules/PY-FUN-002.md) | 【强制】 | 第5章 函数、参数与调用语义 | Python 3.11–3.15 | 循环内构建延迟执行的闭包时必须显式捕获当次迭代值 | ruff `B023`（candidate） + 行为测试 + 人工评审 |
+| [PY-ITR-001](./rules/PY-ITR-001.md) | 【强制】 | 第4章 集合、迭代器与生成器 | Python 3.11–3.15 | 一次性迭代器不得在未明确物化或重放契约下被重复消费 | 行为测试 + 人工评审 |
+| [PY-LLM-001](./rules/PY-LLM-001.md) | 【强制】 | 第23章 AI 应用工程实践 | Python 3.11–3.15 | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 | 行为测试 + 人工评审 |
+| [PY-MEM-001](./rules/PY-MEM-001.md) | 【参考】 | 第22章 数据工程、性能与内存 | Python 3.11–3.15 | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 | 行为测试 + 人工评审 |
+| [PY-MOD-001](./rules/PY-MOD-001.md) | 【强制】 | 第2章 模块、导入与文档字符串 | Python 3.11–3.15 | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 | 行为测试 + 人工评审 |
+| [PY-MOD-002](./rules/PY-MOD-002.md) | 【强制】 | 第2章 模块、导入与文档字符串 | Python 3.11–3.15 | 生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界 | 行为测试 + 人工评审 |
+| [PY-NAM-001](./rules/PY-NAM-001.md) | 【推荐】 | 第1章 命名、布局与格式 | Python 3.11–3.15 | 对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数 | 行为测试 + 人工评审 |
+| [PY-NET-001](./rules/PY-NET-001.md) | 【强制】 | 第15章 网络请求与外部调用 | Python 3.11–3.15 | 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试 | 行为测试 + 人工评审 |
+| [PY-NUM-001](./rules/PY-NUM-001.md) | 【强制】 | 第12章 时间、数值与精度 | Python 3.11–3.15 | 金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略 | 行为测试 + 人工评审 |
+| [PY-OBJ-001](./rules/PY-OBJ-001.md) | 【强制】 | 第3章 对象模型、数据类型与引用语义 | Python 3.11–3.15 | 复制含嵌套可变状态的业务对象时必须明确保证隔离边界 | 行为测试 + 人工评审 |
+| [PY-OBJ-002](./rules/PY-OBJ-002.md) | 【强制】 | 第3章 对象模型、数据类型与引用语义 | Python 3.11–3.15 | 判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器 | ruff `E711`（configured） + 行为测试 + 人工评审 |
+| [PY-PKG-001](./rules/PY-PKG-001.md) | 【推荐】 | 第18章 环境、包管理与构建发布 | Python 3.11–3.15 | 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖 | 行为测试 + 人工评审 |
+| [PY-RES-001](./rules/PY-RES-001.md) | 【强制】 | 第10章 日志、上下文与资源生命周期 | Python 3.11–3.15 | 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源 | 行为测试 + 人工评审 |
+| [PY-SEC-001](./rules/PY-SEC-001.md) | 【强制】 | 第20章 安全编码及配置管理 | Python 3.11–3.15 | 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值 | 行为测试 + 人工评审 |
+| [PY-TIM-001](./rules/PY-TIM-001.md) | 【强制】 | 第12章 时间、数值与精度 | Python 3.11–3.15 | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 | ruff `DTZ005`（candidate） + 行为测试 + 人工评审 |
+| [PY-TST-001](./rules/PY-TST-001.md) | 【强制】 | 第19章 测试与工程质量门禁 | Python 3.11–3.15 | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 | 行为测试 + 人工评审 |
+| [PY-TYP-001](./rules/PY-TYP-001.md) | 【强制】 | 第7章 类型注解与公共接口 | Python 3.11–3.15 | 已知类型的调用应满足声明的参数契约 | mypy `arg-type`（configured） + 行为测试 + 人工评审 |
+| [PY-TYP-002](./rules/PY-TYP-002.md) | 【推荐】 | 第7章 类型注解与公共接口 | Python 3.11–3.15 | 未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散 | 行为测试 + 人工评审 |
+| [PY-VAL-001](./rules/PY-VAL-001.md) | 【强制】 | 第8章 类型收窄与输入校验 | Python 3.11–3.15 | 外部输入进入业务逻辑前必须按契约校验 | 行为测试 + 人工评审 |
+| [PY-WEB-001](./rules/PY-WEB-001.md) | 【推荐】 | 第21章 Web API 与框架实践 | Python 3.11–3.15 | Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`） | 行为测试 + 人工评审 |
+<!-- /derived -->

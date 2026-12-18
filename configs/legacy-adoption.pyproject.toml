@@ -1,0 +1,63 @@
+# Modern Python Guidelines (Lingxiao Edition) — Legacy Codebase Gradual Adoption Template
+# Merge development dependencies and tool settings into your existing pyproject.toml.
+# Keep project metadata and runtime dependencies. Narrow legacy overrides over time.
+
+[project]
+name = "replace-with-legacy-project-name"
+version = "0.1.0"
+description = "Gradual adoption baseline for an existing Python 3.11+ codebase."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.7",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.13.15"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+fix = false
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.ruff.lint]
+# Phase 1 baseline: high-signal correctness & hygiene rules with minimal churn.
+# Expand incrementally to B008, B023, B904, DTZ, PLW1514, S301, S602 on touched modules.
+select = ["E4", "E7", "E9", "F", "I", "B006"]
+
+[tool.mypy]
+python_version = "3.11"
+# Keep core checks active globally, and enforce strict mode on new/refactored packages first.
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+show_error_codes = true
+pretty = false
+
+# Example: enforce full strict typing on all new/migrated modules immediately.
+# Remove or narrow legacy exceptions as each module is modernized.
+[[tool.mypy.overrides]]
+module = ["app.core.*", "app.api.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_any_generics = true
+no_implicit_reexport = true
+strict_equality = true
+
+[tool.pytest.ini_options]
+# Non-packaged app/ imports must work with the pytest console script.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true

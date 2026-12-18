@@ -1,0 +1,5 @@
+{"sku":"A001","boxes":3}
+{"sku":"B002","boxes":true}
+{"sku":"C003","boxes":2}
+{"sku":"D004","boxes":"3"}
+{"sku":"E005","boxes":0}
