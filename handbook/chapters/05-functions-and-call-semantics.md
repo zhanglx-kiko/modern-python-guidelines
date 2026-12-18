@@ -28,7 +28,7 @@ Python 函数是一等公民，支持灵活的默认参数、关键字参数、�
 
 ### 3.1 默认值求值时机与可变默认参数（关联 `PY-FUN-001`）
 
-1. **严禁使用可变容器作独立默认状态**：使用 `items: list[int] | None = None` 并在函数体内用显式 `if items is None: items = []` 初始化，**严禁写成 `items or []`**（否则调用方显式传入的空列表 `[]` 会因假值被替换而丢失对象身份）。完整条款与 `B006` 工具盲区见 **[PY-FUN-001](../rules/PY-FUN-001.md)**。
+1. **严禁使用可变容器作独立默认状态**：使用 `items: list[int] | None = None` 并在函数体内用显式 `if items is None: items = []` 初始化，**严禁写成 `items or []`**（否则调用方显式传入的空列表 `[]` 会因假值被替换而丢失对象身份）。对原地追加接口，测试要对空列表和非空列表都断言 `result is supplied`。有意共享时将状态交给具名对象管理，写明并发和清理策略。完整条款与 `B006` 工具盲区见 **[PY-FUN-001](../rules/PY-FUN-001.md)**。
 2. **严禁使用动态计算结果作默认参数**：`def record_event(at: datetime = datetime.now(timezone.utc)):` 会在模块导入时固定时间戳。正确做法同样是 `at: datetime | None = None`，在函数体内部按需调用时钟（或注入时钟回调）。
 3. **不可变默认对象安全可用**：`None`、`()`、`frozenset()`、`0`、`""` 或只读哨兵 `_UNSET = object()` 不会因跨调用共享产生写污染。
 
@@ -48,7 +48,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 
 **三种常见修复方案的工程取舍**：
 1. **显式工厂函数（默认推荐）**：抽离独立函数 `make_sku_dispatcher(sku: str) -> Callable[[int], str]`，利用每次函数调用自然创建独立局部作用域来绑定 `sku`。优点是返回的回调签名干净（不暴露多余默认参数），可读性与类型注解最清晰。
-2. **`functools.partial`**：当逻辑已是具名顶层函数 `format_dispatch(sku: str, boxes: int) -> str` 时，`partial(format_dispatch, sku)` 简洁、可序列化友好且无需手写嵌套 `def`。
+2. **`functools.partial`**。样例用 `partial(format_sku_dispatch, sku)` 绑定当前 SKU，调用时再传箱数。绑定可变对象时保存的是引用，若要记录当时的值，先取快照。
 3. **默认参数绑定（`def fn(boxes: int, _sku: str = sku)`）**：利用默认参数在定义期求值一次的特性固定当次值。适合极短的内部局部 lambda，但**缺点是会污染回调函数的公开签名**（调用方可能误传第二个位置参数，静态类型 `Callable[[int], str]` 也可能与签名多出的参数产生摩擦），因此不建议用于对外回调。
 
 **正当例外**：当闭包**有意**读取循环结束后或后续动态变更的共享状态，或者闭包在**当前迭代内部就被立刻同步调用并丢弃**（如 `items.sort(key=lambda x: ...)`），不存在延迟跨轮误捕获风险。完整条款、正反例与测试见 **[PY-FUN-002](../rules/PY-FUN-002.md)**。

@@ -2,7 +2,7 @@
 
 > **本章关联正式规则**：
 > - [PY-DBT-001 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态](../rules/PY-DBT-001.md)（【强制】，已配套隔离临时 SQLite 事务、外键生效顺序与独立连接持久化测试）
-> - [PY-DBT-002 幂等写操作必须依赖数据库唯一约束兜底并结合条件更新防并发覆盖](../rules/PY-DBT-002.md)（【强制】，已配套隔离 SQLite 幂等键冲突与同键重放行为测试）
+> - [PY-DBT-002 数据库唯一约束、幂等冲突与 SQLite 外键初始化](../rules/PY-DBT-002.md)（【强制】，已配套隔离 SQLite 幂等键冲突与同键重放行为测试）
 
 ## 1. 本章解决什么工程问题
 
@@ -48,7 +48,7 @@
 
 仅靠应用层“先 `SELECT` 检查不存在，再 `INSERT`”在并发环境下容易产生竞态覆盖或重复数据：
 
-- **持久数据唯一性由数据库 `UNIQUE` 约束/索引兜底**：并发写入相同业务幂等键时，由数据库保证至多一条成功，应用层捕获唯一冲突（`IntegrityError`）并按幂等回执协议核对载荷摘要——同键同参返回原结果、同键异参抛出冲突异常（见 [`submit_order_idempotent_sqlite`](../../examples/patterns/sqlite_transactions.py) 与正式规则 **[PY-DBT-002](../rules/PY-DBT-002.md)**）；
+- **持久数据唯一性由数据库 `UNIQUE` 约束/索引兜底**：并发写入相同业务幂等键时，由数据库保证至多一条成功，应用层捕获唯一冲突（`IntegrityError`）并核对具体约束、创建人和有序明细——同键同参返回原结果、同键异参抛出冲突异常（见 [`submit_order_idempotent_sqlite`](../../examples/patterns/sqlite_transactions.py) 与正式规则 **[PY-DBT-002](../rules/PY-DBT-002.md)**）；
 - **防并发丢失更新**：采用带业务条件或版本号的原子更新（如 `UPDATE orders SET status = ?, version = version + 1 WHERE order_no = ? AND version = ?`）并检查 `cursor.rowcount == 1`，零行命中时明确回滚并报版本冲突；
 - **参数化查询防 SQL 注入**：所有动态值一律通过驱动参数占位符（SQLite 的 `?`、PostgreSQL 的 `%s`、SQLAlchemy 的绑定参数）传入，**严禁**用 f-string 或 `%` 拼接 SQL 值。
 
@@ -83,8 +83,10 @@
 本案例对应正式规则 [PY-DBT-001](../rules/PY-DBT-001.md) 的真实可运行代码：
 
 - **反例源码**：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `save_replenishment_order_partial_commit` 插入订单主记录后立刻 `conn.commit()`，随后逐条插入明细并提交。当第 2 条明细箱数为 `0` 触发 `CHECK (boxes > 0)` 约束失败时，独立连接重新查询数据库仍能读到**残留的订单主记录与第 1 条明细**（半完成脏数据）！
-- **正例源码**：[`examples/patterns/sqlite_transactions.py`](../../examples/patterns/sqlite_transactions.py) 提供完整的原子持久化、外键验证与幂等写入示范——`open_sqlite_foreign_keys_verified` 与 3.12+ 的 `open_sqlite_pep249_with_foreign_keys` 保证在 `in_transaction is False` 时开启外键并读回 `1`；`save_replenishment_order_atomic` 通过 `contextlib.closing` 确保连接释放，在显式 `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` 事务边界内一次性写入主表与全部明细；`submit_order_idempotent_sqlite` 通过 `UNIQUE` 约束与载荷摘要核验实现安全幂等（[PY-DBT-002](../rules/PY-DBT-002.md)）。
+- **正例源码**：[`examples/patterns/sqlite_transactions.py`](../../examples/patterns/sqlite_transactions.py) 提供完整的原子持久化、外键验证与幂等写入示范——`open_sqlite_foreign_keys_verified` 与 3.12+ 的 `open_sqlite_pep249_with_foreign_keys` 保证在 `in_transaction is False` 时开启外键并读回 `1`；`save_replenishment_order_atomic` 通过 `contextlib.closing` 确保连接释放，在显式 `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` 事务边界内一次性写入主表与全部明细；`submit_order_idempotent_sqlite` 先校验并冻结明细，遇到订单号主键冲突时再核对创建人和有序明细（[PY-DBT-002](../rules/PY-DBT-002.md)）。
 - **自动化验证**：[`tests/test_rule_py_dbt_001.py`](../../tests/test_rule_py_dbt_001.py) 在隔离临时目录的 SQLite 文件数据库上实测验证了：（1）正常提交与中途 `CHECK` 约束失败完整回滚；（2）真实**主键唯一冲突**下的完整回滚与原单未受损；（3）连接退出后直接执行 SQL 抛出 `sqlite3.ProgrammingError` 证明句柄确实关闭；（4）外键在无事务状态开启并读回 `1` 后拒绝非法子行、`3.12+` 下开启外键后再切换 `autocommit=False`，以及 `BEGIN` 后尝试切换外键时保持原值的双向对照实验；以及（5）同键同参幂等重放与同键异参冲突拒绝。
+
+**重放核验**。订单号、创建人和 SKU 都应保留原文。例如库中的 SKU 是字节串 `b"A"`，即使它的显示形式与提交的合法文本 `"b'A'"` 相同，也应拒绝重放。若订单 `p` 中 SKU `A` 实际存了 `REAL 1.5`，同一创建人再次提交 1 箱，应拒绝并保留原单。[订单流程测试](../../tests/test_order_workflow.py) 另开连接直查主表和明细，同时核对原始值、明细顺序和各字段的 `typeof(...)`。复用被测读取函数做预期会掩盖转型或截断错误。输入与读回的校验顺序见 [PY-DBT-002](../rules/PY-DBT-002.md)。
 
 ---
 

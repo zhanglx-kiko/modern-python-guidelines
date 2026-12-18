@@ -16,7 +16,7 @@
 ## 2. 适用项目与版本条件
 
 - **适用范围**：Python `3.11–3.15` 服务端、批处理脚本、CLI、工具链与 AI 应用。
-- **标准库安全原语**：`secrets`（加密安全随机数，取代 `random` 生成令牌/验证码）、`hmac.compare_digest`（恒定时间比较防时序侧信道）、`hashlib`、`subprocess`（列表参数模式）、`tomllib`（Python 3.11+ 只读标准 TOML 解析）。
+- **标准库安全原语**：`secrets`（加密安全随机数，取代 `random` 生成令牌/验证码）、`hmac.compare_digest`（避免按内容提前结束，类型和长度仍可能暴露）、`hashlib`、`subprocess`（列表参数模式）、`tomllib`（Python 3.11+ 只读标准 TOML 解析）。
 
 ---
 
@@ -42,7 +42,7 @@
    - 打印配置加载或参数拒绝错误时，**只输出配置键名/可信选项名称与安全拒绝原因，绝不回显原始环境变量值、令牌片段、完整宿主机路径或任意不可信选项值**（本仓库 `tools/_common.py`、`tools/_pytest_audit_plugin.py` 与 `examples/patterns/security_and_web.py` 均配有虚构敏感标记负向回归测试）；
    - **区分四个边界**：内部排障（仅受控访问）、对外/公共响应（只暴露错误码与安全文案）、日志展示（脱敏结构化字段）与异常对象内存留存；
    - **`from None` 的准确边界**：解析配置值失败（如 `float(raw_timeout)` 抛出 `ValueError("could not convert string to float: '<raw>'")`）时，如果写成 `raise ConfigValidationError(...) from exc`，虽然外层 `str(err)` 不含原值，但**标准格式化异常链（`traceback.format_exception` / `logger.exception`）依然会完整打印出原始配置值！** 必须使用 `from None` 抑制默认上下文展示；同时必须明白 **`from None` 只设置 `__suppress_context__ = True`，并不会清除异常对象上的 `__context__` 属性**，因此服务端也不应将未过滤的 `err.__context__` 序列化给日志或外部响应；
-   - **`field(repr=False)` 的准确边界**：在含敏感字段的 `dataclass` 上标注 `api_token: str = field(repr=False)` 仅控制自动生成的 `__repr__` 表示，**不会**阻止直接属性读取、`dataclasses.asdict(cfg)` 或 `vars(cfg)` 暴露敏感值，对象序列化仍须走显式白名单。
+   - **`field(repr=False)` 的准确边界**：在含敏感字段的 `dataclass` 上标注 `api_token: str = field(repr=False)` 仅控制自动生成的 `__repr__` 表示，**不会**阻止直接属性读取、`dataclasses.asdict(cfg)` 或 存在 `__dict__` 时的 `vars(cfg)` 暴露敏感值，对象序列化仍须走显式白名单。
 3. **安全令牌生成与比对**：
    - 生成会话令牌、CSRF Token、临时口令或验证码一律使用标准库 `secrets.token_urlsafe()` / `secrets.randbelow()`，**严禁**使用非加密伪随机数模块 `random`；
    - 比较签名、HMAC 摘要或共享密钥时一律使用 `hmac.compare_digest(a, b)`，避免普通 `==` 短路比较泄露时序信息。
@@ -55,7 +55,7 @@
 | --- | --- | --- |
 | 反序列化不可信数据 | `pickle.loads(data)`、`marshal.loads`、`yaml.load(data)`、`eval()`/`exec()` | 使用严格约束的 JSON（见 [PY-VAL-001](../rules/PY-VAL-001.md)）、`tomllib.loads` 或 `yaml.safe_load` |
 | 启动外部子进程 | `subprocess.run(f"tool {user_arg}", shell=True)` | 始终传入参数列表 `["tool", "--", validated_arg]` 且 `shell=False`；先按白名单校验参数，不向子进程透传无关敏感环境变量 |
-| 文件路径与归档解压 | 直接拼接外部文件名或无校验 `tarfile.extractall()` / `zipfile.extractall()` | 使用 `resolve()` + `relative_to(allowed_root)` 防路径穿越；Python 3.12+ 的 `tarfile.extractall(..., filter="data")` 及兼容 3.11 的逐条目路径白名单校验 |
+| 文件路径与归档解压 | 直接采用外部文件名或未经校验批量解压 | 限制目录、条目类型和展开体积。tar 的 `data_filter` 已回移至部分 3.11 补丁版，先以 `hasattr(tarfile, "data_filter")` 判断，缺少安全处理能力时拒绝不可信归档 |
 | SQL 查询 | `f"SELECT * FROM orders WHERE sku = '{sku}'"` | 全部动态值使用参数化查询占位符 |
 | 外部 HTTP 请求（SSRF 防护） | 直接请求用户提交的任意 URL | 校验协议白名单（仅 `https`）、解析目标域名并拦截内网/回环/云元数据地址（如 `169.254.169.254`），禁用危险跨主机重定向 |
 | 正则表达式（ReDoS） | 对不可信长文本跑含嵌套量词的回溯型正则（如 `(a+)+$`） | 限制输入长度、重写为线性无回溯模式或拆分为简单字符串方法 |
@@ -148,6 +148,8 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
 ---
 
 ## 7. 权威来源
+
+- [hmac.compare_digest](https://docs.python.org/3.11/library/hmac.html#hmac.compare_digest) · [vars](https://docs.python.org/3.11/library/functions.html#vars) · [supporting-older-python-versions](https://docs.python.org/3.11/library/tarfile.html#supporting-older-python-versions)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — secrets & hmac](https://docs.python.org/3.15/library/secrets.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — subprocess (Security Considerations)](https://docs.python.org/3.15/library/subprocess.html#security-considerations)（`python-stdlib-docs`，核验日期：`2026-12-16`）

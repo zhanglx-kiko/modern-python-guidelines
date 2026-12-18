@@ -37,7 +37,7 @@
 ### 3.2 保护事件循环：严禁阻塞操作
 
 - 在 `async def` 中**禁止**直接调用 `time.sleep()`、阻塞型 `socket`/`urllib`/`requests`、同步数据库查询或长耗时 CPU 循环；
-- 若必须从异步路径调用无法立刻替换的同步阻塞函数，使用 `await asyncio.to_thread(blocking_fn, *args)` 将其显式卸载到线程池（CPU 重任务则结合 `loop.run_in_executor(process_pool, ...)`）。
+- 若必须从异步路径调用无法立刻替换的同步阻塞函数，使用 `await asyncio.to_thread(blocking_fn, *args)` 将其显式卸载到线程池（CPU 重任务则结合 `loop.run_in_executor(process_pool, ...)`）。取消等待已经运行的线程工作不能撤回它的副作用，写入型任务还需协作停止或事后核对。
 
 ### 3.3 结构化并发：优先 `asyncio.TaskGroup`，认清 `gather` 差异
 
@@ -65,7 +65,7 @@
 1. **认清 `Semaphore` 与有界任务创建的区别（关联 [PY-ASY-002](../rules/PY-ASY-002.md)）**：
    - `asyncio.Semaphore(max_concurrency)` 只限制**同时进入临界区的并发度**，**不能自动限制已创建的 `Task` 对象总数**——若对 100 万条记录直接一次性 `create_task()` 再在协程里 `async with sem:`，100 万个 `Task` 和待处理载荷仍会瞬间占满内存！
    - 固定工作池配合有界队列。队列满时生产者等待，消费者单独取消时由监督逻辑中止整批并解除阻塞。外层取消继续传播，普通失败交给任务组聚合。退出前等待全部自建任务结束。成功时逐项保序，留存全部结果仍需 O(N) 空间。
-2. **独立后台任务必须保存强引用**：若确有场景无法放在局部 `TaskGroup` 中（例如服务级长驻后台循环），必须按官方文档将 `task = asyncio.create_task(...)` 存入集合 `background_tasks.add(task)` 并注册 `task.add_done_callback(background_tasks.discard)`，并在服务停机阶段统一取消和 `await` 收敛，防止垃圾回收中途销毁任务。
+2. **为后台任务指定负责人**。保留强引用，在完成时检查取消状态并取回异常，再移出集合。仅注册 `background_tasks.discard` 会遗漏失败。停机时取消并等待剩余任务，确认资源已归还。
 
 > **实测依据** [PY-ASY-002](../rules/PY-ASY-002.md) · [`run_bounded_async_batch`](../../examples/patterns/concurrency_and_net.py) · [`run_unbounded_task_fanout`](../../fixtures/counterexamples/stage3_patterns.py) · [`test_py_asy_002_cancel_or_fault_drains_pool`](../../tests/test_stage3_concurrency_and_net.py)
 
@@ -108,6 +108,8 @@
 ---
 
 ## 7. 权威来源
+
+- [concurrent.futures.Future.cancel](https://docs.python.org/3.11/library/concurrent.futures.html#concurrent.futures.Future.cancel)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 asyncio.Queue](https://docs.python.org/3.15/library/asyncio-queue.html)（2026-12-17 核验）
 - [Python 3.15 Standard Library — Coroutines and Tasks (`TaskGroup`, `timeout`, Task Cancellation)](https://docs.python.org/3.15/library/asyncio-task.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）

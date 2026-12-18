@@ -4,7 +4,7 @@
 
 ## 1. 本章解决什么工程问题
 
-跨平台（特别是 Windows 与 Linux/macOS 混合开发部署）Python 项目最常遭遇的“我机器上好好的”事故，几乎一半出在路径拼接、默认文件编码和序列化边界：
+跨平台处理文件时，需要同时核对路径、编码和记录边界。
 
 1. **依赖隐式系统默认编码**：在中文 Windows 的 CPython `3.11`/`3.14` 环境下，`open(path)` 默认使用 GBK（`cp936`）而非 UTF-8，读写含中文或扩展 Unicode 的文件立刻乱码或抛 `UnicodeDecodeError`/`UnicodeEncodeError`。
 2. **依赖进程当前工作目录（CWD）定位项目内部资源**：用相对字符串 `"data/config.json"` 打开文件，从不同目录启动脚本或由 `pytest` 运行时全部报 `FileNotFoundError`。
@@ -52,7 +52,7 @@
 2. **终端与跨编码管道输出选择 `ensure_ascii=True` vs `ensure_ascii=False`**：
    - 写入固定 UTF-8 文件（如 `generated/rules.json`）：优先 `ensure_ascii=False`，中文可读且确定性一致；
    - 输出到编码未知的标准输出 `stdout`（如 [`examples/replenishment/__main__.py`](../../examples/replenishment/__main__.py)）：使用 `ensure_ascii=True` 生成 RFC 8259 ASCII 安全 JSON，确保在 Windows GBK 管道和 UTF-8 管道中都可被任意 `json.loads` 无损还原中文和扩展字符。
-3. **大文件流式逐行处理**：处理 JSON Lines 或 CSV 日志时，直接迭代打开的文件对象 `for line_no, raw_line in enumerate(handle, start=1):`，避免 `path.read_text().splitlines()` 一次性把几 GB 文件全量读入内存。
+3. **按格式流式读取**。JSON Lines 可以遍历文件并用 `enumerate(handle, start=1)` 保留物理行号。CSV 用 `newline=""` 打开并交给 `csv.reader`，带引号字段可以跨物理行。错误报告应区分记录序号和已读物理行数。
 
 ### 3.5 文件更新与原子替换的适用条件
 
@@ -98,6 +98,8 @@
 ---
 
 ## 7. 权威来源
+
+- [csv.csvreader.line_num](https://docs.python.org/3.11/library/csv.html#csv.csvreader.line_num)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — pathlib](https://docs.python.org/3.15/library/pathlib.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [PEP 686 — Make UTF-8 mode default](https://peps.python.org/pep-0686/)（`pep`，Final，Python 3.15，核验日期：`2026-12-16`）

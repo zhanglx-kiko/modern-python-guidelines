@@ -32,7 +32,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 1. **准确使用标准 HTTP 状态码**：
    - `200 OK` / `201 Created` / `204 No Content` 表达成功语义；
    - `400 Bad Request` / `422 Unprocessable Content` 表达请求语法或参数校验失败；
-   - `401 Unauthorized`（未认证）与 `403 Forbidden`（已认证但无权限）严格区分；
+   - `401` 表示缺少有效认证凭据，响应须提供 `WWW-Authenticate` 挑战。`403` 表示服务器理解请求但拒绝执行，原因可以与凭据无关。
    - `404 Not Found`（资源不存在或按隐私策略隐藏无权资源）、`409 Conflict`（业务版本号冲突、资源状态不允许变更或幂等键同键异参冲突）、`412 Precondition Failed`（RFC 9110 条件请求头 `If-Match` 等前置条件不满足）、`429 Too Many Requests`（限流，尽量附 `Retry-After`）；
    - `500` / `502` / `503` / `504` 保留给服务端或上游故障，绝不把客户端非法参数包装成 `500`。
 2. **全服务统一脱敏错误响应结构**：包含稳定机器可读 `code`（如 `invalid_boxes`、`order_version_conflict`）、人类可读 `message`、可选字段级 `details` 以及用于排障关联的 `request_id`；生产响应**严禁**返回 Python Traceback、SQL 语句或内部宿主机路径。
@@ -47,7 +47,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 ### 3.3 分页、幂等与并发更新
 
 1. **所有集合查询接口强制有界分页**：服务端强制校验并限制单页最大 `page_size`（如 `<= 100`）；大数据量高频变动列表优先采用**游标分页（Keyset / Cursor Pagination）**，避免深翻页 `OFFSET 100000` 扫表与漏重数据。
-2. **非幂等写接口设计显式幂等键（`Idempotency-Key`）**：同键同参重放返回首次结果，同键异参返回 `409 Conflict`（参见 [第15章](./15-networking-and-external-calls.md) 与 [第16章](./16-databases-transactions-and-cache.md)）。
+2. **先核对重放协议**。按[第15章](./15-networking-and-external-calls.md)确认服务端在整个窗口内保证同作用域、同键、同载荷重放。当前样例只识别可确认的上次成功，状态已变时按业务冲突处理并对账。`409` 是本例对同键异参的选择，存储端约束见[第16章](./16-databases-transactions-and-cache.md)。
 3. **并发写保护与 `412` vs `409` 精确区分（关联 [PY-WEB-001](../rules/PY-WEB-001.md)）**：
    依据 [RFC 9110 §13.1.1（`If-Match`）](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1) 与 [§15.5.13（`412 Precondition Failed`）](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13)，必须明确区分 HTTP 协议级条件请求失败与业务层版本冲突，不能笼统全部返回 `409`：
 
@@ -108,8 +108,8 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 ### 4.4 ORM 会话与请求生命周期（以 SQLAlchemy 2.0 为例）
 
 根据 [SQLAlchemy 2.0 Session Basics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)（2026-12-16 核验）：
-- **一请求一会话，按作用域确定关闭**：通过框架依赖注入（如 FastAPI `Depends` 生成器）为每次请求创建独立 `Session` / `AsyncSession` 并在 `finally` 关闭，严禁全局复用单个会话或跨并发任务共享同一个 `AsyncSession`；
-- **明确区分事务边界与响应序列化**：使用 `with SessionLocal.begin() as session:` 或 `async with session.begin():` 保证异常自动回滚；在异步或离开会话后仍需读取模型属性组装响应时，配置 `expire_on_commit=False`（默认 `expire_on_commit=True` 会在提交后清空属性，异步下触发隐式懒加载会直接抛 `MissingGreenlet` 错误）并在事务内预加载所需关联对象，随后转为纯响应 DTO 再返回。
+- 每个并发任务独享 `AsyncSession`。若多个步骤必须同事务原子提交，在一个会话中顺序执行。请求结束时由创建方关闭会话。
+- `async with session.begin():` 定义事务边界。`expire_on_commit=False` 可保留已加载的属性，未加载的关联仍需显式取得。在会话内备好响应需要的字段，避免序列化阶段隐式发起 I/O。
 
 ---
 
@@ -133,6 +133,8 @@ Web 服务测试不应只写单测绕过路由，也不应只靠端到端线上�
 ---
 
 ## 7. 权威来源
+
+- [section-15.5.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2) · [section-15.5.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.4) · [using-asyncsession-with-concurrent-tasks](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html#using-asyncsession-with-concurrent-tasks)（官方文档，2026-12-18 核验）
 
 - [RFC 9110 — HTTP Semantics (`If-Match` §13.1.1 & `412 Precondition Failed` §15.5.13)](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1)（标准参考，核验日期：`2026-12-16`）
 - [FastAPI Documentation — Concurrency and `async` / `await`](https://fastapi.tiangolo.com/async/)（`tool-docs`，核验日期：`2026-12-16`）

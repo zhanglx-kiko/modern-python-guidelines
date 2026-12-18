@@ -90,6 +90,19 @@ def verify_test_gate_evidence(evidence: GateExecutionEvidence) -> list[str]:
     code is ``0``.
     """
     errors: list[str] = []
+    if any(
+        type(value) is not int or value < 0
+        for value in (
+            evidence.exit_code,
+            evidence.collected_count,
+            evidence.executed_count,
+            evidence.passed_count,
+            evidence.failed_count,
+            evidence.skipped_count,
+            evidence.deselected_count,
+        )
+    ):
+        return ["gate evidence must contain non-negative integer counts and status"]
     if evidence.exit_code != 0:
         errors.append(f"non-zero exit code: {evidence.exit_code}")
     if evidence.collected_count < 1:

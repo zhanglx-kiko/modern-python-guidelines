@@ -50,7 +50,7 @@ Python 没有编译期 `private` 关键字，封装边界主要通过命名约�
 
 ### 3.3 缩写、布尔变量、单位与语义明确性
 
-1. **单位显式入名**：涉及时长、容量、金额最小单位、比例或批大小的标识符，若类型系统无法独立表达量纲，必须把单位放进名称中，例如 `timeout_seconds`、`retry_delay_ms`、`max_payload_bytes`、`amount_cents`、`discount_bps`。
+1. **单位显式入名**：涉及时长、容量、金额最小单位、比例或批大小的标识符，若类型系统无法独立表达量纲，建议把单位放进名称中，例如 `timeout_seconds`、`retry_delay_ms`、`max_payload_bytes`、`amount_cents`、`discount_bps`。
 2. **布尔值使用正向陈述**：布尔变量和返回布尔值的查询函数采用 `is_`、`has_`、`can_`、`should_`、`allow_` 等正向谓词（如 `is_active`、`has_pending_items`、`requires_human_review`）。Python 的 `dataclass` 与 JSON 序列化不像 Java Bean 那样对 `is` 前缀产生访问器冲突，使用 `is_valid` 往往比裸名词 `valid` 更清晰；但应避免 `is_not_disabled`、`disable_skip_check` 这类双重否定。
 3. **谨慎使用缩写**：仅使用行业普遍共识缩写（`sku`、`http`、`url`、`json`、`utf8`、`id`、`db`），并在同一项目内保持大小写一致（在 `CapWords` 中推荐 `HttpClient` / `JsonPayload` 或全项目统一的 `HTTPClient`，不要在同一模块混写 `HttpClient` 与 `HTTPResponse`）。严禁自造拼音缩写或晦涩首字母缩写（如 `bh_cnt`、`chk_flg`）。
 4. **集合变量体现业务与映射关系**：使用复数名词表达集合（`valid_records`、`failed_lines`），使用 `value_by_key` 表达字典映射（如 `units_by_sku`、`error_by_line`），避免 `data`、`info`、`res`、`list1`、`map2`。

@@ -66,7 +66,7 @@ Python 并发代码中最危险的误解是“Python 有 GIL，所以多线程�
 
 本案例已落地为正式规则 [PY-CON-001](../rules/PY-CON-001.md) 的真实可运行代码（[`examples/patterns/concurrency_and_net.py`](../../examples/patterns/concurrency_and_net.py)、[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py) 与 [`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py)）：
 
-- **反例源码**：`UnsafeBoundedInventoryCounter.try_reserve(delta)` 先读取当前库存并校验 `current + delta <= max_boxes`，再写回更新，中间无锁保护。在测试中通过 `threading.Barrier` 构造确定性交错（而非碰运气依赖普通 CPython GIL 下的随机字节码切换），两线程同时看到剩余额度充足，最终导致**总预占数突破 `max_boxes` 上限**；
+- **无锁反例**。`try_reserve_interleaved` 在检查与写回之间等待屏障。两个线程都从 0 开始，各自同意预占 4 箱，合计承诺 8 箱，超过 5 箱上限。计数器却只留下 4。只看计数器没有超限就会漏掉这次丢失更新。
 - **正例源码**：`BoundedInventoryCounter` 用 `with self._lock:` 将“检查上限 + 累加更新”封装为完整临界区，即便在并发交错下也保证总预占严格 `<= max_boxes`、成功与失败返回准确；
 - **说明**：上述测试在常规带 GIL 的 CPython `3.11.18`/`3.14.11`/`3.15.3` 上已确定性实测通过；自由线程构建（如 `3.14t`）的实机并发压测仍属未验证范围。
 

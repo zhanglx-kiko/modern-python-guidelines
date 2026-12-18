@@ -54,7 +54,7 @@
 | `float`（IEEE 754 二进制浮点） | 科学计算、统计近似值、权重得分、监控百分位与耗时秒数 | 金额、账务对账、精确十进制单价与直接用 `==` 判等 |
 
 **`Decimal` 四条实用底线**：
-1. **构造来源**：只能从十进制字符串（`Decimal("19.90")`）、整数（`Decimal(1990) / Decimal(100)`）或元组构造，**禁止** `Decimal(19.90)` 从 `float` 构造；
+1. **构造来源**：只能从十进制字符串（`Decimal("19.90")`）、整数（`Decimal(1990) / Decimal(100)`）或已有 `Decimal` 构造，先校验 `is_finite()`，**禁止** `Decimal(19.90)` 从 `float` 构造；
 2. **显式量化与舍入**：使用 `.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`（具体舍入模式**必须取自业务/清算合同**，禁止开发人员或 AI 擅自假设）；
 3. **避免修改全局 `decimal.getcontext()`**：需要定制上下文精度或陷阱（如捕获 `InvalidOperation`）时，使用 `with decimal.localcontext() as ctx:` 隔离当前上下文；
 4. **比较与序列化**：注意 `Decimal("1.0") == Decimal("1.00")` 为 `True`，但 `str(Decimal("1E+2"))` 或 `normalize()` 后可能输出科学计数法（如 `"1E+2"`），跨系统传输精确十进制文本时可显式按定点格式输出（如 `format(amount, "f")` 或 `f"{amount:.2f}"`），并警惕特殊值 `Decimal("NaN")`、`Decimal("Infinity")`（调用 `.is_finite()` 防御）。
@@ -95,7 +95,7 @@ assert tax_aggregate == Decimal("2.12")
 same_lines = (Decimal("10.01"), Decimal("10.01"), Decimal("10.01"))
 ```
 
-**工程裁决**：没有“放之四海而皆准的唯一算法”——发票系统、电商分账、支付清结算各有明确财务口径。必须在需求规格与接口契约中白纸黑字确定（1）最小币种标度、（2）舍入模式（`ROUND_HALF_UP` / `ROUND_HALF_EVEN` / `ROUND_DOWN` 等）、（3）逐行还是汇总舍入以及尾差归属规则，并用固定测试夹具锁定。同时，超时与重试剩余时间必须经由 `time.monotonic()` 计算（参考同文件 `compute_remaining_budget_seconds`），避免系统时钟回拨造成超时失效。
+**工程裁决**：没有“放之四海而皆准的唯一算法”——发票系统、电商分账、支付清结算各有明确财务口径。必须在需求规格与接口契约中白纸黑字确定（1）最小币种标度、（2）舍入模式（`ROUND_HALF_UP` / `ROUND_HALF_EVEN` / `ROUND_DOWN` 等）、（3）逐行还是汇总舍入以及尾差归属规则，并用固定测试夹具锁定。同时，超时与重试剩余时间必须经由 `time.monotonic()` 计算（参考同文件 `DeadlineBudget.remaining_seconds()`），避免系统时钟回拨造成超时失效。
 
 ---
 

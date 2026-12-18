@@ -193,7 +193,7 @@ def _check_hygiene_and_links(repo_root: Path) -> StepOutcome:
             for p in sorted((repo_root / "handbook" / "rules").glob("*.md"))
         ),
     ]
-    for extra_root in ("configs", "ide", "ai", "skills"):
+    for extra_root in ("configs", "ai", "skills"):
         extra_dir = repo_root / extra_root
         if extra_dir.is_dir():
             for md_path in sorted(extra_dir.rglob("*.md")):

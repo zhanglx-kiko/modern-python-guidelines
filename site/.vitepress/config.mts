@@ -101,7 +101,7 @@ export default defineConfig({
       themeConfig: {
         siteTitle: '现代 Python 开发手册（凌霄版）',
         nav: [
-          { text: '24 章手册', link: '/chapters/01-naming-and-formatting' },
+          { text: '24 章手册', link: '/guide/' },
           { text: `正式规则 (${rulesDoc.rule_count})`, link: '/rules/' },
           { text: '工程接入', link: '/adoption/' },
           { text: '版本与验证', link: '/versioning' },
@@ -135,10 +135,9 @@ export default defineConfig({
               items: [
                 { text: '接入总览', link: '/adoption/' },
                 { text: '下游配置模板（configs/）', link: '/adoption/configs' },
-                { text: 'IDE 集成总览（ide/）', link: '/adoption/ide' },
-                { text: 'PyCharm 集成指引', link: '/adoption/pycharm' },
-                { text: 'VS Code 集成指引', link: '/adoption/vscode' },
                 { text: '下游 AI 指引模板（ai/）', link: '/adoption/ai' },
+                { text: '开发与审核任务模板', link: '/adoption/tasks' },
+                { text: 'AI 离线评测', link: '/adoption/evaluation' },
                 { text: 'Agent Skill 入口（skills/）', link: '/adoption/skill' }
               ]
             }
@@ -169,7 +168,7 @@ export default defineConfig({
               text: '规则与工程套件',
               items: [
                 { text: `全部正式规则目录 (${rulesDoc.rule_count})`, link: '/rules/' },
-                { text: '下游配置 / IDE / AI / Skill 接入', link: '/adoption/' }
+                { text: '下游配置 / AI / Skill 接入', link: '/adoption/' }
               ]
             }
           ]
@@ -224,7 +223,7 @@ export default defineConfig({
               items: [
                 { text: 'Handbook Navigation (24 Chapters)', link: '/guide/' },
                 { text: `Formal Rule Pages (${rulesDoc.rule_count} Rules)`, link: '/rules/' },
-                { text: 'Downstream Config / IDE / AI / Skill', link: '/adoption/' }
+                { text: 'Downstream Config / AI / Skill', link: '/adoption/' }
               ]
             }
           ]

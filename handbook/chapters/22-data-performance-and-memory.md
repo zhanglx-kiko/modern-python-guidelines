@@ -8,7 +8,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 
 1. **全量读入内存导致 OOM**：对几 GB 的 JSONL / CSV 直接 `read_text().splitlines()` 或把整张表拉进 Python `list[dict]`，进程瞬间吃光内存被操作系统 OOM Killer 终止。
 2. **暗藏 $O(n^2)$ 复杂度与无界缓存泄漏**：循环内用 `in list` 去重、反复字符串 `+` 拼接，或在实例方法上挂无界 `@functools.lru_cache(maxsize=None)` 长期持有 `self` 强引用引发内存滞留。
-3. **静默污染缺失值与精度**：把字符串 `"NULL"`、空串 `""`、`None`、`float("nan")` 与数值 `0` 混为一谈；在科学计算框架中不注意 `int64` 遇 `NaN` 被静默提升为 `float64` 导致长整型 ID 丢精度（超过 $2^{53}$ 的整数在 IEEE 754 `float64` 中无法精确表示！）。
+3. **静默污染缺失值与精度**：把字符串 `"NULL"`、空串 `""`、`None`、`float("nan")` 与数值 `0` 混为一谈；在科学计算框架中不注意 `int64` 遇 `NaN` 被静默提升为 `float64` 导致长整型 ID 丢精度（超过 $2^{53}$ 的整数在 IEEE 754 `float64` 中无法保证逐个精确表示，例如 `2**53 + 1` 会丢精度，`2**53 + 2` 仍可精确表示）。
 4. **“凭感觉优化”而非先测量**：未跑剖析器就牺牲可读性手写晦涩微优化，或者在批处理作业中途一条脏数据失败时直接放弃已跑数小时的进度且无法断点恢复。
 
 ---
@@ -16,7 +16,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 ## 2. 适用项目与版本条件
 
 - **适用范围**：Python `3.11–3.15` 批处理作业、数据清洗脚本、ETL 管道与数值分析工程。
-- **生态说明**：本章优先给出标准库（生成器、`itertools`、`array`、`tracemalloc`、`cProfile`、`timeit`）的通用方法；提及 NumPy、pandas、Polars 等数据生态时仅说明适用边界，本仓库未安装这些第三方数据库，也未在其上执行基准跑分。
+- **生态说明**：本章优先给出标准库（生成器、`itertools`、`array`、`tracemalloc`、`cProfile`、`timeit`）的通用方法；提及 NumPy、pandas、Polars 等数据生态时仅说明适用边界，本仓库未安装这些第三方数据处理库，也未在其上执行基准跑分。
 
 ---
 
@@ -60,7 +60,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 | 真实端到端吞吐与延迟 | 基于脱敏样本集，用 `time.perf_counter()` 记录各阶段耗时、P50/P95/P99 与峰值 RSS | 优化前后使用相同样本集、相同 Python 版本与相同硬件对比，并保留回归测试确保语义不变 |
 
 **常见高回报算法修正**（通常远胜微观语法技巧）：
-- 将循环内 `in list`（$O(n^2)$）改为 `set`/`dict` 索引查找（$O(n)$）；
+- 对 n 个键做 n 次成员查询时，逐次扫描列表最坏要比较 O(n²) 次。键可哈希、分布合理且空间足够时，先建集合再查，平均总成本可降到 O(n)。若依赖重复次数或顺序，先确认替代方案保持语义。
 - 将循环内反复 `s += chunk` 或大列表头部 `pop(0)` 改为 `"".join(parts)`、`io.StringIO` 与 `collections.deque`；
 - 将数据库/网络的循环逐条往返（N+1）改为分批查询与批量写入。
 
@@ -74,7 +74,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 ### 3.6 NumPy、pandas 与 Polars 的适用边界
 
 - **标准库够用时不必引入重型数据科学栈**：中小规模 JSON/CSV 清洗、业务接口校验、轻量日志聚合直接用 Python 标准库（`csv`、`json`、`itertools`、`sqlite3`）启动极快、依赖零膨胀且部署体积小。
-- **何时引入向量化/列式引擎**：当面对百万行以上数值矩阵运算（NumPy）、表格统计探索（pandas）或大规模列式内存/流式聚合（Polars / DuckDB）时，使用其向量化/原生引擎才能规避纯 Python 逐行解释器循环开销；但一旦引入，务必遵循向量化习惯，**避免对 DataFrame 逐行调用 `iterrows()` / `apply(axis=1)`**（退化回纯 Python 循环且比原生 `list`/`dict` 还慢）。
+- **评估列式或向量化引擎**。用相同输入比较纯 Python 和候选方案，包含数据转换、缺失值处理、输出与峰值内存。先核对结果等价，再选择能满足延迟与资源预算的实现。
 
 ---
 
@@ -121,6 +121,8 @@ def iter_batches(items: Iterable[T], batch_size: int) -> Iterator[tuple[T, ...]]
 ---
 
 ## 7. 权威来源
+
+- [representation-error](https://docs.python.org/3.11/tutorial/floatingpoint.html#representation-error)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — itertools & functools.lru_cache](https://docs.python.org/3.15/library/functools.html#functools.lru_cache)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — cProfile & timeit](https://docs.python.org/3.15/library/profile.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）

@@ -1,72 +1,13 @@
 # Python Project AI Guidelines (Lingxiao Edition Template)
 
-> Copy this template to your downstream Python repository root as `AGENTS.md`, then fill in your project's actual `requires-python`, package paths, and test commands.
-> Reference handbook: Modern Python Guidelines (Lingxiao Edition) — formal rules (`PY-*-*`).
+Follow the target repository's instructions. Inspect the diff, the supported Python floor, lockfile, configured checkers and actual interpreter. Confirm APIs against the pinned version. Protect existing work, credentials, global settings and data. Require explicit authorization for new dependencies, lock changes, licenses, Git writes, publishing, external actions or paid calls.
 
----
+For Python changes, use the `modern-python-guidelines` Skill when available. Find the task in `references/04-rule-index-and-chapters.md`, then check the relevant formal clause and exceptions in its topic slice or `handbook/rules/<ID>.md`. Cite the ID and its scope. State any missing evidence.
 
-## 0. Mandatory Pre-Edit Checks (Step-0)
-
-Before editing any file, inspect actual repository facts (never guess):
-
-1. Read `pyproject.toml`, lockfiles (`uv.lock` / `pylock.toml`), `.python-version`, and existing CI config to confirm:
-   - Minimum supported Python version (`requires-python`, e.g. `>=3.11`);
-   - Static checker target versions (`[tool.ruff] target-version`, `[tool.mypy] python_version`);
-   - Actual isolated virtualenv Python implementation, patch version, and `sys.version_info.releaselevel == "final"`.
-2. Check current Git status (`git status --short`, branch, staged/unstaged changes). Never overwrite, revert, or clean another developer's uncommitted work.
-3. Never install dependencies into system/global Python `site-packages`, modify system `PATH`, or introduce new third-party dependencies without stating necessity, license compatibility, and maintenance cost.
-4. Never write syntax or stdlib APIs newer than `requires-python` (for example, do not use Python 3.12+ PEP 695 `type` statements, `itertools.batched`, or `sqlite3(..., autocommit=...)` directly in 3.11-compatible code without version guards).
-
----
-
-## 1. Core Python Engineering Rules (High-Signal Guardrails)
-
-### Language Semantics & Data Models
-- **PY-FUN-001**: Never use mutable defaults (`[]`, `{}`, `set()`); use `None` + explicit `if x is None:` (never `x or []`, which breaks explicit empty inputs).
-- **PY-FUN-002**: In loops building delayed closures/callbacks, bind the iteration value explicitly (factory function or `functools.partial`).
-- **PY-OBJ-001**: When cloning objects containing nested mutable state, explicitly isolate nested mutable layers or model read-only snapshots with fully immutable graphs (`@dataclass(frozen=True, slots=True)` + `tuple`/`frozenset`).
-- **PY-OBJ-002**: Always test `None` with `is None` / `is not None`, never `== None` / `!= None`.
-- **PY-ITR-001**: Never iterate a single-use `Iterator`/generator twice; use single-pass reduction, explicit bounded materialization (`Sequence`), or a replayable factory.
-- **PY-CLS-001 / PY-CLS-002**: Never put mutable containers as shared class attributes on ordinary classes; prefer composition and focused `typing.Protocol` interfaces over deep inheritance or Java-style `IFoo`/`FooImpl` boilerplate.
-- **PY-MOD-001 / PY-MOD-002**: Keep module top-level free of I/O, global mutations, or `sys.exit()`; define explicit `__all__` for public packages and avoid `from x import *`.
-
-### Types, Validation & Exceptions
-- **PY-TYP-001 / PY-TYP-002**: Annotate public functions completely; hold unknown external payloads as `object` (not `Any`) and narrow explicitly; do not silence mypy with `Any`, `cast`, or bare `# type: ignore`.
-- **PY-VAL-001**: Static type hints do NOT enforce runtime checks in CPython. Validate untrusted input (JSON/HTTP/CLI/env/LLM output) at boundaries: explicitly reject `bool` for `int` contracts (`type(v) is int`), reject `NaN`/`Infinity` and duplicate JSON keys where required, and enforce explicit numeric bounds.
-- **PY-EXC-001 / PY-EXC-002**: Never write bare `except:` or swallow `BaseException` (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) without bare `raise`. When translating exceptions, explicitly choose `from exc` (preserve cause) or `from None` (suppress default traceback chaining for redaction).
-
-### Resources, Files, Time, Money & Concurrency
-- **PY-RES-001 / PY-FIO-001**: Manage owned resources via `with` / `ExitStack` without closing caller-borrowed streams. Always pass explicit `encoding="utf-8"` (and `newline="\n"` for normalized cross-platform text files); never hide decode failures with `errors="ignore"`.
-- **PY-TIM-001 / PY-NUM-001**: Store/transmit timestamps as timezone-aware UTC (`datetime.now(UTC)`); measure timeouts/deadlines strictly with `time.monotonic()`. Compute money/tax with `Decimal` (constructed from `str`/`int`, never `float`) or integer minor units with explicit contract-agreed rounding.
-- **PY-CON-001**: Never treat the CPython GIL as business thread safety; guard shared mutable invariants with `threading.Lock` or message queues.
-- **PY-ASY-001 / PY-ASY-002**: Clean up in `try...finally` / `async with` and always propagate `asyncio.CancelledError`; bound bulk async work with fixed workers + bounded `asyncio.Queue(maxsize=...)` (remember `Semaphore` alone does not bound created `Task` count).
-
-### External Calls, Databases, Security, Web & AI
-- **PY-NET-001**: Enforce connect/read and monotonic end-to-end deadline budgets; never blindly retry `4xx` errors or non-idempotent writes after read timeouts without an explicit idempotency key.
-- **PY-DBT-001 / PY-DBT-002**: Wrap multi-step writes in one explicit transaction boundary; verify rollback and commit durability using an independent connection; enforce idempotency with DB `UNIQUE` constraints + conditional updates. For SQLite, execute `PRAGMA foreign_keys = ON` only when `in_transaction is False` and read back `1` (on 3.12+, open with `autocommit=True`, enable/verify FK, then set `conn.autocommit = False`).
-- **PY-SEC-001**: Never hardcode real secrets or echo raw secret/config values in errors, formatted tracebacks (`from None`), or logs; remember `from None` does not erase `__context__` and `field(repr=False)` only affects `__repr__`.
-- **PY-WEB-001**: Separate request/response schemas from ORM models; distinguish HTTP `412 Precondition Failed` (`If-Match` precondition failure) from `409 Conflict` (business version or idempotency payload mismatch).
-- **PY-LLM-001**: Treat LLM outputs as untrusted input: enforce candidate count conservation, contract validation, controlled master-data allowlists, and human approval before high-risk writes.
-
----
-
-## 2. Verification & Honest Reporting (PY-TST-001 / PY-AGT-001)
-
-Run read-only checks from the project's isolated virtual environment after every code change:
-
-```bash
-uv lock --check
-uv sync --locked
-uv run ruff format --check .
-uv run ruff check --no-fix --no-fix-only .
-uv run mypy .
-uv run pytest
-```
-
-Hard prohibitions:
-- Never claim checks passed without running them; never equate static check success or `--collect-only` with behavioral verification.
-- Never weaken linter/mypy config, delete failing assertions, add unjustified `pytest.skip`/`xfail`, or extrapolate untested Python versions or OS platforms as verified.
-- Never run `git commit`, `git push`, `git tag`, publish packages, or change licenses without explicit human authorization.
+- `PY-FUN-001` For independent defaults allocate on `is None`. In-place operations preserve the identity of empty and nonempty inputs. Avoid `items or []`. Make intentional sharing explicit with ownership, concurrency and cleanup rules.
+- `PY-NET-001` Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending through later failures until an authoritative receipt or reconciliation resolves it.
+- Validate untrusted data, including model output, against runtime contracts and permissions. Require human confirmation for high-risk writes. Keep transactions atomic, verify persisted effects independently, bound concurrency, release resources and propagate cancellation.
+- Prefer a direct implementation. Preserve contracts in refactors. Never hide failures with `Any`, `cast`, broad ignores, weaker settings, skips or excessive mocks. Use the project's isolated validation commands. Report actual commands, versions, exit codes, test counts and gaps. Collection alone proves no execution.
 
 ## Support scope and acceptance
 

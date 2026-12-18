@@ -110,7 +110,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to projects combining domain logic with CLI, Web API, or batch entry points."
       },
       "summary_en": "Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -127,7 +127,7 @@
           {
             "path": "examples/replenishment/importer.py",
             "symbol": "import_replenishment_lines",
-            "description_zh": "核心业务函数接收抽象行流并返回不可变结构化 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 CLI 参数耦合。",
+            "description_zh": "核心业务函数接收抽象行流并返回含可变列表的结构化 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 CLI 参数耦合。",
             "description_en": "Pure domain importer consumes an iterable of lines and returns a typed `ImportReport` with zero `print`/`sys.exit` coupling.",
             "sync_in_doc": true
           }
@@ -187,7 +187,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to coroutines and async resource handlers executing under `asyncio`, `asyncio.TaskGroup`, or `asyncio.timeout`."
       },
       "summary_en": "Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -256,6 +256,11 @@
           "path": "tests/test_rule_py_asy_001.py",
           "symbol": "test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract",
           "description_zh": "验证吞掉取消会破坏 `asyncio.timeout` 契约，使调用方收到降级返回值而非 `TimeoutError`。"
+        },
+        {
+          "path": "tests/test_rule_py_asy_001.py",
+          "symbol": "test_timeout_cancels_started_child_releases_slot_and_allows_reuse",
+          "description_zh": "超时取消正在等待的子任务，验证槽位释放并可再次使用。"
         }
       ],
       "sources": [
@@ -390,17 +395,17 @@
         "applicability_en": "Applies across Python 3.11–3.15 to instance-level mutable state in ordinary classes and dataclasses."
       },
       "summary_en": "Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
         "tools": [],
         "not_covered_zh": [
-          "Python `dataclasses` 运行期仅会拒绝直接把内置不可哈希容器（如 `[]`/`{}`）写成字段默认值，不会阻止普通类体中写 `tags: list[str] = []`。",
+          "Python 3.11 起数据类以不可哈希近似判断可变默认值，不能识别所有共享引用。普通类的类属性不受此检查。",
           "Ruff 基线规则与 mypy `strict = true` 均允许普通类上的 `tags: list[str] = []` 合法通过，必须依靠测试与评审防范跨实例污染。"
         ],
         "not_covered_en": [
-          "Python's `@dataclass` decorator rejects bare built-in mutable defaults at class creation time, but ordinary classes allow `tags: list[str] = []` silently.",
+          "Since 3.11 dataclasses use unhashability as a proxy for mutable defaults. Hashable mutable objects and shared factory results can evade this check.",
           "Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required."
         ]
       },
@@ -639,7 +644,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to relational database write operations spanning multiple dependent statements (such as order headers and line items) and their persistence tests."
       },
       "summary_en": "Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection.",
-      "verified_date": "2026-12-17",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -665,9 +670,23 @@
           {
             "path": "examples/patterns/sqlite_transactions.py",
             "symbol": "read_persisted_order_snapshot",
-            "description_zh": "新开一条独立 SQLite 连接读取订单主表与明细表的最终落盘状态，避免在原连接内自证清白。",
-            "description_en": "Opens an independent SQLite connection to inspect final persisted rows in `orders` and `order_lines`.",
+            "description_zh": "通过独立连接读取主表与全部明细，拒绝异常文本或不合规箱数，保留无主表记录的明细供核查。",
+            "description_en": "Reads both tables independently of the writer, rejecting invalid text or box counts and retaining orphan lines for inspection.",
             "sync_in_doc": false
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "reserve_inventory",
+            "description_zh": "按条件扣减，库存不足时回滚整笔预占。",
+            "description_en": "Roll back the entire reservation on a shortage.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "_insert_order",
+            "description_zh": "直接写入与幂等提交共用同一段事务逻辑，逐行绑定快照中的原值。",
+            "description_en": "Both write paths bind the frozen values in a single transaction.",
+            "sync_in_doc": true
           }
         ],
         "violations": [
@@ -700,9 +719,41 @@
           "path": "tests/test_rule_py_dbt_001.py",
           "symbol": "test_a4_primary_key_conflict_rolls_back_and_preserves_existing_order",
           "description_zh": "验证真实主键冲突场景回滚后，独立连接核对原订单头与原明细均未被修改或插入重复行。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_stock_race_and_multi_line_rollback",
+          "description_zh": "两个独立连接争抢相同库存，第二行失败时回滚已扣库存和预占记录。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_atomic_writer_rejects_invalid_input",
+          "description_zh": "直接写入时拒绝非严格整数和超上限箱数，独立连接确认主表与明细均为空。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_new_table_rejects_invalid_boxes_even_with_direct_sql",
+          "description_zh": "绕过应用直接写入 1.5 箱或超上限整数，新表的 CHECK 仍拒绝明细。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_invalid_order_text_cannot_create_or_replay",
+          "description_zh": "直接写入和幂等提交均拒绝非法订单号、创建人或 SKU，查询也拒绝非法订单号。"
+        },
+        {
+          "path": "tests/test_rule_py_dbt_001.py",
+          "symbol": "test_atomic_order_preserves_unicode_and_bytes_like_text",
+          "description_zh": "直接写入合法 Unicode 和形似字节串的文本，重放后独立核对主表和有序明细的原值与存储类别。"
         }
       ],
       "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-18",
+          "note_zh": "整笔预占失败时所有已扣数量和请求记录都要回滚。",
+          "ref": "tests/test_order_workflow.py"
+        },
         {
           "title": "Python 3.15 Standard Library — sqlite3 (Controlling Transactions & Connection Context Manager)",
           "kind": "python-stdlib-docs",
@@ -760,19 +811,19 @@
         "applicability_zh": "适用于 Python 3.11 至 3.15 下依赖关系型数据库维护唯一性、外键参照完整性与重复提交幂等裁决的持久化层。",
         "applicability_en": "Applies across Python 3.11–3.15 to relational database persistence enforcing uniqueness, foreign keys, and idempotent write submission."
       },
-      "summary_en": "Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.",
-      "verified_date": "2026-12-17",
+      "summary_en": "Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
         "tools": [],
         "not_covered_zh": [
           "Ruff 与 mypy 无法检测 `PRAGMA foreign_keys = ON` 是否在活动事务内静默失效，也无法验证数据库唯一约束和同键异参冲突是否按协议拒绝。",
-          "SQLite 样板验证仅证明 SQLite 行为，不能外推为 PostgreSQL 或 MySQL 的锁与隔离保证。"
+          "静态类型检查无法证明实际文本或箱数的存储类别或读回是否无损。SQLite 样板验证仅证明 SQLite 行为，不能外推为 PostgreSQL 或 MySQL 的锁与隔离保证。"
         ],
         "not_covered_en": [
           "Neither Ruff nor mypy detects silent no-op `PRAGMA foreign_keys = ON` inside active SQLite transactions or verifies database-enforced idempotency conflicts.",
-          "SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL."
+          "Static checks cannot establish storage classes or lossless readback. SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL."
         ]
       },
       "examples": {
@@ -789,6 +840,20 @@
             "symbol": "submit_order_idempotent_sqlite",
             "description_zh": "依赖数据库主键约束裁决重复提交：同键同参幂等返回既有结果，同键异参抛出 `IdempotencyConflictError` 且不改写原数据。",
             "description_en": "Enforces idempotency via DB PRIMARY KEY: identical replays return persisted state while payload mismatches raise `IdempotencyConflictError`.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "read_persisted_order_detail",
+            "description_zh": "读回时核对两表订单号，校验创建人、SKU 和箱数的原值，拒绝将字节串转成文本或将 REAL 1.5 截成整数 1。",
+            "description_en": "Check both stored keys and validate the raw creator, SKUs and counts. Never stringify bytes or truncate a REAL count.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/sqlite_transactions.py",
+            "symbol": "_order_text",
+            "description_zh": "订单号与创建人只校验非空白和 Unicode 有效性，保留原文。",
+            "description_en": "Validate nonblank Unicode order numbers and creators without rewriting their spelling.",
             "sync_in_doc": true
           }
         ],
@@ -822,9 +887,110 @@
           "path": "tests/test_rule_py_dbt_001.py",
           "symbol": "test_fk_enabled_cannot_be_disabled_inside_transaction",
           "description_zh": "事务外先启用外键，事务内关闭无效，孤儿行被拒。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_persist_and_compare_one_payload_snapshot",
+          "description_zh": "即使输入在两次遍历间改变，落库内容与回执仍须一致。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_invalid_boxes_cannot_create_or_replay_an_order",
+          "description_zh": "非法箱数既不能创建订单，也不能重放已有的 1 箱订单。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_invalid_stored_boxes_block_readback_and_replay",
+          "description_zh": "在独立建表的临时库中注入异常值，两处读回与幂等提交均拒绝，直查数量和存储类别保持原样。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_concurrent_order_replay_requires_same_creator_and_ordered_lines",
+          "description_zh": "同键并发提交只创建一单，换人、改量和换序均被拒绝。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_order_submission_never_adopts_orphan_lines",
+          "description_zh": "仅有孤儿明细时拒绝补写主表或追加新明细。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_invalid_order_text_cannot_create_or_replay",
+          "description_zh": "直接写入和幂等提交均拒绝非法订单号、创建人或 SKU，查询也拒绝非法订单号。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_invalid_stored_text_blocks_both_readers_and_replay",
+          "description_zh": "两处读取及重放均拒绝字节串、整数、空白或空值，独立查询确认原单不变。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_sql_equality_does_not_validate_stored_order_numbers",
+          "description_zh": "即使 SQL 匹配到整数订单号，也要拒绝主表或明细的非文本键。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_real_text_round_trips_without_normalization",
+          "description_zh": "合法数字文本、形似字节串的文本及带空格的中文和扩展字符原样写入、读取和重放。"
         }
       ],
       "sources": [
+        {
+          "title": "SQLite — Datatypes In SQLite, Type Affinity",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "普通表的 TEXT 列可以存储 BLOB，也可能把数字转成文本。INTEGER 列可能存储 REAL。",
+          "url": "https://www.sqlite.org/datatype3.html#type_affinity"
+        },
+        {
+          "title": "Python 3.11 — sqlite3, SQLite and Python types",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "默认读回时，TEXT 对应 str，BLOB 对应 bytes，INTEGER 对应 int，REAL 对应 float。",
+          "url": "https://docs.python.org/3.11/library/sqlite3.html#sqlite-and-python-types"
+        },
+        {
+          "title": "Python 3.14 — sqlite3, SQLite and Python types",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "默认读回时，TEXT 对应 str，BLOB 对应 bytes，INTEGER 对应 int，REAL 对应 float。",
+          "url": "https://docs.python.org/3.14/library/sqlite3.html#sqlite-and-python-types"
+        },
+        {
+          "title": "Python 3.15 — sqlite3, SQLite and Python types",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "默认读回时，TEXT 对应 str，BLOB 对应 bytes，INTEGER 对应 int，REAL 对应 float。",
+          "url": "https://docs.python.org/3.15/library/sqlite3.html#sqlite-and-python-types"
+        },
+        {
+          "title": "Python 3.11 — Text Sequence Type, str",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "调用 str(bytes_value) 且未指定编码或错误处理方式时，得到字节串的可打印表示。",
+          "url": "https://docs.python.org/3.11/library/stdtypes.html#str"
+        },
+        {
+          "title": "Python 3.14 — Text Sequence Type, str",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "调用 str(bytes_value) 且未指定编码或错误处理方式时，得到字节串的可打印表示。",
+          "url": "https://docs.python.org/3.14/builtins/stdtypes.html#str"
+        },
+        {
+          "title": "Python 3.15 — Text Sequence Type, str",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "调用 str(bytes_value) 且未指定编码或错误处理方式时，得到字节串的可打印表示。",
+          "url": "https://docs.python.org/3.15/builtins/stdtypes.html#str"
+        },
+        {
+          "title": "凌霄版补货单 SKU 和箱数契约",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-18",
+          "note_zh": "提交和读回均复用补货单样板的 SKU 文本校验和箱数限制。",
+          "ref": "handbook/rules/PY-VAL-001.md"
+        },
         {
           "title": "SQLite Documentation — PRAGMA foreign_keys & Foreign Key Support",
           "kind": "tool-docs",
@@ -862,7 +1028,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks."
       },
       "summary_en": "When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -953,11 +1119,18 @@
           "ref": "examples/patterns/core_patterns.py"
         },
         {
-          "title": "PEP 3134 — Exception Chaining and Embedded Tracebacks & PEP 409 — Suppressing exception context",
+          "title": "PEP 409 — Suppressing exception context",
           "kind": "pep",
-          "verified_date": "2026-12-16",
-          "note_zh": "PEP 3134（Final，3.0）与 PEP 409（Final，3.3）确立了显式原因链与显式上下文抑制的双轨模型。",
+          "verified_date": "2026-12-18",
+          "note_zh": "Final，3.3。保留 from None 语法，原实现方案由 PEP 415 替代。",
           "url": "https://peps.python.org/pep-0409/"
+        },
+        {
+          "title": "PEP 415 — Implement context suppression with exception attributes",
+          "kind": "pep",
+          "verified_date": "2026-12-18",
+          "note_zh": "Final，3.3。通过 __suppress_context__ 控制默认展示，保留 __context__。",
+          "url": "https://peps.python.org/pep-0415/"
         },
         {
           "title": "Ruff Rule B904 — raise-without-from-inside-except",
@@ -1096,7 +1269,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to cross-platform text file I/O, subprocess decoding, and durable file replacement."
       },
       "summary_en": "Always pass explicit `encoding='utf-8'` (and `newline='\\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -1198,8 +1371,8 @@
         "applicability_zh": "适用于 Python 3.11 至 3.15 通用语义下所有需要独立可变容器（list、dict、set 或自定义可变对象）的函数与方法参数。",
         "applicability_en": "Applies across Python 3.11–3.15 to functions and methods whose omitted parameters should yield independent mutable containers."
       },
-      "summary_en": "Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`).",
-      "verified_date": "2026-12-15",
+      "summary_en": "For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup.",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "partial",
         "requires_human_review": true,
@@ -1286,6 +1459,13 @@
         }
       ],
       "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-18",
+          "note_zh": "原地追加保留显式传入的对象身份。",
+          "ref": "examples/replenishment/importer.py"
+        },
         {
           "title": "Python 3.11 Language Reference — Function definitions (default parameter evaluation)",
           "kind": "python-language-reference",
@@ -1466,7 +1646,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to functions and pipelines accepting `Iterable`, `Iterator`, generators, or streaming file handles."
       },
       "summary_en": "Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -1561,8 +1741,8 @@
         "applicability_zh": "适用于 Python 3.11 至 3.15 下所有消费大语言模型结构化输出或执行 AI 工具调用（Tool Calling）的业务应用。",
         "applicability_en": "Applies across Python 3.11–3.15 to all applications consuming LLM structured outputs or dispatching AI tool calls."
       },
-      "summary_en": "Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects.",
-      "verified_date": "2026-12-16",
+      "summary_en": "Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing.",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -1584,6 +1764,13 @@
             "description_zh": "复用严格 JSON 校验、显式配置空白候选策略（拒绝或显式计数跳过）确保总数守恒、核验受控 SKU 白名单，并对超阈值写入标记需人工确认。",
             "description_en": "Reuses strict JSON parsing, enforces candidate count conservation under explicit blank policy, checks an authoritative SKU allowlist, and flags high-risk writes for human confirmation.",
             "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/data_and_ai.py",
+            "symbol": "submit_reviewed_extraction",
+            "description_zh": "复查门店、审核人和完整预览，拒绝未授权或变更后的副作用。",
+            "description_en": "Recheck store, reviewer, preview and current SKU permissions before submission.",
+            "sync_in_doc": true
           }
         ],
         "violations": [
@@ -1601,6 +1788,11 @@
           "path": "tests/test_stage3_security_web_data_ai.py",
           "symbol": "test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate",
           "description_zh": "离线验证严格拒绝空白与显式跳过空白两种模式下的计数守恒、未知 SKU 拦截、超阈值人工确认标记以及反例静默丢候选缺陷。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_confirm_only_reviewed_candidates_in_current_scope",
+          "description_zh": "未授权、变更和撤权时零写入，重复确认仅落一单。"
         }
       ],
       "sources": [
@@ -1641,7 +1833,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to data pipelines handling large record streams and services using in-process caches."
       },
       "summary_en": "Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -1680,6 +1872,11 @@
           "path": "tests/test_stage3_security_web_data_ai.py",
           "symbol": "test_py_mem_001_a5_bounded_streaming_and_cache_lifecycle",
           "description_zh": "对比验证有界分批流式处理、线性累计报告、`lru_cache(maxsize=1)` 淘汰后弱引用回收以及 `cached_property` 对 `__slots__` 的限制。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_import_restart_preserves_completed_lines_and_physical_numbers",
+          "description_zh": "验证中断重读既有批次保留物理行号且不重复写入。"
         }
       ],
       "sources": [
@@ -1980,8 +2177,8 @@
         "applicability_zh": "适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。",
         "applicability_en": "Applies across Python 3.11–3.15 to outbound HTTP/RPC/third-party service clients and retry wrappers."
       },
-      "summary_en": "Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation.",
-      "verified_date": "2026-12-17",
+      "summary_en": "Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success.",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -2030,9 +2227,26 @@
           "path": "tests/test_stage3_concurrency_and_net.py",
           "symbol": "test_py_net_001_reject_invalid_policy_before_dispatch",
           "description_zh": "拒绝非法次数和非有限参数，确认未调用网关。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_receipt_loss_reconcile_and_safe_replay",
+          "description_zh": "先在 SQLite 提交再丢回执，对照待对账与安全重放。"
+        },
+        {
+          "path": "tests/test_order_workflow.py",
+          "symbol": "test_empty_receipt_is_unresolved",
+          "description_zh": "空白回执不能作为确认成功的依据。"
         }
       ],
       "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-18",
+          "note_zh": "订单重放范围、回执判据与待对账状态属于本样例协议。",
+          "ref": "examples/patterns/concurrency_and_net.py"
+        },
         {
           "title": "RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)",
           "kind": "tool-docs",
@@ -2070,7 +2284,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to all monetary, pricing, tax, discount, and settlement calculations."
       },
       "summary_en": "Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate).",
-      "verified_date": "2026-12-17",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -2379,7 +2593,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to `pyproject.toml` metadata and lockfile strategy for both applications and publishable libraries."
       },
       "summary_en": "Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies.",
-      "verified_date": "2026-12-17",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -2631,7 +2845,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets."
       },
       "summary_en": "Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.",
-      "verified_date": "2026-12-17",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -2748,7 +2962,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to automated test gates, CI verification scripts, and regression proof pipelines."
       },
       "summary_en": "Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -2790,6 +3004,11 @@
           "path": "tests/test_verification_guards.py",
           "symbol": "test_pytest_audit_rejects_collect_only_and_env_addopts",
           "description_zh": "本仓库真实隔离回归测试：在临时副本中注入 `--collect-only` 与 `PYTEST_ADDOPTS` 验证完整门禁真实拦截。"
+        },
+        {
+          "path": "tests/test_stage3_security_web_data_ai.py",
+          "symbol": "test_invalid_gate_counts_cannot_prove_success",
+          "description_zh": "拒绝负计数和伪装成数字的布尔值。"
         }
       ],
       "sources": [
@@ -2973,7 +3192,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to boundary functions handling JSON, configuration, or heterogeneous external payloads."
       },
       "summary_en": "Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -3001,8 +3220,8 @@
           {
             "path": "fixtures/counterexamples/stage3_patterns.py",
             "symbol": "extract_boxes_skipping_bool_check",
-            "description_zh": "收窄不严谨：仅做 `isinstance(raw, int)` 未排除 `bool`，令 `True` 静默通过校验返回 `1`。",
-            "description_en": "Incomplete narrowing via `isinstance(raw, int)` allows `True` to pass as `1`.",
+            "description_zh": "收窄不严谨：仅做 `isinstance(raw, int)` 未排除 `bool`，返回布尔值 `True`，仅用 == 1 会漏检。",
+            "description_en": "Incomplete narrowing via `isinstance(raw, int)` returns the boolean `True`, which compares equal to 1.",
             "sync_in_doc": true
           }
         ]

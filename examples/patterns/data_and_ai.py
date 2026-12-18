@@ -10,13 +10,21 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import islice
+from pathlib import Path
 from typing import Literal, TypeVar
 
+from examples.patterns.sqlite_transactions import (
+    IdempotentOrderResult,
+    OrderLineInput,
+    submit_order_idempotent_sqlite,
+)
 from examples.replenishment.importer import (
     ImportErrorCode,
     ImportErrorRecord,
     ReplenishmentRecord,
     parse_replenishment_line,
+    validate_boxes,
+    validate_sku,
 )
 
 T = TypeVar("T")
@@ -158,6 +166,13 @@ def process_ai_extraction_candidates(
     - Flags ``requires_human_confirmation`` when any accepted candidate meets or
       exceeds ``high_risk_write_threshold_boxes``.
     """
+    if blank_policy not in ("reject", "skip"):
+        raise ValueError("invalid blank policy")
+    if (
+        type(high_risk_write_threshold_boxes) is not int
+        or high_risk_write_threshold_boxes < 1
+    ):
+        raise ValueError("invalid confirmation threshold")
     total = 0
     valid: list[ReplenishmentRecord] = []
     rejected: list[ImportErrorRecord] = []
@@ -188,7 +203,7 @@ def process_ai_extraction_candidates(
                 ImportErrorRecord(
                     line_number=idx,
                     code=ImportErrorCode.INVALID_SKU,
-                    detail=f"unknown or unauthorized sku: {outcome.sku}",
+                    detail="unknown or unauthorized sku",
                 )
             )
             continue
@@ -203,3 +218,54 @@ def process_ai_extraction_candidates(
         explicitly_skipped=skipped,
         requires_human_confirmation=needs_human,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewRequest:
+    """Immutable preview shown to a human, including scope and rejected rows."""
+
+    store: str
+    order_no: str
+    report: AiExtractionReport
+
+
+def submit_reviewed_extraction(
+    db_path: Path,
+    request: ReviewRequest,
+    *,
+    current_store: str,
+    actor: str,
+    reviewers: AbstractSet[str],
+    allowed_skus: AbstractSet[str],
+    approved: ReviewRequest | None,
+) -> IdempotentOrderResult:
+    """Offline example. One database per store, every order needs manual approval.
+
+    The trusted application supplies the current identity, permissions, preview
+    and human decision. Never populate these from the model or request body.
+    Only complete, validated batches are eligible. Revalidate before insertion.
+    """
+    report = request.report
+    if (
+        not actor.strip()
+        or actor not in reviewers
+        or not current_store.strip()
+        or current_store != request.store
+        or approved is None
+        or approved != request
+    ):
+        raise PermissionError("missing or stale approval")
+    if (
+        not request.order_no.strip()
+        or not report.valid
+        or report.rejected
+        or report.explicitly_skipped
+        or report.total_candidates != len(report.valid)
+    ):
+        raise ValueError("incomplete extraction")
+    lines: list[OrderLineInput] = []
+    for row in report.valid:
+        if row.sku not in allowed_skus:
+            raise PermissionError("SKU no longer allowed")
+        lines.append(OrderLineInput(validate_sku(row.sku), validate_boxes(row.boxes)))
+    return submit_order_idempotent_sqlite(db_path, request.order_no, actor, lines)

@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有涉及金额、单价、税额、折扣、汇率与对账清结算的业务代码。"
 applicability_en = "Applies across Python 3.11–3.15 to all monetary, pricing, tax, discount, and settlement calculations."
 summary_en = "Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate)."
-verified_date = "2026-12-17"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -175,7 +175,7 @@ def calculate_tax_aggregate(
 
 ## 对应自动化测试
 
-- [`test_nonfinite_timing_and_tax_parameters`](../../tests/test_stage3_resources_time_money.py) 验证验证非有限时钟、费率和非法量化参数被拒。
+- [`test_nonfinite_timing_and_tax_parameters`](../../tests/test_stage3_resources_time_money.py) 验证非有限时钟、费率和非法量化参数被拒。
 
 - [`tests/test_stage3_resources_time_money.py`](../../tests/test_stage3_resources_time_money.py)（`test_py_num_001_decimal_rounding_policies_and_float_rejection`）：断言 `10.08 × 3 @ 7%` 下逐行 `2.13` vs 汇总 `2.12`、`10.01 × 3` 同值对照，以及拒绝 `float`、`bool`、`NaN`。
 

@@ -63,14 +63,14 @@ Python 是动态类型语言，类型注解本身不会改变普通 CPython 的�
 
 | 类型工具 | 解决的工程问题 | 典型用法 |
 | --- | --- | --- |
-| `Protocol` | 结构化接口抽象，解耦实现继承 | `class Clock(Protocol): def now(self) -> datetime: ...` |
+| `Protocol` | 结构化接口，调用方只依赖所需操作 | 在 `Clock(Protocol)` 中声明 `def now(self) -> datetime: ...` |
 | `TypedDict` | 为外部 JSON / 字典负载提供键级类型检查（支持 `Required`/`NotRequired`） | 仅用于贴近字典协议的边界层，内部核心领域优先 `dataclass` |
 | `Literal` | 约束有限离散字面量集合，配合穷尽检查 | `mode: Literal["strict", "lenient"]`；业务状态码优先 `StrEnum` |
 | `TypeAlias` / `type` | 提升复杂嵌套签名可读性 | 兼容 3.11 用 `PayloadDict: TypeAlias = dict[str, object]`；仅 3.12+ 仓库可用 PEP 695 `type PayloadDict = dict[str, object]` |
 
 ### 3.6 mypy 与 Pyright 的职责定位与差异
 
-- **两者定位**：mypy（本仓库锁定 `2.4.1`，配置 `strict = true`、`warn_unreachable = true`、`show_error_codes = true`）与 Pyright（及其商业/VS Code 扩展 Pylance）均以 Python Typing Specification 为核心依据，但在类型推断细节、默认严格度、`strict` 开关集合、插件生态（如 mypy 的 SQLAlchemy/Django/Pydantic 插件 vs Pyright 极快的增量 IDE 反馈）上存在差异。
+- **检查器的判断可能不同**。遇到推断差异时，把调用点、注解和目标版本缩小为可运行样本，按 Typing Specification 核对。外部载荷先绑定到 `object` 能限制静态使用方式，运行时仍是原值，需要继续校验。
 - **团队治理原则**：一个仓库应选定**一个主门禁静态类型检查器**作为 CI 裁决标准（本仓库当前采用 `mypy 2.4.1`），不强迫每条代码同时迁就两套检查器的私有非标准行为；若团队同时在 IDE 中使用 Pyright/Pylance，可将差异点通过标准 Typing Specification 写法对齐，而不是堆叠互相打架的 `# type: ignore`。
 - **准确理解 mypy 配置生效边界**：正如 [PY-TYP-001](../rules/PY-TYP-001.md) 明确记录的，`arg-type` 属于 mypy 默认检查能力，而 mypy `2.4.1` 的 `strict = true` 启用的是 13 项特定严格配置选项（其中已包含 `check_untyped_defs`、`disallow_untyped_defs`、`disallow_any_generics`、`no_implicit_reexport`、`warn_unused_ignores`、`warn_redundant_casts` 等；而 `strict_optional`、`no_implicit_optional`、`warn_no_return`、`strict_bytes` 属于默认已开启的配置选项，不能把配置选项名与错误码混为一谈）。单靠一条 `no-untyped-def` 探针不足以证明所有严格检查项均未被局部配置削弱，因此还需配合配置白名单审查与 stderr 配置错误检测。
 

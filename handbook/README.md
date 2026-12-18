@@ -1,11 +1,11 @@
 # 《现代 Python 开发手册（凌霄版）》中文规范手册
 
-- **当前状态**：`Unreleased`（第三阶段：24 章精修正文、正式规则与完整工程配套）
+- **当前状态**：`Unreleased`
 - **规范体系**：两层结构——24 章精修工程正文（`handbook/chapters/*.md`）+ 唯一规范事实源正式规则（`handbook/rules/*.md`）
 - **英文规则速查（自动生成）**：[generated/rules.en.md](../generated/rules.en.md)
 - **结构化规则字典（自动生成）**：[generated/rules.json](../generated/rules.json)
 - **配套可运行样板**：[补货单逐行导入样板](../examples/replenishment/importer.py) · [核心语言、并发、事务、安全与 AI 样板](../examples/patterns/)
-- **下游工程套件**：[configs/](../configs/README.md) · [ide/](../ide/README.md) · [ai/](../ai/README.md) · [Agent Skill](../skills/modern-python-guidelines/SKILL.md) · [本地静态文档站](../site/README.md)
+- **可选配置与 AI 接入**：[configs/](../configs/README.md) · [ai/](../ai/README.md) · [Agent Skill](../skills/modern-python-guidelines/SKILL.md) · [本地静态文档站](../site/README.md)
 
 ---
 
@@ -15,6 +15,16 @@
 - [Python 版本策略与验证范围](./version-policy.md)：记录官方生命周期核验事实、凌霄版工程基线定位、解释器构建来源差异以及规划范围与实际验证环境的边界。
 
 ---
+
+## 跟一张补货单走完五个故障场景
+
+在仓库根目录按[隔离环境说明](../README.md)同步依赖，用对应虚拟环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期退出码为 2。完整回归用 `python -m tools.verify`。下面的案例复用同一业务语境，各有独立入口。CLI 只生成报告，后续数据库操作由测试显式调用。
+
+1. **五行中有三行失败，还能继续吗？** 第 1、3 行分别得到 6 件和 4 件。第 2、4、5 行的布尔值、字符串和零均被拒绝。[输入契约](./rules/PY-VAL-001.md)说明为什么类型提示不够。[分批导入](./rules/PY-MEM-001.md)在首行提交后中断，重读相同不可变批次，以批号和原行号去重。文件改版要换批次，不能拿新文件套用旧行号。
+2. **订单已提交，客户端没拿到回执。** 先查[重试条件](./rules/PY-NET-001.md)，再看[唯一约束和冲突](./rules/PY-DBT-002.md)。[离线网关测试](../tests/test_order_workflow.py)约定单店、单 SKU、键等于订单号。无重放保证时只发一次并查单，有保证时重放取得同一回执。回包丢失由桩模拟，落库和查单使用独立 SQLite 连接。
+3. **库存只有五箱，两笔各要四箱。** 对比[进程内锁](./rules/PY-CON-001.md)与[数据库事务](./rules/PY-DBT-001.md)。两个线程读到相同余量后，条件更新只允许一笔成功。另一次多行预占在第二行失败，首行扣减和请求记录一起回滚。重复预占报冲突，与订单返回旧回执的契约不同。
+4. **导入任务超时，槽位还在占用吗？** 从[取消传播](./rules/PY-ASY-001.md)到[槽位复用测试](../tests/test_rule_py_asy_001.py)，先确认子任务已经占用资源，再触发超时。外层应得到 `TimeoutError`，子任务已取消，槽位归零且可复用。这里用真实事件循环和计数器模拟资源池。
+5. **AI 提取的订单可以直接写吗？** [候选校验与确认](./rules/PY-LLM-001.md)要求逐条交代去向。对比批量导入允许部分成功的约定，[审批样例](../examples/patterns/data_and_ai.py)要求整批合格、当前有权、人工确认与预览一致。[行为测试](../tests/test_order_workflow.py)覆盖撤权、改量和重复确认，未接入真实身份系统或模型。
 
 ## 按角色与场景推荐阅读路径
 

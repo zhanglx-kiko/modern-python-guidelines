@@ -18,9 +18,9 @@
 | `PY-CON-001` | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
 | `PY-ASY-001` | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
 | `PY-ASY-002` | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
-| `PY-NET-001` | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation. |
+| `PY-NET-001` | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success. |
 | `PY-DBT-001` | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
-| `PY-DBT-002` | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
+| `PY-DBT-002` | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
 
 ## Detailed Guardrails
 
@@ -32,6 +32,17 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections.
+
+**正式条款** (`handbook/rules/PY-RES-001.md`)
+
+**【强制】** 函数或对象必须清晰界定资源所有权（**谁创建，谁负责释放**）：
+
+1. 自身打开的文件、锁、客户端会话或连接，必须通过 `with` / `async with`、`contextlib.closing` 或 `contextlib.ExitStack` 在正常与异常路径下确定释放，不得依赖垃圾回收器 `__del__`；
+2. 对调用方传入的已打开流、连接或会话（借入资源），**不得**在未明确约定移交所有权的情况下擅自关闭。
+
+**适用边界与例外**
+
+1. **明确约定所有权转移的包装器**：如 `io.TextIOWrapper` 或带显式 `close_on_exit: bool` 文档契约的工厂包装类，必须在签名与文档字符串中明确说明所有权移交规则。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -52,6 +63,15 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit.
+
+**正式条款** (`handbook/rules/PY-FIO-001.md`)
+
+**【强制】** 凡需兼容 Python `3.11–3.15` 及跨平台环境的文本文件读写与子进程管道处理，**必须**显式指定协议编码（默认 `encoding="utf-8"`，写出规范文本文件时同时指定 `newline="\n"`），**严禁**依赖操作系统默认区域代码页，也**严禁**使用 `errors="ignore"` 静默丢弃无法解码的字节流。对重要状态或配置文件的更新，应采用“同目录临时文件 + `os.replace`”防止半写入损坏。
+
+**适用边界与例外**
+
+1. **明确遵循非 UTF-8 外部协议**：例如读取外部明确约定为 GB18030 或带 BOM UTF-8（Excel CSV）的文件时，应显式声明对应编码（`encoding="gb18030"` 或 `encoding="utf-8-sig"`），而非省略参数。
+2. **受限终端日志展示**：仅在向编码受限的控制台管道打印诊断文本时，可采用无损可逆转义（`errors="backslashreplace"`，参见本仓库 `tools/_common.py` `sanitize_console_text`），绝不在数据解析路径使用 `errors="ignore"`。
 
 **Tool Support**:
 - `ruff` (`PLW1514`, `candidate`): In Ruff 0.17.7, `PLW1514` (`unspecified-encoding`) is a preview-only candidate rule (no effect without preview mode); combine `python -X warn_default_encoding` with cross-encoding tests.
@@ -75,6 +95,14 @@
 
 **Rule Summary**: Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate).
 
+**正式条款** (`handbook/rules/PY-NUM-001.md`)
+
+**【强制】** 金额、税额、费率与清结算运算**严禁**使用 IEEE 754 二进制 `float`（也禁止通过 `Decimal(float_val)` 间接带入浮点误差）。必须使用十进制 `decimal.Decimal`（仅从字符串、整数或已有 `Decimal` 构造，并校验 `.is_finite()`）或整数最小币种单位（如“分”），并在代码中按**业务/财务合同**显式声明量化标度、舍入模式（如 `ROUND_HALF_UP` / `ROUND_HALF_EVEN`）以及逐行舍入与汇总舍入的口径选择。
+
+**适用边界与例外**
+
+1. **非账务的统计、评分与监控指标**：如吞吐率、P99 耗时、推荐权重或科学计算近似值，适合直接使用 `float` 并在比较时配合 `math.isclose(...)`。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -96,6 +124,14 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.
+
+**正式条款** (`handbook/rules/PY-TIM-001.md`)
+
+**【强制】** 所有用于持久化存储、日志审计与跨服务传输的绝对事件时刻，**必须**使用带时区信息的 UTC `datetime`（统一采用 `from datetime import UTC, datetime` 后的 `datetime.now(UTC)` 与 `datetime.fromtimestamp(ts, tz=UTC)`），禁止使用 naive `datetime.now()` 或已废弃的 `datetime.utcnow()` / `datetime.utcfromtimestamp()`；所有耗时测量、限流窗口与超时截止判断，**必须**使用单调时钟（`time.monotonic()` / `time.monotonic_ns()` / `time.perf_counter()`），禁止使用墙钟时间相减。
+
+**适用边界与例外**
+
+1. **纯日历概念允许使用 `datetime.date` 或明确标注的 naive 本地时刻模板**：例如出生日期 `date(1995, 5, 1)` 或“各门店当地时间 09:00 开门”，但不得与绝对 UTC 时间戳混算；涉及具体自然日切账须通过 `zoneinfo.ZoneInfo` 明确业务时区（注意 Windows 默认不含系统 tzdata，需按需安装官方 `tzdata` 包）。
 
 **Tool Support**:
 - `ruff` (`DTZ005`, `candidate`): Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs.
@@ -121,6 +157,15 @@
 
 **Rule Summary**: Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`).
 
+**正式条款** (`handbook/rules/PY-CON-001.md`)
+
+**【强制】** 当多个线程需要读写同一可变业务状态时，**必须**通过 `threading.Lock` / `RLock` 保护**完整的业务不变量临界区**（或通过不可变快照与 `queue.Queue` 消除共享可变状态），**严禁**依赖常规 CPython 的 GIL 作为业务操作的原子性保证。
+
+**适用边界与例外**
+
+1. **不可变对象只读共享**：真正不可变对象（如不含可变成员的 `@dataclass(frozen=True, slots=True)`、`tuple`、`str`、`int`）可安全跨线程只读共享，无需加锁。
+2. **跨进程状态隔离**：多进程之间不共享常规内存对象，跨进程共享计数或库存应交由数据库条件更新、Redis 原子指令或受控 IPC 负责。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -142,6 +187,22 @@
 
 **Rule Summary**: Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent.
 
+**正式条款** (`handbook/rules/PY-ASY-001.md`)
+
+**【强制】** 运行在 `asyncio` 事件循环中的协程在等待点收到取消信号（`asyncio.CancelledError`）时，**必须**通过 `try...finally` 或 `async with` 完成已申请资源的必要释放，并让 `asyncio.CancelledError` 继续向上传播，**严禁**在业务协程中吞掉 `CancelledError` 并伪装为正常返回。
+
+具体要求：
+
+1. **资源释放放进 `finally` / `async with`**：保证正常完成、业务异常与任务取消三条路径都能确定归还连接、信号量、文件句柄或内存槽位；
+2. **捕获 `CancelledError` 时末尾必须 `raise`**：仅当需要在取消路径额外记录取消事件或触发补偿回滚时才显式编写 `except asyncio.CancelledError:`，且处理完毕必须原样重新抛出 `raise`；
+3. **测试取消行为应确定性同步**：编写异步取消测试时，使用 `asyncio.Event` 等确定性握手原语确认任务确实已进入预期等待点后再调用 `task.cancel()`，避免依赖脆弱的 `asyncio.sleep(...)` 竞态时序。
+
+**适用边界与例外**
+
+1. **调度方收尾**。可以接收自己取消的子任务的取消结果，但必须让调度方自身收到的取消继续传播。`Task.cancelling()` 表示尚未抵消的取消请求数，不能证明来源。收尾时可用 `await asyncio.gather(worker, return_exceptions=True)` 并逐项检查结果，调用方自身被取消时仍向上传播。
+2. **`asyncio.timeout()` 的边界转换**：`async with asyncio.timeout(5.0):` 内部会先向块内注入 `CancelledError`，待块内传播出该上下文边界后，由 `timeout` 管理器自身将其转换为 `TimeoutError`（前提恰恰是块内协程没有提前吞掉 `CancelledError`！）。
+3. **清理阶段本身包含异步 `await`**：若 `finally` 中的资源关闭（如发送网络关闭帧）需要 `await`，必须设定有界超时防止清理挂死，避免无界阻塞停机。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -159,6 +220,7 @@
 - Test: `tests/test_rule_py_asy_001.py#test_a3_swallowing_cancellation_inside_task_group_still_exits_but_distorts_state`
 - Test: `tests/test_rule_py_asy_001.py#test_a3_cancelling_single_task_in_task_group_lets_sibling_finish`
 - Test: `tests/test_rule_py_asy_001.py#test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract`
+- Test: `tests/test_rule_py_asy_001.py#test_timeout_cancels_started_child_releases_slot_and_allows_reuse`
 
 ### PY-ASY-002: 异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞
 
@@ -168,6 +230,14 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N).
+
+**正式条款** (`handbook/rules/PY-ASY-002.md`)
+
+**【推荐】** 批量异步处理不确定规模的输入流时，应同时控制**并发执行槽位**与**已创建的协程/任务总数**：使用固定数量 Worker 配合有界 `asyncio.Queue(maxsize=...)` 与 `asyncio.TaskGroup` 形成背压，并在异步路径中避免直接调用阻塞 I/O 或重 CPU 计算（必要时经 `asyncio.to_thread` / 进程池卸载）。
+
+**适用边界与例外**
+
+1. **明确小规模固定集合**：例如对 2–10 个独立下游并发聚合查询，直接使用 `TaskGroup` 即可，不必强行引入生产者-消费者队列。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -189,7 +259,19 @@
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
-**Rule Summary**: Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation.
+**Rule Summary**: Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success.
+
+**正式条款** (`handbook/rules/PY-NET-001.md`)
+
+**【强制】** 所有外部网络调用**必须**设置显式单次超时并受单调时钟整体超时预算（`deadline`）约束；错误重试必须区分错误类别与幂等前提：
+
+1. **已知永久拒绝**。停止发送。若此前已经有未决写入，当前拒绝不能推翻较早一次可能的成功。
+2. **订单写入结果未知**。读取超时、发送后断线或缺少有效回执时转入待对账。只有服务端在整个重试窗口保证同作用域、同键、同载荷安全重放，才可在预算内重试。仅生成一个键不满足条件。后续失败或耗尽预算都要保留未知状态，直至取得权威回执或核对结果。
+3. **确认未生效的瞬时故障**。所有尝试都已确定未生效时，可以按剩余预算有限退避重试。单次超时与含抖动的退避都要受剩余时间约束。
+
+**适用边界与例外**
+
+1. **只读请求与重放窗口**。安全读取可在预算内对瞬时故障有限重试。遵守 `Retry-After`，若等不起就停止。`429` 和 `503` 不能证明订单未落库。服务端重放窗口已过或载荷已变时，改走查单，不能换键再发。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -204,6 +286,8 @@
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_net_001_timeout_budget_and_non_idempotent_read_timeout_guard`
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_net_001_uncertainty_survives_later_failures`
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_net_001_reject_invalid_policy_before_dispatch`
+- Test: `tests/test_order_workflow.py#test_receipt_loss_reconcile_and_safe_replay`
+- Test: `tests/test_order_workflow.py#test_empty_receipt_is_unresolved`
 
 ### PY-DBT-001: 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态
 
@@ -214,6 +298,24 @@
 
 **Rule Summary**: Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection.
 
+**正式条款** (`handbook/rules/PY-DBT-001.md`)
+
+**【强制】** 当单个业务用例需要对关系型数据库执行多条存在一致性依赖的写入操作（例如写入订单主表与多条订单明细）时，**必须**将全部关联写入纳入同一个显式原子事务边界内，在任意步骤失败时完整执行回滚，并确保数据库连接在正常与异常路径下都确定释放。
+
+同时必须遵守三项配套工程纪律：
+
+1. **禁止在子步骤中提前零散 `commit()`**：事务的开启、提交与回滚由业务用例编排边界统一拥有；
+2. **区分“结束事务”与“关闭连接”**：标准库 `sqlite3` 中 `with sqlite3.connect(...) as conn:` **只提交或回滚事务，不会关闭连接**，必须配合 `contextlib.closing(conn)` 或外层 `try...finally: conn.close()` 确保释放文件与连接资源；
+3. **测试事务原子性必须用独立连接读盘验证**：验证正常提交与中途失败回滚时，应在事务结束并关闭写连接后，新开一条**独立连接**查询最终持久化状态，证明成功数据完整可见、失败回滚零半完成脏行。
+
+**适用边界与例外**
+
+补货单的幂等入口在写入前校验整单。验证回滚时直接调用原子写入函数，让第二行的 0 箱触发数据库 `CHECK (boxes > 0)`。此时主表和第一行已经执行插入。核对错误码 `SQLITE_CONSTRAINT_CHECK`，再用独立连接直查两张表均为空，最后用同一单号重试。只测入口拒绝无法证明中途回滚。
+
+1. **严禁将 SQLite 行为直接外推为其他数据库保证**：SQLite 采用库级单写锁且不同编译构建的外键默认状态不尽一致（需每连接在无活动事务时显式 `PRAGMA foreign_keys = ON` 并读回确认等于 `1`）；PostgreSQL、MySQL（InnoDB）等客户端-服务器数据库在 MVCC 隔离级别、行锁/间隙锁、DDL 隐式提交（如 MySQL DDL 会触发隐式提交）及连接池超时方面与 SQLite 存在本质差异。使用这些数据库的生产服务必须在目标同款数据库上额外执行集成验证。
+2. **仅面向 Python 3.12+ 项目的 `sqlite3` 外键与 `autocommit=False` 初始化顺序**：如果项目最低版本已升至 `>=3.12` 并准备使用 PEP 249 事务模式，**不要**先用 `sqlite3.connect(db_path, autocommit=False)` 建连后再执行 `PRAGMA foreign_keys = ON`（此时连接已处于活动事务 `in_transaction == True`，SQLite 会静默忽略外键 PRAGMA，开关保持原值，可能为 `0` 或 `1`）。正确顺序是先在无活动事务状态下（例如 `autocommit=True`）执行 `PRAGMA foreign_keys = ON` 并读回验证等于 `1`，再切换 `conn.autocommit = False`（完整实现与回归测试见 PY-DBT-002）。
+3. **跨独立批次或有意落盘审计回执的场景**：若业务契约明确要求记录一条“拒绝/审计回执”并在拒绝主操作的同时持久化该回执（或大批量导入按固定批次分段提交以便断点续传），应将每段原子边界设计为独立的显式事务，并保证重跑幂等，而不是把失败半成品留在主业务表中。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -223,12 +325,19 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/sqlite_transactions.py#save_replenishment_order_atomic` — Uses `contextlib.closing` for deterministic closing and explicit `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` across order header and all line items, rolling back completely on any error.
-- Compliant: `examples/patterns/sqlite_transactions.py#read_persisted_order_snapshot` — Opens an independent SQLite connection to inspect final persisted rows in `orders` and `order_lines`.
+- Compliant: `examples/patterns/sqlite_transactions.py#read_persisted_order_snapshot` — Reads both tables independently of the writer, rejecting invalid text or box counts and retaining orphan lines for inspection.
+- Compliant: `examples/patterns/sqlite_transactions.py#reserve_inventory` — Roll back the entire reservation on a shortage.
+- Compliant: `examples/patterns/sqlite_transactions.py#_insert_order` — Both write paths bind the frozen values in a single transaction.
 - Counterexample / Violation: `fixtures/counterexamples/stage2_rule_gaps.py#save_replenishment_order_partial_commit` — Commits after inserting the header and each line item, leaving an orphaned order header and first line persisted when the second line violates `CHECK (boxes > 0)`.
 - Test: `tests/test_rule_py_dbt_001.py#test_compliant_atomic_order_commit_persists_header_and_all_lines`
 - Test: `tests/test_rule_py_dbt_001.py#test_compliant_atomic_order_rolls_back_completely_when_second_line_fails`
 - Test: `tests/test_rule_py_dbt_001.py#test_counterexample_partial_commit_leaves_corrupt_orphan_rows`
 - Test: `tests/test_rule_py_dbt_001.py#test_a4_primary_key_conflict_rolls_back_and_preserves_existing_order`
+- Test: `tests/test_order_workflow.py#test_stock_race_and_multi_line_rollback`
+- Test: `tests/test_rule_py_dbt_001.py#test_atomic_writer_rejects_invalid_input`
+- Test: `tests/test_rule_py_dbt_001.py#test_new_table_rejects_invalid_boxes_even_with_direct_sql`
+- Test: `tests/test_order_workflow.py#test_invalid_order_text_cannot_create_or_replay`
+- Test: `tests/test_rule_py_dbt_001.py#test_atomic_order_preserves_unicode_and_bytes_like_text`
 
 ### PY-DBT-002: 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认
 
@@ -237,20 +346,51 @@
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下依赖关系型数据库维护唯一性、外键参照完整性与重复提交幂等裁决的持久化层。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
-**Rule Summary**: Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.
+**Rule Summary**: Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.
+
+**正式条款** (`handbook/rules/PY-DBT-002.md`)
+
+**【强制】** 业务唯一性、参照完整性与重复提交幂等必须由数据库 `PRIMARY KEY` / `UNIQUE` 与外键约束兜底（不可仅靠应用层先 `SELECT` 再 `INSERT`）；当重复提交命中既有幂等键时，**必须**比对核心业务载荷，同键同参返回原结果，同键异参显式拒绝并保持原记录不变。
+
+写入前必须校验请求，写入和重放比对使用同一份不可变快照。读回的核心字段也要按契约校验。任一侧数据不合规时，拒绝请求并保留原记录，禁止通过有损转换判定相等或在重放时补写明细。
+
+使用标准库 `sqlite3` 时，**必须**遵守以下外键初始化纪律：
+
+1. 不依赖不同平台 SQLite 构建的默认外键开关状态；
+2. 仅在 `conn.in_transaction == False`（无活动事务）时执行 `PRAGMA foreign_keys = ON`，并立即读回 `PRAGMA foreign_keys` 确认值为 `1`；
+3. 在仅面向 Python `3.12+` 并选用 PEP 249 `autocommit=False` 的代码中，**必须**先以 `autocommit=True` 建连、执行并读回 `PRAGMA foreign_keys == 1` 后，再切换 `conn.autocommit = False`（Python `3.11` 不得传入不支持的 `autocommit` 参数）。
+
+**适用边界与例外**
+
+本样板的订单号、创建人和 SKU 必须是非空、非纯空白、无代理项的 Unicode 文本。保留首尾空白、大小写和原始字符序列。箱数按 PY-VAL-001 接受 1 至 1,000,000 的内置整数。请求或匹配到的存量字段不合规时抛出 `ValueError`，合法载荷与原单不同才抛出 `IdempotencyConflictError`。
+
+SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无法追溯提交时的类型，必须在绑定参数前校验。新表检查 `typeof(boxes)` 和范围，但 SQLite 可能在检查前把输入转成整数。已存为整数 1 的值无法反推出调用者是否传过 `True`，因此提交前仍要校验原值。建表语句也不会替既有表补上约束。若已有同单号明细却缺少主表，插入主表不会触发键冲突。样板在事务内发现这类残留就回滚，保留现场供核查。
+
+1. **禁止将 SQLite 行为外推至 PostgreSQL / MySQL**：本规则的 `PRAGMA foreign_keys` 初始化顺序专属于 SQLite；PostgreSQL、MySQL（InnoDB）等生产数据库需在对应目标库上独立验证外键、隔离级别与唯一索引并发冲突语义。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
 - Neither Ruff nor mypy detects silent no-op `PRAGMA foreign_keys = ON` inside active SQLite transactions or verifies database-enforced idempotency conflicts.
-- SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL.
+- Static checks cannot establish storage classes or lossless readback. SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/sqlite_transactions.py#open_sqlite_foreign_keys_verified` — Enables `PRAGMA foreign_keys = ON` outside any active transaction and reads back `1` (3.11–3.15 compatible; sibling helper covers 3.12+ PEP 249 order).
 - Compliant: `examples/patterns/sqlite_transactions.py#submit_order_idempotent_sqlite` — Enforces idempotency via DB PRIMARY KEY: identical replays return persisted state while payload mismatches raise `IdempotencyConflictError`.
+- Compliant: `examples/patterns/sqlite_transactions.py#read_persisted_order_detail` — Check both stored keys and validate the raw creator, SKUs and counts. Never stringify bytes or truncate a REAL count.
+- Compliant: `examples/patterns/sqlite_transactions.py#_order_text` — Validate nonblank Unicode order numbers and creators without rewriting their spelling.
 - Counterexample / Violation: `fixtures/counterexamples/stage2_rule_gaps.py#enable_sqlite_fk_inside_active_tx_bug` — Explicitly starts with foreign keys OFF and attempts to enable them inside BEGIN, leaving foreign keys disabled (`0`) and allowing orphan child inserts.
 - Test: `tests/test_rule_py_dbt_001.py#test_a1_sqlite_foreign_key_ordering_and_enforcement`
 - Test: `tests/test_rule_py_dbt_001.py#test_a1_counterexample_pragma_foreign_keys_inside_active_tx_is_ignored`
 - Test: `tests/test_rule_py_dbt_001.py#test_py_dbt_002_idempotent_submission_same_vs_conflicting_payload`
 - Test: `tests/test_rule_py_dbt_001.py#test_fk_enabled_cannot_be_disabled_inside_transaction`
+- Test: `tests/test_order_workflow.py#test_persist_and_compare_one_payload_snapshot`
+- Test: `tests/test_order_workflow.py#test_invalid_boxes_cannot_create_or_replay_an_order`
+- Test: `tests/test_order_workflow.py#test_invalid_stored_boxes_block_readback_and_replay`
+- Test: `tests/test_order_workflow.py#test_concurrent_order_replay_requires_same_creator_and_ordered_lines`
+- Test: `tests/test_order_workflow.py#test_order_submission_never_adopts_orphan_lines`
+- Test: `tests/test_order_workflow.py#test_invalid_order_text_cannot_create_or_replay`
+- Test: `tests/test_order_workflow.py#test_invalid_stored_text_blocks_both_readers_and_replay`
+- Test: `tests/test_order_workflow.py#test_sql_equality_does_not_validate_stored_order_numbers`
+- Test: `tests/test_order_workflow.py#test_real_text_round_trips_without_normalization`

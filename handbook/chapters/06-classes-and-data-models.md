@@ -32,7 +32,7 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
 - **类属性仅用于类级只读常量、类型元信息或描述符**：例如 `UNITS_PER_BOX: ClassVar[int] = 2`。在 `dataclass` 中使用 `typing.ClassVar` 显式标记类级常量，既避免被误当成构造字段，也让 mypy 阻止实例级意外覆盖。
 - **实例级可变状态必须在 `__init__`（或 `dataclass` 的 `default_factory`）中按实例创建**：
   - 普通类：在 `__init__` 中初始化 `self.tags: list[str] = []`；
-  - `dataclass`：对可变默认字段强制使用 `tags: list[str] = field(default_factory=list)`。Python 的 `dataclasses` 装饰器本身会在定义类时直接拒绝 `tags: list[str] = []`（抛出 `ValueError: mutable default <class 'list'> for field tags is not allowed: use default_factory`），但注意它**只针对内置 `list`/`dict`/`set` 等无哈希可变类型**——自定义可变对象若定义了 `__hash__` 或通过外部共享变量传入，仍可能逃过 `dataclass` 默认检查！
+  - `dataclass` 为每个实例创建独立列表时使用 `field(default_factory=list)`。从 3.11 起，数据类用不可哈希近似识别可变默认值。可哈希的可变对象仍可能通过。工厂若返回同一列表，或调用者显式传入同一列表，两个实例仍会共享状态。
 
 ### 3.2 数据模型选型：`dataclass`、`NamedTuple`、`TypedDict` 与普通类
 
@@ -48,7 +48,7 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
 
 `@dataclass(frozen=True)` 的真实机制是通过生成拦截 `__setattr__` 与 `__delattr__` 的方法，阻止对实例字段执行重新绑定（触发 `FrozenInstanceError`）。但它有三个容易被误解的边界：
 
-1. **浅冻结而非深冻结**：如果字段类型是 `list[str]` 或 `dict[str, int]`，`record.tags.append("urgent")` 依然成功，因为它没有重新绑定 `record.tags`！真正的不可变值对象应把字段改为 `tuple[str, ...]`、`frozenset[str]` 或只读 `MappingProxyType`。
+1. **检查嵌套引用**。`frozen=True` 限制字段重新赋值，字段里的列表仍可追加。快照可以用 `tuple[str, ...]`。`MappingProxyType` 是动态只读视图，原字典变化对读者可见，嵌套可变值也没有冻结。
 2. **仅冻结类接口而非绕过反射**：调用 `object.__setattr__(self, ...)` 仍可改写字段（常用于 `__post_init__` 内部归一化，但不应在外部滥用）。
 3. **`slots=True` 的额外收益**：在 Python `3.11+` 中对值对象组合使用 `@dataclass(frozen=True, slots=True)`，既能显著降低大量实例的内存占用，也能拦截拼错属性名的静默动态赋值；但在需要多重继承或动态弱引用（除非显式 `weakref_slot=True`）时需评估限制。
 
@@ -71,7 +71,7 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
 ### 3.7 相等性与哈希契约
 
 - 值对象（`@dataclass(frozen=True)` 且全字段不可变）自动获得按字段值判等与一致的 `__hash__`。
-- 如果自定义了 `__eq__` 但对象可变，Python 会自动把 `__hash__` 设为 `None`（不可哈希），切勿为了放进 `set` 而随手加上 `unsafe_hash=True`——当对象字段变化后，它将破坏哈希表不变量。
+- 类定义了 `__eq__` 却未声明 `__hash__` 时，Python 会把后者设为 `None`。核对相等性与哈希所用字段及其生命周期，避免用 `unsafe_hash=True` 掩盖键在使用期间变化的问题。
 - 若使用 `dataclass` 且某些辅助字段（如缓存、诊断上下文）不应参与相等性比较或 `repr` 敏感输出，应显式标记 `field(compare=False, repr=False)`。
 
 ---
@@ -147,6 +147,8 @@ class MutableOrderDraft:
 ---
 
 ## 7. 权威来源
+
+- [mutable-default-values](https://docs.python.org/3.11/library/dataclasses.html#mutable-default-values) · [types.MappingProxyType](https://docs.python.org/3.11/library/types.html#types.MappingProxyType)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — dataclasses](https://docs.python.org/3.15/library/dataclasses.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html)（`typing-spec`，核验日期：`2026-12-16`）

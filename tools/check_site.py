@@ -90,6 +90,28 @@ def check_site(root: Path, base: str) -> tuple[int, int, int]:
         if path.name == "index.html":
             route = route.removesuffix("index")
         pages[base + route] = Page(read_utf8_text(path))
+    adoption = {
+        base + "adoption/" + part
+        for part in ("", "configs", "ai", "skill", "tasks", "evaluation")
+    }
+    if {route for route in pages if route.startswith(base + "adoption/")} != adoption:
+        raise ValueError("Missing or unexpected adoption page")
+    for home in (base, base + "en/"):
+        if not {base + path for path in ("guide/", "adoption/ai", "adoption/")} <= set(
+            pages[home].links
+        ):
+            raise ValueError(f"Missing reader, AI or example entry on {home}")
+    for lang in ("root", "en"):
+        chunks = list((dist / "assets/chunks").glob(f"@localSearchIndex{lang}.*.js"))
+        if len(chunks) != 1:
+            raise ValueError(f"Expected a single search index for {lang}")
+        content = read_utf8_text(chunks[0])
+        if any(f"/adoption/{old}" in content for old in ("ide", "pycharm", "vscode")):
+            raise ValueError("Retired entry in search index")
+        targets = adoption | {base + "rules/" + r.rule_id for r in rules}
+        expected = targets if lang == "root" else {base + "en/rules"}
+        if any(f'"{route}#' not in content for route in expected):
+            raise ValueError(f"Search index missing page for {lang}")
     index = pages[base + "rules/"]
     rows = [row for row in index.rows if row]
     if len(rows) != len(rules):

@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有运行在 `asyncio` 事件循环、`asyncio.TaskGroup` 或 `asyncio.timeout` 内的协程与异步资源管理逻辑。"
 applicability_en = "Applies across Python 3.11–3.15 to coroutines and async resource handlers executing under `asyncio`, `asyncio.TaskGroup`, or `asyncio.timeout`."
 summary_en = "Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -78,6 +78,11 @@ path = "tests/test_rule_py_asy_001.py"
 symbol = "test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract"
 description_zh = "验证吞掉取消会破坏 `asyncio.timeout` 契约，使调用方收到降级返回值而非 `TimeoutError`。"
 
+[[tests]]
+path = "tests/test_rule_py_asy_001.py"
+symbol = "test_timeout_cancels_started_child_releases_slot_and_allows_reuse"
+description_zh = "超时取消正在等待的子任务，验证槽位释放并可再次使用。"
+
 [[sources]]
 title = "Python 3.15 Standard Library — asyncio Coroutines and Tasks (Task Cancellation & TaskGroup)"
 url = "https://docs.python.org/3.15/library/asyncio-task.html#task-cancellation"
@@ -111,7 +116,7 @@ note_zh = "确认 Python 3.11 引入 `TaskGroup` 与 `timeout` 并沿用 `Cancel
 
 1. **`TaskGroup`、`asyncio.timeout()` 与任务生命周期依赖取消传播语义**：Python 官方 `asyncio` 文档（3.11 与 3.15）明确说明，`asyncio.TaskGroup` 联动取消、`asyncio.timeout()` 超时转换与服务优雅停机均依赖 `CancelledError` 正常传播。吞掉 `CancelledError` 并返回普通值时，**并不会在所有场景下立刻导致 `TaskGroup` 必然卡死**（例如单次吞掉后立即返回的协程仍会让 `TaskGroup` 退出并抛出兄弟任务的 `ExceptionGroup`），但它会导致三类严重失真：（a）任务状态错误（`task.cancelled()` 变为 `False`，调用方误以为任务正常完成）；（b）`asyncio.timeout()` 语义被破坏（超时触发后返回降级值而非 `TimeoutError`）；（c）若协程在循环中反复吞掉取消并继续等待，则会演变为真正的无法及时终止与停机卡死。
 2. **资源泄漏比单次取消更致命**：当一个已占用连接池槽位、临时锁或流句柄的协程在 `await` 处被取消时，若清理代码未放在 `finally` 或 `async with` 中，每次超时/取消都会永久泄漏一个槽位，最终拖垮整个服务。
-3. **继承自 `BaseException` 的设计初衷**：Python 特意将 `CancelledError` 设为 `BaseException` 子类，正是为了让常规业务容错 `except Exception:` 不会误吞取消信号；同时也要区分普通子任务业务失败（进入 `ExceptionGroup`）、单个子任务被单独取消（不取消健康兄弟任务）与 `KeyboardInterrupt`/`SystemExit`（可能进入 `BaseExceptionGroup`）。
+3. **任务组的失败与取消**。`except Exception` 不捕获 `CancelledError`。单个子任务取消不会自动取消健康的兄弟任务。普通未处理错误可汇入异常组。子任务直接抛出 `KeyboardInterrupt` 或 `SystemExit` 时，`TaskGroup` 会取消并等待其他任务，随后重新抛出原特殊异常。
 
 ---
 
@@ -182,7 +187,7 @@ async def run_cancellable_batch_step(
 
 ## 适用边界与例外
 
-1. **所有权边界（调用方显式取消并收尾自己的子任务）**：当**发起取消的调度方**显式调用 `worker.cancel()` 后执行 `try: await worker except asyncio.CancelledError: pass` 来等待自己亲手取消的子任务完成收尾时，调度方是在消费自己触发的子任务取消结果（前提是该调度方自身并未被外部取消；Python 3.11+ 中可通过检查 `asyncio.current_task()` 的 `cancelling()` 计数辨别外部取消，避免误吞发给调度方自身的取消）。
+1. **调度方收尾**。可以接收自己取消的子任务的取消结果，但必须让调度方自身收到的取消继续传播。`Task.cancelling()` 表示尚未抵消的取消请求数，不能证明来源。收尾时可用 `await asyncio.gather(worker, return_exceptions=True)` 并逐项检查结果，调用方自身被取消时仍向上传播。
 2. **`asyncio.timeout()` 的边界转换**：`async with asyncio.timeout(5.0):` 内部会先向块内注入 `CancelledError`，待块内传播出该上下文边界后，由 `timeout` 管理器自身将其转换为 `TimeoutError`（前提恰恰是块内协程没有提前吞掉 `CancelledError`！）。
 3. **清理阶段本身包含异步 `await`**：若 `finally` 中的资源关闭（如发送网络关闭帧）需要 `await`，必须设定有界超时防止清理挂死，避免无界阻塞停机。
 
@@ -196,6 +201,8 @@ async def run_cancellable_batch_step(
 ---
 
 ## 对应自动化测试
+
+- [`test_timeout_cancels_started_child_releases_slot_and_allows_reuse`](../../tests/test_rule_py_asy_001.py) 超时取消正在等待的子任务，验证槽位释放并可再次使用。
 
 - [`tests/test_rule_py_asy_001.py`](../../tests/test_rule_py_asy_001.py)：使用标准库 `asyncio.run`、`asyncio.Event` 与有界 `asyncio.timeout(5.0)` 覆盖确定性取消清理与传播、`asyncio.TaskGroup` 兄弟失败联动取消、单独取消单个子任务不影响兄弟任务、反例在 `TaskGroup` 与 `asyncio.timeout` 中的状态与超时语义失真对照，全程无 `sleep` 竞态依赖。
 

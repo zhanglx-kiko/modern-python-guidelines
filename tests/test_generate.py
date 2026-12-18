@@ -495,3 +495,21 @@ def test_rule_add_remove_updates_indexes_and_rejects_stale_rows(tmp_path: Path) 
     assert generate_artifacts(root) == []
     assert {p: p.read_bytes() for p in outputs} == saved
     assert generate_artifacts(root, check=True) == []
+
+
+def test_standalone_skill_tracks_changes_to_exceptions(tmp_path: Path) -> None:
+    root = _copy_project_subset(tmp_path / "book")
+    rule = root / "handbook/rules/PY-NET-001.md"
+    clause = "仅用于隔离测试的重放边界"
+    title = "## 适用边界与例外"
+    _write_lf(
+        rule, rule.read_text(encoding="utf-8").replace(title, f"{title}\n\n{clause}")
+    )
+    reference = "02-resources-time-concurrency-db.md"
+    assert any(reference in err for err in generate_artifacts(root, check=True))
+    assert generate_artifacts(root, check=False) == []
+    copied = (
+        root / "skills/modern-python-guidelines/references" / reference
+    ).read_text(encoding="utf-8")
+    assert copied.count(clause) == 1
+    assert "同作用域、同键、同载荷" in copied

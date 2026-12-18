@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有事件时间戳存储、跨服务时间传输、耗时测量与截止超时计算。"
 applicability_en = "Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets."
 summary_en = "Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time."
-verified_date = "2026-12-17"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -106,7 +106,7 @@ note_zh = "核实 Ruff 0.17.7 中 `DTZ005` 候选规则的检测范围。"
 
 ## 设计理由
 
-1. **避免 naive 与 aware 混用崩溃与静默偏移**：naive `datetime` 不携带时区偏移，在容器 UTC、开发机东八区或夏令时区域间传输时会产生数小时静默偏移，并与 aware 对象比较时直接抛出 `TypeError`。
+1. **不要混用 naive 与 aware**。两类 `datetime` 做相等比较返回 `False`，排序比较或相减会抛 `TypeError`。缺少来源时区的当地时间无法唯一还原为绝对时刻。
 2. **避免 NTP 校时破坏超时机制**：墙钟时间可能因 NTP 同步或运维调整突然前后跳变；若系统时钟回拨 60 秒，用 `time.time()` 算出的 5 秒超时会立刻膨胀为 65 秒。
 3. **可注入时钟确保测试确定性**：将时钟回调作为可选参数注入 `DeadlineBudget`，单元测试无需 `time.sleep` 即可瞬时验证边界与到期行为。
 
@@ -212,7 +212,7 @@ class DeadlineBudget:
 
 ## 对应自动化测试
 
-- [`test_nonfinite_timing_and_tax_parameters`](../../tests/test_stage3_resources_time_money.py) 验证验证非有限时钟、费率和非法量化参数被拒。
+- [`test_nonfinite_timing_and_tax_parameters`](../../tests/test_stage3_resources_time_money.py) 验证非有限时钟、费率和非法量化参数被拒。
 
 - [`tests/test_stage3_resources_time_money.py`](../../tests/test_stage3_resources_time_money.py)（`test_py_tim_001_utc_aware_datetime_and_monotonic_deadline_budget`）：验证 `datetime.now(UTC)`、`fromtimestamp(ts, tz=UTC)`、`DeadlineBudget` 确定性推进与墙钟回拨对照。
 

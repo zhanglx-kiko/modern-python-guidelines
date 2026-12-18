@@ -17,7 +17,7 @@
 | `PY-OBJ-001` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
 | `PY-OBJ-002` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
 | `PY-ITR-001` | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
-| `PY-FUN-001` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`). |
+| `PY-FUN-001` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
 | `PY-FUN-002` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `manual` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
 | `PY-CLS-001` | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
 | `PY-CLS-002` | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
@@ -37,6 +37,16 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions.
+
+**正式条款** (`handbook/rules/PY-NAM-001.md`)
+
+**【推荐】** 当公共或跨模块函数包含**时长、大小、金额最小单位或阈值**等带量纲参数，或包含**多个可选开关/布尔参数**时，应在参数名中显式标明单位（如 `timeout_seconds`、`retry_delay_ms`、`max_payload_bytes`），并使用 `*` 将可选配置参数限定为**仅关键字参数**。
+
+**适用边界与例外**
+
+1. **已有强类型量纲对象时可省略重复单位后缀**：例如参数类型已是 `datetime.timedelta`，则 `timeout: timedelta` 本身已无单位歧义。
+2. **明确的位置调用惯例**：单参数核心转换函数、比较器或标准协议回调（如 `key`、`__getitem__`）无需强行加入 `*`。
+3. **存量对外 SDK 演进**：已发布的公共函数不得直接破坏位置调用兼容性，应通过新增推荐入口并保留带 `DeprecationWarning` 的兼容包装完成平滑迁移。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -58,6 +68,21 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points.
+
+**正式条款** (`handbook/rules/PY-MOD-001.md`)
+
+**【强制】** 可被其他模块、测试收集器（如 `pytest`）或多进程子进程（`spawn` / `forkserver`）导入的 Python 模块，在模块顶层**不得**执行不可控的外部副作用，包括但不限于：
+
+1. 发起网络/数据库连接、读写外部业务文件或创建外部目录；
+2. 修改 `os.environ`、`sys.path`、进程 `locale` 或调用 `logging.basicConfig()` 劫持宿主日志配置；
+3. 直接解析 `sys.argv`、启动后台线程/进程池或调用 `sys.exit()`。
+
+所有运行时初始化与任务执行必须封装在显式函数、工厂方法或 `if __name__ == "__main__":` 入口保护块内。
+
+**适用边界与例外**
+
+1. **纯内存只读常量与预编译对象允许在顶层创建**：如 `re.compile(...)`、`Final` 常量、`logging.getLogger(__name__)`（不挂载业务 handler）、不可变映射表等纯内存确定性初始化属于正常做法。
+2. **显式受控的声明式注册**：如 Web 路由装饰器或 `pytest` 插件注册钩子，本身以框架声明式收集为目的，但仍不得在注册期执行真实数据库或网络 I/O。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -81,6 +106,15 @@
 
 **Rule Summary**: Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.
 
+**正式条款** (`handbook/rules/PY-MOD-002.md`)
+
+**【强制】** 生产代码**禁止**使用通配符导入（`from module import *`）；对外提供包入口（如 `__init__.py`）或有意重导出公共符号的模块，**必须**通过 `__all__`（或在局部显式使用 `from mod import Name as Name`）清晰声明公共导出面。
+
+**适用边界与例外**
+
+1. **交互式 REPL 探索**：在临时交互式调试终端中可使用通配符导入，但不应提交进正式源码仓库。
+2. **纯内部实现子模块**：仅供包内部使用的单下划线模块（如 `tools/_common.py`）通常不作为外部稳定 API，可不强制每个内部子模块都维护 `__all__`，但包顶层公开入口应保持明确导出清单。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -100,6 +134,22 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead.
+
+**正式条款** (`handbook/rules/PY-OBJ-001.md`)
+
+**【强制】** 当需要基于已有业务对象（包含嵌套 `list`、`dict`、`set` 或其他可变子对象）派生一份预期独立修改的副本时，**严禁**仅使用浅拷贝（如 `copy.copy()`、`list.copy()`、`dict.copy()`、切片 `[:]` 或 `dataclasses.replace()`）而隐式共享将被修改的嵌套可变状态。
+
+合规实现应当按场景选择清晰可控的隔离边界：
+
+1. **结构明确的领域对象（默认首选）**：编写显式结构化克隆方法/函数，重建外层对象与需要隔离的嵌套可变层级；或直接将无需修改的快照建模为不可变值对象（如 `@dataclass(frozen=True, slots=True)` 配合 `tuple` 字段）；
+2. **动态嵌套纯数据树**：当对象为来自 JSON 等动态层级的纯数据字典/列表且确认不含锁、连接或文件句柄等非数据资源时，可使用 `copy.deepcopy()` 并在边界处校验结构；
+3. **禁止一刀切**：本规则**不要求**所有复制操作一律调用 `copy.deepcopy()`，核心要求是明确对象图中每一可变层的所有权与隔离边界。
+
+**适用边界与例外**
+
+1. **单层扁平不可变元素容器**：当容器仅包含不可变元素（例如 `list[int]`、`dict[str, str]`、`set[str]`）且没有嵌套可变子对象时，`list(items)` / `dict(mapping)` 的浅拷贝本身即构成完整隔离，无需调用 `deepcopy`。
+2. **有意共享的只读参考数据或受控共享状态**：例如多个任务对象共同引用同一份只读价格表（建议用 `types.MappingProxyType` 或不可变 `tuple` 表达只读契约）、或有意共享同一协作者/连接池/追踪器实例时，共享引用属于显式设计契约，应在类型或文档中标明所有权与并发约束，不得误用 `deepcopy` 复制共享资源句柄。
+3. **不可变对象与持久化结构**：当对象及其全部嵌套字段均为真正不可变类型（例如 `@dataclass(frozen=True, slots=True)` 仅含 `str`/`int`/`Decimal`/`tuple`）时，可安全共享引用，仅需替换顶层变更字段（`dataclasses.replace`）即可。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -125,6 +175,15 @@
 
 **Rule Summary**: Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs.
 
+**正式条款** (`handbook/rules/PY-OBJ-002.md`)
+
+**【强制】** 与单例 `None` 进行比较时，**必须**使用身份运算符 `is None` 或 `is not None`，禁止使用 `== None` / `!= None`；当业务语义需要区分“缺省 `None`”与“合法的 `0`、空字符串 `""` 或空容器 `[]`”时，**必须**使用显式 `is None` 判断，禁止使用 `value or default` 或裸 `if not value:` 合并处理。
+
+**适用边界与例外**
+
+1. **特定 DSL / ORM 表达式构造例外**：例如 SQLAlchemy 2.0 中 `Column == None`（或官方推荐的 `.is_(None)`）用于生成 SQL `IS NULL` 表达式；即便在 SQLAlchemy 中也优先推荐 `.is_(None)` 避免与 Ruff `E711` 冲突。
+2. **仅判断已知集合是否非空**：若变量类型已确定为 `list[T]`（不可为 `None`）且意图就是判断非空，写成 `if errors:` 符合 Python 惯用法且清晰无歧义。
+
 **Tool Support**:
 - `ruff` (`E711`, `configured`): Ruff `E711` (`none-comparison`) is active via the existing `E7` selection in root `pyproject.toml`, catching `== None` / `!= None` comparisons (does not cover `x or default` truthiness bugs).
 
@@ -148,6 +207,22 @@
 
 **Rule Summary**: Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed.
 
+**正式条款** (`handbook/rules/PY-ITR-001.md`)
+
+**【强制】** 任何参数声明为 `Iterable[T]` / `Iterator[T]` 或实际可能接收生成器、文件句柄、游标等一次性迭代器的函数，**严禁**在未确立明确物化或重放契约的情况下对同一输入执行多次迭代。
+
+合规实现应当按数据规模与算法需求选择三种清晰策略之一：
+
+1. **优先单次遍历合并处理**：若计数、校验与收集可以在一趟循环中完成，合并为单次遍历，既杜绝耗尽静默丢数据，又避免无谓缓存整个输入流；
+2. **多次遍历且规模有界**。需要按位置索引时选择 `Sequence[T]`。`Collection[T]` 只承诺长度、成员测试与遍历。需要稳定快照时在内存预算内物化，并检查嵌套对象是否会变化。
+3. **大流重放**。工厂每次须提供新游标，核对读取版本、顺序和过滤条件。文件名相同也可能对应不同内容。若无一致性保证，改用单遍计算或保存受控快照。
+
+**适用边界与例外**
+
+1. **有界小规模数据的多趟算法**：例如先计算一组（上限受控的）订单明细总金额再按比例分摊折扣，明确将入参标注为 `Sequence[T]` 并在调用边界控制批次大小，属于清晰合法的多趟设计。
+2. **有意分段消费同一迭代器**：例如先用 `header = next(it)` 读取 CSV 表头，再把剩余 `it` 交给 `for row in it:` 继续消费后续行，这是同一游标的顺序续读而非错误重复遍历，应在代码中清晰表达“已消费头部”的契约。
+3. **慎用 `itertools.tee`**：`itertools.tee` 会在内存缓冲两条迭代器之间的进度差，若一条完全读完另一条尚未开始，其内存开销等同于全量 `list` 物化，仅适用于两条消费进度紧密同步的滑动窗口场景。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -169,7 +244,24 @@
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用语义下所有需要独立可变容器（list、dict、set 或自定义可变对象）的函数与方法参数。
 - **Coverage**: `partial` | **Human Review Required**: `True`
 
-**Rule Summary**: Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`).
+**Rule Summary**: For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup.
+
+**正式条款** (`handbook/rules/PY-FUN-001.md`)
+
+**【强制】** 当函数或方法在调用方省略某个参数时，预期获得独立的可变容器（如 `list`、`dict`、`set` 或自定义可变对象）时，**严禁**在函数签名中直接将该可变对象写为默认参数值。
+
+合规做法应当：
+
+1. 将默认值声明为 `None`（例如 `items: list[int] | None = None`），并在函数体内通过**显式身份判断 `if items is None:`** 按需创建新容器；
+2. 遵循显式输入的契约。原地追加接口必须保留调用方传入的空容器和非空容器的对象身份，禁止用 `items = items or []` 替代 `if items is None:`。若接口承诺返回新副本，则应验证输入未被修改且副本隔离。
+3. 如果函数确实需要在多次调用间有意共享状态（例如缓存或受控缓冲），不得借助隐蔽的可变默认参数实现，而应采用显式的生命周期与所有权设计（如类实例属性、上下文对象或 `functools.lru_cache`）。
+
+**适用边界与例外**
+
+1. **不可变默认对象不在禁止范围**：例如空元组 `()`、`frozenset()`、字符串、整数、`None` 或真正不可变的只读哨兵对象（如 `_UNSET = object()`），不会因共享引用产生跨调用修改污染。
+2. **不要曲解为“Python 禁止可变对象或状态共享”**：Python 语言本身完全允许可变对象和有意共享状态。本规则禁止的是“通过默认参数定义期求值导致的**意外**共享状态”。
+3. **缓存等有意共享场景需单独设计**：若需要记忆化缓存，优先使用标准库 `functools.lru_cache` / `functools.cache` 或具名对象的显式受控状态，避免借默认参数隐式持有无界可变字典。若在极少数底层微优化场景中确需共享默认只读/缓存对象，必须经过评审并在注释中清晰说明所有权、并发安全性与清理边界。
+4. **函数体不修改入参时的权衡**：即便函数当前仅读取默认序列，在签名中写成 `items: Sequence[int] = ()` 也优于 `items: Sequence[int] = []`，因为前者不仅清晰表达只读语义，也杜绝后续维护者误加 `append` 引发的共享污染。
 
 **Tool Support**:
 - `ruff` (`B006`, `configured`): Enabled in pyproject.toml under [tool.ruff.lint] select; tools.check_diagnostics reads this metadata directly and verifies exactly 1 B006 finding on mutable_default.py during full-fixtures scanning.
@@ -199,6 +291,21 @@
 
 **Rule Summary**: Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).
 
+**正式条款** (`handbook/rules/PY-FUN-002.md`)
+
+**【强制】** 在 `for` / `while` 循环或推导式中构造会在后续时机（循环结束后、事件回调、异步调度或注册表分发）才调用的嵌套函数或 `lambda` 时，若该闭包预期使用**当次迭代的值**，必须显式将该值绑定到独立作用域或冻结参数中，**严禁**直接引用共享的循环变量。
+
+推荐按场景选择以下合规方案：
+
+1. **显式工厂函数（公共/受类型约束回调首选）**：抽出接受当次迭代值的独立工厂函数（如 `make_sku_dispatcher(sku)`），利用每次函数调用自然创建独立词法作用域，保持返回回调的公开签名干净无多余形参；
+2. **`functools.partial`**：当回调逻辑已是顶层具名函数（如 `format_sku_dispatch(sku, boxes)`）时，用 `partial(format_sku_dispatch, sku)` 直接冻结迭代参数；
+3. **默认参数绑定（仅限极简内部私有局部闭包）**：写成 `lambda boxes, _sku=sku: ...` 虽然能利用定义期求值固定值，但会向回调签名暴露额外可选参数，影响对外契约与静态类型清晰度，不建议作为公共回调接口首选。
+
+**适用边界与例外**
+
+1. **不禁止所有有意的延迟绑定**：当闭包在设计上就是为了读取外层某个持续演进的共享状态（例如动态读取最新配置版本号、重试循环中的共享统计计数器或递归/互递归函数名绑定）时，延迟绑定本身是合法的语言特性，但应避免将其与循环迭代变量混用，并在注释中清晰说明共享状态语义。
+2. **当轮迭代内立即同步消费且不逃逸的闭包**：例如在循环内部调用 `sorted(batch, key=lambda item: item.priority + offset)`，该 `lambda` 在当轮结束前已执行完毕且不会被保存供后续调用，不存在跨轮变量污染风险。
+
 **Tool Support**:
 - `ruff` (`B023`, `candidate`): Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
 
@@ -224,11 +331,19 @@
 
 **Rule Summary**: Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body.
 
+**正式条款** (`handbook/rules/PY-CLS-001.md`)
+
+**【强制】** 表示单个实例独立拥有的可变状态（如列表、字典、集合或可变子对象），**严禁**定义为普通类的类属性；在普通类中必须在 `__init__` 内为 `self` 独立初始化，在 `dataclass` 中必须使用 `field(default_factory=...)`；对于只读不可变值对象，应优先使用 `@dataclass(frozen=True, slots=True)` 配合 `tuple`、`frozenset` 等不可变成员类型。
+
+**适用边界与例外**
+
+1. **确属全类共享的只读常量或受控注册表**：应显式标注 `ClassVar[...]`（在 `dataclass` 中同时避免成为构造字段），优先使用元素同样不可变的 `tuple` 或 `frozenset`。`MappingProxyType` 只提供动态只读视图；若确为受控类级缓存/注册表，必须写明并发锁与清理边界。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Python's `@dataclass` decorator rejects bare built-in mutable defaults at class creation time, but ordinary classes allow `tags: list[str] = []` silently.
+- Since 3.11 dataclasses use unhashability as a proxy for mutable defaults. Hashable mutable objects and shared factory results can evade this check.
 - Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required.
 
 **Canonical Examples & Tests (Reference Paths)**:
@@ -245,6 +360,20 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies.
+
+**正式条款** (`handbook/rules/PY-CLS-002.md`)
+
+**【参考】** 在设计 Python 数据载体与协作者边界时，应按实际语义与演进需求选择合适的原生工具，而非用原始位置元组/裸 `dict` 承载核心模型，也不必为单一实现机械堆叠抽象基类与 `Impl` 层次：
+
+1. **核心领域值对象**：优先 `@dataclass(frozen=True, slots=True)`（配合不可变字段类型）；
+2. **小型定长、需位置解包或元组兼容的不可变记录**：可选 `typing.NamedTuple`；
+3. **贴近外部 JSON/字典协议的边界数据结构**：可选 `typing.TypedDict`（运行期仍是普通 `dict`）；
+4. **多实现或测试替身解耦**：优先轻量 `typing.Protocol`（结构化子类型），确需共享模板方法或运行期名义继承层次时再选 `abc.ABC`。
+
+**适用边界与例外**
+
+1. **极短局部作用域内的二元组**：如 `for idx, line in enumerate(lines):` 或局部 `(key, value)` 解包，直接使用普通元组最简洁自然。
+2. **仅存在单一实现且无测试隔离需求**：不必为了“面向接口编程”硬造 `Protocol` 或 `ABC`。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -265,6 +394,22 @@
 - **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation.
+
+**正式条款** (`handbook/rules/PY-TYP-001.md`)
+
+**【强制】** 当调用点实参类型在静态分析中已知时，调用必须满足被调函数声明的参数类型契约，并纳入静态类型检查（如 `mypy`）的正常门禁路径；**严禁**在合规业务代码中通过滥用 `Any`、无依据的 `cast(...)` 或无理由的 `# type: ignore` 掩盖参数类型不匹配。
+
+同时，工程实现必须清晰区分三层职责：
+
+1. **类型注解**是供静态检查器、IDE 与阅读者消费的类型信息；
+2. **静态类型检查器（如 mypy）**负责在运行前拦截静态可判定的类型违约；
+3. **运行期输入校验（见 PY-VAL-001）**负责在外部不可信数据进入内部强类型业务函数前验证结构、精确类型和业务值域。
+
+**适用边界与例外**
+
+1. **第三方无类型存根或动态插件边界**：当不得不与缺少类型存根的第三方库或动态协议交互时，应将不安全类型隔离在极窄的适配层边界内，尽快将结果收窄为 `object` 并按 PY-VAL-001 显式校验，而不是将 `Any` 扩散到核心业务层。
+2. **有意测试运行期边界的专用夹具**：像 `fixtures/violations/wrong_argument.py` 这类刻意构造的诊断验收夹具必须放置在专门的验证路径中，与正常业务源码的静态检查路径分离，严禁在业务代码中通过 `# type: ignore` 放行。
+3. **精确注释例外要求**：若因检查器已知缺陷确需在某一行使用 `# type: ignore[具体错误码]`，必须同时标明具体错误码、原因说明和复审条件，禁止无错误码的裸 `# type: ignore`。
 
 **Tool Support**:
 - `mypy` (`arg-type`, `configured`): `arg-type` is enabled by default in mypy; tools.check_diagnostics reads this metadata directly alongside pyproject.toml strict-config verification and the separate `no-untyped-def` config probe.
@@ -292,6 +437,15 @@
 
 **Rule Summary**: Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls.
 
+**正式条款** (`handbook/rules/PY-TYP-002.md`)
+
+**【推荐】** 当函数接收来自外部反序列化（如 `json.loads`）或结构未定的异质载荷时，应优先将变量或入参标注为 `object`（或 `Mapping[str, object]`）而非 `Any`，在入口处通过显式类型收窄与值校验转换为内部强类型对象后再进入核心业务，避免用 `Any`、`cast(...)` 或裸 `# type: ignore` 绕过静态检查。
+
+**适用边界与例外**
+
+1. **受控第三方无类型库适配层**：调用缺少类型存根（stub）的第三方动态库时，可在最小适配器内使用受控动态转换并第一时间校验转换为内部强类型模型。
+2. **通用泛型透传**：需要保持输入输出类型关系时，应使用 `TypeVar` / `ParamSpec`（Python 3.12+ 专用项目可用 PEP 695 泛型语法），而不是退化成 `Any`。
+
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
@@ -301,7 +455,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/api_and_modules.py#extract_positive_box_count` — Accepts `object`, narrows explicitly to `Mapping`, and validates `type(raw_boxes) is int` to exclude booleans and strings.
-- Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#extract_boxes_skipping_bool_check` — Incomplete narrowing via `isinstance(raw, int)` allows `True` to pass as `1`.
+- Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#extract_boxes_skipping_bool_check` — Incomplete narrowing via `isinstance(raw, int)` returns the boolean `True`, which compares equal to 1.
 - Test: `tests/test_stage3_foundations.py#test_py_typ_002_object_narrowing_rejects_bool_and_non_mappings`
 
 ### PY-VAL-001: 外部输入进入业务逻辑前必须按契约校验
@@ -312,6 +466,24 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
 **Rule Summary**: Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone.
+
+**正式条款** (`handbook/rules/PY-VAL-001.md`)
+
+**【强制】** 所有来自外部边界（文件、JSON/YAML/CSV、HTTP/RPC 报文、消息队列、环境变量或命令行）的数据，在进入内部业务逻辑之前，**必须**依据明确约定的数据契约完成结构、类型与业务值域的显式运行期校验，并将通过校验的结果转换为清晰的内部强类型对象后再向下游传递。
+
+以本手册配套的补货单逐行导入契约（凌霄版样板工程决策）为例：
+
+- `sku`：必填，非空、非纯空白且不含孤立 Unicode 代理项（`U+D800..U+DFFF`）的合法 Unicode 字符串（支持中文及合法扩展 Unicode 字符）；
+- `boxes`：必填，严格内置正整数，且落在样板业务上限范围内（`1 <= boxes <= 1_000_000`），明确拒绝缺失字段、`None`、`True`、`False`、字符串 `"3"`、浮点数 `3.0`、`0`、负整数、超上限整数及其他不符合契约的对象；
+- JSON 解析边界同时拒绝非标准数值常量（`NaN`、`Infinity`、`-Infinity`）、同一对象内重复键及超出解释器安全位数限制的整数；本样板不额外规定跨解释器统一的固定 JSON 嵌套深度上限——当某解释器解析器因递归深度限制抛出 `RecursionError`（例如在 CPython 3.11 解析 2500 层嵌套数组时），单条记录会被隔离为 `invalid_json` 且不影响后续合法记录；当解析器成功解析（例如 CPython 3.14 / 3.15）且对象必填业务字段（`sku`、`boxes`）合规时，未知额外字段按前向兼容约定忽略；
+- 校验失败时必须返回可观察、稳定的错误结果或明确异常，**严禁**执行未经契约授权的静默类型转换（例如擅自把 `"3"`、`3.0` 或 `True` 静默转为 `int`），也**严禁**以削弱 CPython 整数位数保护或全局递归上限来回避异常输入。
+
+**适用边界与例外**
+
+1. **不要把 `type(value) is int` 推广为所有 Python 代码的通用类型检查写法**：在 Python 面向对象与鸭子类型设计中，`isinstance(...)` 与 `collections.abc` 协议通常是更合理的多态判断方式。`type(value) is int` 在此处属于针对 JSON 严格内置整数边界的**专项工程写法**，用于明确排除 `bool` 以及非内置整数子类；在其他确实需要兼容合法 `int` 子类（如 `IntEnum`）的场景中，可采用 `isinstance(value, int) and not isinstance(value, bool)` 或按协议白名单显式判定。
+2. **不要将样板业务上限 `MAX_BOXES_PER_RECORD = 1_000_000` 或解释器递归深度差异推广为通用 Python 规则**：`MAX_BOXES_PER_RECORD` 是本补货单样板结合业务规模与 JSON 序列化安全选定的具体业务边界；不同 CPython 版本（如 3.11 与 3.14/3.15）对超深嵌套 JSON 是否触发 `RecursionError` 存在实现差异，不应把该差异包装成跨版本统一的 Python 语言固定深度行为。若业务协议确需跨版本强制统一嵌套深度上限，应在独立前置解析层显式实现，而非依赖修改 `sys.setrecursionlimit`。
+3. **协议明确允许字符串数字或显式转换时**：例如 HTTP 查询参数、CSV 文本列或环境变量天然以字符串传递。若接口契约**明确规定**接受十进制数字字符串，应编写专门的显式解析器（明确处理前后空白、正负号、前导零、科学计数法与格式错误），不得用粗放的隐式转换或吞错替代。
+4. **内部已验证对象无需在每层重复防御性重检**：将校验集中在入口适配或领域边界，一旦转换为不可变强类型对象（如 `ReplenishmentRecord`），内部纯业务函数即可信任其契约。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -343,6 +515,20 @@
 
 **Rule Summary**: When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.
 
+**正式条款** (`handbook/rules/PY-EXC-001.md`)
+
+**【强制】** 在 `except` 代码块内将底层技术异常（如 JSON 解码、文件 I/O、数据库驱动或第三方 SDK 异常）转换为新的领域异常或公共接口异常时，**必须**显式使用 `from` 子句明确异常链语义（此项显式裁决属于凌霄版工程约定，Python 语言本身允许省略 `from`），**禁止**省略 `from` 裸抛新异常：
+
+1. **默认显式保留原因链**：使用 `raise DomainError(...) from exc`，将原始异常绑定到 `__cause__`，使调用方、测试和排障堆栈能准确区分“有意转译的直接原因”与“处理异常期间隐式串联的上下文”；
+2. **仅在有明确边界脱敏或语义替换理由时使用 `from None`**：当底层异常消息包含敏感输入（如含密钥或配置原值的解析报错）且不希望在默认异常回溯展示中串联该上下文时，显式写 `raise PublicError(...) from None`。需注意 `from None` 只是将 `__suppress_context__` 设为 `True` 以抑制默认 traceback 展示，**并不会清除对象上的 `__context__` 属性**，对外边界仍严禁直接序列化异常对象或自动采集含敏感局部变量的帧；
+3. **不转换异常类型时原地重抛**：仅需记录或释放资源后继续传播原异常，直接写 `raise`（或借助 Python 3.11+ 的 `exc.add_note(...)` 附加上下文后 `raise`），而非新建包装异常。
+
+**适用边界与例外**
+
+1. **非 `except` 分支主动抛出的业务校验异常**：如上例中 `if not isinstance(payload, dict): raise ReplenishmentParseError(...)` 并非在捕获底层异常时转换，自然无需 `from` 子句且 `__cause__` 应为 `None`。
+2. **安全边界与敏感信息隔离（`from None`）**：当捕获的底层异常消息可能含明文口令、配置原值或内部敏感信息，且该异常将越过边界进入日志或外部展示时，应使用 `raise SafeDomainError(...) from None` 抑制默认回溯串联（同时不得把敏感原值拼进新异常消息；并牢记 `__context__` 在对象上仍可被反射读取，外部接口不得序列化异常对象内部字段，详见 PY-SEC-001）。
+3. **无须更换异常类型时优先不包装**：如果在中间层只需补充行号或批号说明，优先调用 `exc.add_note(f"line={line_number}")`（Python 3.11+）后直接 `raise`，避免多层无意义套娃包装。
+
 **Tool Support**:
 - `ruff` (`B904`, `candidate`): Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
 
@@ -366,6 +552,15 @@
 - **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup.
+
+**正式条款** (`handbook/rules/PY-EXC-002.md`)
+
+**【强制】** **严禁**编写裸 `except:` 子句，也**严禁**以 `except BaseException:` 或无边界 `except Exception: pass` 静默吞掉业务异常或系统控制信号（`KeyboardInterrupt`、`SystemExit`、`asyncio.CancelledError`）。异常处理必须尽量缩小 `try` 范围并只捕获预期可恢复的具体异常类型。
+
+**适用边界与例外**
+
+1. **资源清理与事务回滚后原样重抛（合法 `except BaseException:`）**：当需要在**所有**异常路径（包括 `KeyboardInterrupt` 或取消）下执行数据库 `ROLLBACK`、删除半写入临时文件或关闭刚打开的连接句柄时，允许使用 `except BaseException:` 执行清理并在末尾无条件执行裸 `raise` 原样重抛（例如 `examples/patterns/sqlite_transactions.py` 与 `examples/patterns/resources_and_io.py` 中的 `write_text_atomic_utf8`）。
+2. **CLI 最外层退出码边界**：CLI 入口可专门捕获 `argparse` 触发的 `SystemExit` 转换为约定整数退出码，或捕获 `Exception` 写 `stderr` 并返回非零码，但绝不应静默吞错返回 `0`。
 
 **Tool Support**:
 - `ruff` (`E722`, `configured`): Ruff `E722` (`bare-except`) is already active via the existing `E7` group in root `pyproject.toml` and catches bare `except:` syntax, but does not catch explicit `except BaseException:` swallowing.

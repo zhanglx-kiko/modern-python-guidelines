@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下处理大文件、长数据流或高频进程内缓存的数据管道与服务端组件。"
 applicability_en = "Applies across Python 3.11–3.15 to data pipelines handling large record streams and services using in-process caches."
 summary_en = "Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -48,6 +48,11 @@ path = "tests/test_stage3_security_web_data_ai.py"
 symbol = "test_py_mem_001_a5_bounded_streaming_and_cache_lifecycle"
 description_zh = "对比验证有界分批流式处理、线性累计报告、`lru_cache(maxsize=1)` 淘汰后弱引用回收以及 `cached_property` 对 `__slots__` 的限制。"
 
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_import_restart_preserves_completed_lines_and_physical_numbers"
+description_zh = "验证中断重读既有批次保留物理行号且不重复写入。"
+
 [[sources]]
 title = "Python 3.15 Standard Library — functools (`lru_cache` & `cached_property`)"
 url = "https://docs.python.org/3.15/library/functools.html#functools.lru_cache"
@@ -67,7 +72,7 @@ note_zh = "提供精确的 Python 内存分配快照与对比工具。"
 
 ## 规则正文
 
-**【参考】** 在评估数据管道与进程内缓存的内存生命周期时，应区分四个常被混淆的维度：
+**【参考】** 在评估数据管道与进程内缓存的内存生命周期时，应区分三个常被混淆的维度：
 
 1. **逐行读取 ≠ 全链路内存有界**：若函数逐行读入却将全部成功记录与失败记录持续 `append` 进列表返回（如本仓库面向中小样本全量 JSON 报告契约的 `import_replenishment_lines`），最终对象占用仍随记录数线性增长 $O(N)$；面对无界大文件时，应采用固定批大小刷出 + 流式错误回调（如 `stream_replenishment_bounded`），并同时考虑单行大小与下游消费方的驻留；
 2. **准确理解实例方法上的 `@functools.lru_cache`**：缓存字典持有包含 `self` 在内的参数强引用，**只要条目仍留在缓存中实例就不会被回收，但条目因 `maxsize` 淘汰或显式调用 `cache_clear()` 后，在无其他强引用时实例仍可被正常回收**——真正导致长期滞留的风险在于无界 `maxsize=None`（`@cache`）或缓存容量过大/低淘汰率；
@@ -188,6 +193,8 @@ def stream_replenishment_bounded(
 ---
 
 ## 对应自动化测试
+
+- [`test_import_restart_preserves_completed_lines_and_physical_numbers`](../../tests/test_order_workflow.py) 验证中断重读既有批次保留物理行号且不重复写入。
 
 - [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)（`test_py_mem_001_a5_bounded_streaming_and_cache_lifecycle`）：验证 `iter_batches`、有界分批流式处理、线性累计对照、`lru_cache(maxsize=1)` 弱引用淘汰回收及 `cached_property` 与 `__slots__` 的 `TypeError` 边界。
 

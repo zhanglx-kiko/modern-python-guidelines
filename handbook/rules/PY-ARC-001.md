@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有兼具核心业务规则与 CLI / Web / 批处理入口的工程项目。"
 applicability_en = "Applies across Python 3.11–3.15 to projects combining domain logic with CLI, Web API, or batch entry points."
 summary_en = "Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -32,7 +32,7 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/replenishment/importer.py"
 symbol = "import_replenishment_lines"
-description_zh = "核心业务函数接收抽象行流并返回不可变结构化 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 CLI 参数耦合。"
+description_zh = "核心业务函数接收抽象行流并返回含可变列表的结构化 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 CLI 参数耦合。"
 description_en = "Pure domain importer consumes an iterable of lines and returns a typed `ImportReport` with zero `print`/`sys.exit` coupling."
 
 [[examples.violations]]

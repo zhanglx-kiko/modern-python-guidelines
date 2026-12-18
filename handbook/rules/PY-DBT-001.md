@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有包含多条关联写入（如主表与明细表）的关系型数据库持久化用例与事务集成测试。"
 applicability_en = "Applies across Python 3.11–3.15 to relational database write operations spanning multiple dependent statements (such as order headers and line items) and their persistence tests."
 summary_en = "Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection."
-verified_date = "2026-12-17"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -41,8 +41,20 @@ description_en = "Uses `contextlib.closing` for deterministic closing and explic
 path = "examples/patterns/sqlite_transactions.py"
 symbol = "read_persisted_order_snapshot"
 sync_in_doc = false
-description_zh = "新开一条独立 SQLite 连接读取订单主表与明细表的最终落盘状态，避免在原连接内自证清白。"
-description_en = "Opens an independent SQLite connection to inspect final persisted rows in `orders` and `order_lines`."
+description_zh = "通过独立连接读取主表与全部明细，拒绝异常文本或不合规箱数，保留无主表记录的明细供核查。"
+description_en = "Reads both tables independently of the writer, rejecting invalid text or box counts and retaining orphan lines for inspection."
+
+[[examples.compliant]]
+path = "examples/patterns/sqlite_transactions.py"
+symbol = "reserve_inventory"
+description_zh = "按条件扣减，库存不足时回滚整笔预占。"
+description_en = "Roll back the entire reservation on a shortage."
+
+[[examples.compliant]]
+path = "examples/patterns/sqlite_transactions.py"
+symbol = "_insert_order"
+description_zh = "直接写入与幂等提交共用同一段事务逻辑，逐行绑定快照中的原值。"
+description_en = "Both write paths bind the frozen values in a single transaction."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/stage2_rule_gaps.py"
@@ -69,6 +81,38 @@ description_zh = "对比验证提前分步提交的反例在失败后向磁盘�
 path = "tests/test_rule_py_dbt_001.py"
 symbol = "test_a4_primary_key_conflict_rolls_back_and_preserves_existing_order"
 description_zh = "验证真实主键冲突场景回滚后，独立连接核对原订单头与原明细均未被修改或插入重复行。"
+
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_stock_race_and_multi_line_rollback"
+description_zh = "两个独立连接争抢相同库存，第二行失败时回滚已扣库存和预占记录。"
+
+[[tests]]
+path = "tests/test_rule_py_dbt_001.py"
+symbol = "test_atomic_writer_rejects_invalid_input"
+description_zh = "直接写入时拒绝非严格整数和超上限箱数，独立连接确认主表与明细均为空。"
+
+[[tests]]
+path = "tests/test_rule_py_dbt_001.py"
+symbol = "test_new_table_rejects_invalid_boxes_even_with_direct_sql"
+description_zh = "绕过应用直接写入 1.5 箱或超上限整数，新表的 CHECK 仍拒绝明细。"
+
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_invalid_order_text_cannot_create_or_replay"
+description_zh = "直接写入和幂等提交均拒绝非法订单号、创建人或 SKU，查询也拒绝非法订单号。"
+
+[[tests]]
+path = "tests/test_rule_py_dbt_001.py"
+symbol = "test_atomic_order_preserves_unicode_and_bytes_like_text"
+description_zh = "直接写入合法 Unicode 和形似字节串的文本，重放后独立核对主表和有序明细的原值与存储类别。"
+
+[[sources]]
+title = "凌霄版工程约定"
+ref = "tests/test_order_workflow.py"
+kind = "lingxiao-decision"
+verified_date = "2026-12-18"
+note_zh = "整笔预占失败时所有已扣数量和请求记录都要回滚。"
 
 [[sources]]
 title = "Python 3.15 Standard Library — sqlite3 (Controlling Transactions & Connection Context Manager)"
@@ -164,7 +208,7 @@ def save_replenishment_order_partial_commit(
 
 ## 合规正例
 
-源码位置：[`examples/patterns/sqlite_transactions.py`](../../examples/patterns/sqlite_transactions.py)（函数 `save_replenishment_order_atomic`）。通过 `contextlib.closing` 确保连接关闭，在显式 `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` 边界内原子写入主表与全部明细。
+源码位置：[`examples/patterns/sqlite_transactions.py`](../../examples/patterns/sqlite_transactions.py)。直接写入先按 [PY-DBT-002](./PY-DBT-002.md) 校验订单号和创建人，再用 [`validate_sku`](../../examples/replenishment/importer.py) 校验每行 SKU，按输入顺序冻结明细。两种写入入口共用 `_insert_order`，由它管理事务和连接关闭。
 
 <!-- sync-code: examples/patterns/sqlite_transactions.py#save_replenishment_order_atomic -->
 ```python
@@ -176,22 +220,43 @@ def save_replenishment_order_atomic(
 ) -> None:
     """Persist an order header and all line items in one atomic SQLite transaction.
 
-    Ref: PY-DBT-001. If any line fails validation or database constraints, the
-    entire transaction rolls back so no orphan order header or partial lines
-    remain persisted, and the connection is deterministically closed.
+    Ref: PY-DBT-001. Validate text before SQL binding. A nonpositive count
+    still exercises the database CHECK and rollback in the direct write path.
     """
-    with closing(sqlite3.connect(db_path, isolation_level=None)) as conn:
-        conn.execute("PRAGMA foreign_keys = ON")
+    order_no = _order_text(order_no, "order_no")
+    created_by = _order_text(created_by, "created_by")
+    frozen = tuple((validate_sku(item.sku), item.boxes) for item in lines)
+    _insert_order(db_path, order_no, created_by, frozen)
+```
+
+<!-- sync-code: examples/patterns/sqlite_transactions.py#_insert_order -->
+```python
+def _insert_order(
+    db_path: Path,
+    order_no: str,
+    created_by: str,
+    lines: tuple[tuple[str, int], ...],
+) -> None:
+    """Write the caller's immutable snapshot and roll back on any failure."""
+    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
             conn.execute(
                 "INSERT INTO orders (order_no, created_by) VALUES (?, ?)",
                 (order_no, created_by),
             )
-            for item in lines:
+            # The new header must not silently adopt pre-existing orphan lines.
+            if conn.execute(
+                "SELECT 1 FROM order_lines WHERE order_no = ? LIMIT 1", (order_no,)
+            ).fetchone():
+                raise ValueError("orphan order lines already exist")
+            for sku, boxes in lines:
+                # SQLite may coerce inputs before CHECK. The table enforces boxes > 0.
+                if type(boxes) is not int or boxes > MAX_BOXES_PER_RECORD:
+                    raise ValueError("boxes must be a built-in int within the limit")
                 conn.execute(
                     "INSERT INTO order_lines (order_no, sku, boxes) VALUES (?, ?, ?)",
-                    (order_no, item.sku, item.boxes),
+                    (order_no, sku, boxes),
                 )
             conn.execute("COMMIT")
         except BaseException:
@@ -202,7 +267,47 @@ def save_replenishment_order_atomic(
 
 ---
 
+[`reserve_inventory`](../../examples/patterns/sqlite_transactions.py) 按条件扣减，库存不足时回滚整笔预占。 运行边界见[跨步骤测试](../../tests/test_order_workflow.py)。
+
+<!-- sync-code: examples/patterns/sqlite_transactions.py#reserve_inventory -->
+```python
+def reserve_inventory(
+    db_path: Path, request_id: str, lines: Sequence[OrderLineInput]
+) -> None:
+    """Reserve all lines or none, using a unique request in a single store.
+
+    The store owns inventory(sku, available) and reservations(request_id).
+    A duplicate key is a conflict. This example does not replay receipts.
+    """
+    frozen = tuple(lines)
+    if not request_id.strip() or not frozen:
+        raise ValueError("missing reservation key or lines")
+    if any(type(item.boxes) is not int or item.boxes <= 0 for item in frozen):
+        raise ValueError("expected positive box counts")
+    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("INSERT INTO reservations VALUES (?)", (request_id,))
+            for item in frozen:
+                change = conn.execute(
+                    "UPDATE inventory SET available = available - ? "
+                    "WHERE sku = ? AND available >= ?",
+                    (item.boxes, item.sku, item.boxes),
+                )
+                if change.rowcount != 1:
+                    raise InsufficientStockError
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+```
+
+---
+
 ## 适用边界与例外
+
+补货单的[幂等入口](./PY-DBT-002.md)在写入前校验整单。验证回滚时直接调用原子写入函数，让第二行的 0 箱触发数据库 `CHECK (boxes > 0)`。此时主表和第一行已经执行插入。核对错误码 `SQLITE_CONSTRAINT_CHECK`，再用独立连接直查两张表均为空，最后用同一单号重试。只测入口拒绝无法证明中途回滚。
 
 1. **严禁将 SQLite 行为直接外推为其他数据库保证**：SQLite 采用库级单写锁且不同编译构建的外键默认状态不尽一致（需每连接在无活动事务时显式 `PRAGMA foreign_keys = ON` 并读回确认等于 `1`）；PostgreSQL、MySQL（InnoDB）等客户端-服务器数据库在 MVCC 隔离级别、行锁/间隙锁、DDL 隐式提交（如 MySQL DDL 会触发隐式提交）及连接池超时方面与 SQLite 存在本质差异。使用这些数据库的生产服务必须在目标同款数据库上额外执行集成验证。
 2. **仅面向 Python 3.12+ 项目的 `sqlite3` 外键与 `autocommit=False` 初始化顺序**：如果项目最低版本已升至 `>=3.12` 并准备使用 PEP 249 事务模式，**不要**先用 `sqlite3.connect(db_path, autocommit=False)` 建连后再执行 `PRAGMA foreign_keys = ON`（此时连接已处于活动事务 `in_transaction == True`，SQLite 会静默忽略外键 PRAGMA，开关保持原值，可能为 `0` 或 `1`）。正确顺序是先在无活动事务状态下（例如 `autocommit=True`）执行 `PRAGMA foreign_keys = ON` 并读回验证等于 `1`，再切换 `conn.autocommit = False`（完整实现与回归测试见 [PY-DBT-002](./PY-DBT-002.md)）。
@@ -219,11 +324,21 @@ def save_replenishment_order_atomic(
 
 ## 对应自动化测试
 
+- [`test_invalid_order_text_cannot_create_or_replay`](../../tests/test_order_workflow.py) 直接写入和幂等提交均拒绝非法订单号、创建人或 SKU，查询也拒绝非法订单号。
+- [`test_atomic_order_preserves_unicode_and_bytes_like_text`](../../tests/test_rule_py_dbt_001.py) 直接写入合法 Unicode 和形似字节串的文本，重放后独立核对主表和有序明细的原值与存储类别。
+
+- [`test_atomic_writer_rejects_invalid_input`](../../tests/test_rule_py_dbt_001.py) 直接写入时拒绝非严格整数和超上限箱数，独立连接确认主表与明细均为空。
+- [`test_new_table_rejects_invalid_boxes_even_with_direct_sql`](../../tests/test_rule_py_dbt_001.py) 绕过应用直接写入 1.5 箱或超上限整数，新表的 CHECK 仍拒绝明细。
+
+- [`test_stock_race_and_multi_line_rollback`](../../tests/test_order_workflow.py) 两个独立连接争抢相同库存，第二行失败时回滚已扣库存和预占记录。
+
 - [`tests/test_rule_py_dbt_001.py`](../../tests/test_rule_py_dbt_001.py)：在隔离临时目录 SQLite 文件数据库上验证正常提交可见性、第二条明细约束失败后的完整回滚与独立连接零残留、真实主键冲突保持原单头与原明细不变、显式连接关闭证明与外键初始化顺序，以及反例残留孤儿行的对照行为。
 
 ---
 
 ## 权威来源
+
+- [凌霄版工程约定](../../tests/test_order_workflow.py)（`lingxiao-decision`，2026-12-18 核验）。整笔预占失败时所有已扣数量和请求记录都要回滚。
 
 - [Python 3.15 Standard Library — sqlite3 Transaction Control via `autocommit`](https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute)（`python-stdlib-docs`，核验日期：`2026-12-17`）
 - [SQLite Documentation — PRAGMA foreign_keys](https://www.sqlite.org/pragma.html#pragma_foreign_keys)（`tool-docs`，核验日期：`2026-12-17`）

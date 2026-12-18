@@ -219,3 +219,28 @@ def test_a3_swallowing_cancellation_distorts_asyncio_timeout_contract() -> None:
         assert tracker.active_slots == 0
 
     asyncio.run(_scenario())
+
+
+def test_timeout_cancels_started_child_releases_slot_and_allows_reuse() -> None:
+    async def scenario() -> None:
+        tracker = ResourceTracker()
+        started, finish = asyncio.Event(), asyncio.Event()
+        child = asyncio.create_task(
+            run_cancellable_batch_step("slow", tracker, started, finish)
+        )
+        async with asyncio.timeout(5):
+            await started.wait()
+            assert tracker.active_slots == 1
+            with pytest.raises(TimeoutError):
+                async with asyncio.timeout_at(asyncio.get_running_loop().time()):
+                    await child
+            assert child.cancelled()
+            assert tracker.events == ["acquire:slow", "cancelled:slow", "release:slow"]
+            assert tracker.active_slots == 0
+            finish.set()
+            result = await run_cancellable_batch_step("next", tracker, started, finish)
+            assert result == "done:next"
+            assert tracker.active_slots == 0
+            assert tracker.events[-1] == "release:next"
+
+    asyncio.run(scenario())

@@ -17,17 +17,17 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有普通类及 `dataclass` 领域模型中的实例级状态初始化。"
 applicability_en = "Applies across Python 3.11–3.15 to instance-level mutable state in ordinary classes and dataclasses."
 summary_en = "Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "Python `dataclasses` 运行期仅会拒绝直接把内置不可哈希容器（如 `[]`/`{}`）写成字段默认值，不会阻止普通类体中写 `tags: list[str] = []`。",
+  "Python 3.11 起数据类以不可哈希近似判断可变默认值，不能识别所有共享引用。普通类的类属性不受此检查。",
   "Ruff 基线规则与 mypy `strict = true` 均允许普通类上的 `tags: list[str] = []` 合法通过，必须依靠测试与评审防范跨实例污染。",
 ]
 not_covered_en = [
-  "Python's `@dataclass` decorator rejects bare built-in mutable defaults at class creation time, but ordinary classes allow `tags: list[str] = []` silently.",
+  "Since 3.11 dataclasses use unhashability as a proxy for mutable defaults. Hashable mutable objects and shared factory results can evade this check.",
   "Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required.",
 ]
 
@@ -80,7 +80,7 @@ note_zh = "说明 `dataclass` 必须通过 `field(default_factory=...)` 构造�
 ## 设计理由
 
 1. **普通类体赋值只在类定义时求值一次**：在 `class BrokenOrder:` 中写 `tags: list[str] = []` 后，只要实例未重新绑定 `self.tags = ...`，调用 `order_a.tags.append("urgent")` 就会直接修改类对象上那唯一一份 `list`，令 `order_b.tags` 同步被污染。
-2. **`dataclass` 与普通类的防线差异**：`@dataclass` 会对 `list`/`dict`/`set` 等不可哈希默认值抛出 `ValueError`，但普通类及自定义可变对象没有这层运行期拦截，且静态类型检查器也会将 `tags: list[str] = []` 视为合法类/实例属性声明。
+2. **工厂与显式输入**。不可哈希的默认字段值在 Python 3.11 起会被数据类拒绝。工厂仍须为每个实例返回新对象，显式传入同一列表时需按所有权契约决定是否复制。
 3. **只读模型彻底消除共享风险**：当领域对象无需原地增删元素时，采用 `tuple[str, ...]` + `frozen=True` 不仅避免状态污染，还能自然支持可哈希与安全共享。
 
 ---
@@ -137,7 +137,7 @@ class FinalizedOrder:
 
 ## 适用边界与例外
 
-1. **确属全类共享的只读常量或受控注册表**：应显式标注 `ClassVar[...]`（在 `dataclass` 中同时避免成为构造字段），优先使用不可变容器（`tuple`、`frozenset`、`MappingProxyType`）；若确为受控类级缓存/注册表，必须写明并发锁与清理边界。
+1. **确属全类共享的只读常量或受控注册表**：应显式标注 `ClassVar[...]`（在 `dataclass` 中同时避免成为构造字段），优先使用元素同样不可变的 `tuple` 或 `frozenset`。`MappingProxyType` 只提供动态只读视图；若确为受控类级缓存/注册表，必须写明并发锁与清理边界。
 
 ---
 

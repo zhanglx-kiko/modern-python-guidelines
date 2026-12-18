@@ -15,6 +15,12 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from examples.replenishment.importer import (
+    MAX_BOXES_PER_RECORD,
+    validate_boxes,
+    validate_sku,
+)
+
 
 class IdempotencyConflictError(Exception):
     """Raised when an existing order key is re-submitted with a different payload."""
@@ -87,8 +93,7 @@ class OrderLineInput:
 
 def init_order_schema(db_path: Path) -> None:
     """Initialize order header and line tables with foreign-key and check constraints."""
-    with closing(sqlite3.connect(db_path, isolation_level=None)) as conn:
-        conn.execute("PRAGMA foreign_keys = ON")
+    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
             conn.execute(
@@ -106,14 +111,29 @@ def init_order_schema(db_path: Path) -> None:
                     order_no TEXT NOT NULL REFERENCES orders(order_no),
                     sku TEXT NOT NULL CHECK (length(trim(sku)) > 0),
                     boxes INTEGER NOT NULL CHECK (boxes > 0)
+                        CHECK (typeof(boxes) = 'integer' AND boxes <= 1000000)
                 )
                 """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS order_lines_by_order ON order_lines(order_no)"
             )
             conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise
+
+
+def _order_text(value: object, field: str) -> str:
+    """Require nonblank Unicode without changing the caller's spelling."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be nonblank text")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"{field} must be valid Unicode") from exc
+    return value
 
 
 def save_replenishment_order_atomic(
@@ -124,22 +144,41 @@ def save_replenishment_order_atomic(
 ) -> None:
     """Persist an order header and all line items in one atomic SQLite transaction.
 
-    Ref: PY-DBT-001. If any line fails validation or database constraints, the
-    entire transaction rolls back so no orphan order header or partial lines
-    remain persisted, and the connection is deterministically closed.
+    Ref: PY-DBT-001. Validate text before SQL binding. A nonpositive count
+    still exercises the database CHECK and rollback in the direct write path.
     """
-    with closing(sqlite3.connect(db_path, isolation_level=None)) as conn:
-        conn.execute("PRAGMA foreign_keys = ON")
+    order_no = _order_text(order_no, "order_no")
+    created_by = _order_text(created_by, "created_by")
+    frozen = tuple((validate_sku(item.sku), item.boxes) for item in lines)
+    _insert_order(db_path, order_no, created_by, frozen)
+
+
+def _insert_order(
+    db_path: Path,
+    order_no: str,
+    created_by: str,
+    lines: tuple[tuple[str, int], ...],
+) -> None:
+    """Write the caller's immutable snapshot and roll back on any failure."""
+    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
             conn.execute(
                 "INSERT INTO orders (order_no, created_by) VALUES (?, ?)",
                 (order_no, created_by),
             )
-            for item in lines:
+            # The new header must not silently adopt pre-existing orphan lines.
+            if conn.execute(
+                "SELECT 1 FROM order_lines WHERE order_no = ? LIMIT 1", (order_no,)
+            ).fetchone():
+                raise ValueError("orphan order lines already exist")
+            for sku, boxes in lines:
+                # SQLite may coerce inputs before CHECK. The table enforces boxes > 0.
+                if type(boxes) is not int or boxes > MAX_BOXES_PER_RECORD:
+                    raise ValueError("boxes must be a built-in int within the limit")
                 conn.execute(
                     "INSERT INTO order_lines (order_no, sku, boxes) VALUES (?, ?, ?)",
-                    (order_no, item.sku, item.boxes),
+                    (order_no, sku, boxes),
                 )
             conn.execute("COMMIT")
         except BaseException:
@@ -153,35 +192,38 @@ def read_persisted_order_snapshot(
     order_no: str,
 ) -> tuple[bool, list[tuple[str, int]]]:
     """Open an independent SQLite connection to verify final persisted state."""
-    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
-        header = conn.execute(
-            "SELECT order_no FROM orders WHERE order_no = ?",
-            (order_no,),
-        ).fetchone()
-        rows = conn.execute(
-            "SELECT sku, boxes FROM order_lines WHERE order_no = ? ORDER BY id",
-            (order_no,),
-        ).fetchall()
-        persisted_lines = [(str(sku), int(boxes)) for sku, boxes in rows]
-        return header is not None, persisted_lines
+    created_by, persisted_lines = read_persisted_order_detail(db_path, order_no)
+    return created_by is not None, persisted_lines
 
 
 def read_persisted_order_detail(
     db_path: Path,
     order_no: str,
 ) -> tuple[str | None, list[tuple[str, int]]]:
-    """Open an independent SQLite connection to read full persisted header and lines."""
+    """Read the original values through an independent connection, without coercion."""
+    order_no = _order_text(order_no, "order_no")
     with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
         header = conn.execute(
-            "SELECT created_by FROM orders WHERE order_no = ?",
+            "SELECT order_no, created_by FROM orders WHERE order_no = ?",
             (order_no,),
         ).fetchone()
+        created_by = None
+        if header is not None:
+            if header[0] != order_no:
+                raise ValueError("stored order_no does not match the requested text")
+            created_by = _order_text(header[1], "created_by")
+
+        persisted_lines = []
         rows = conn.execute(
-            "SELECT sku, boxes FROM order_lines WHERE order_no = ? ORDER BY id",
+            "SELECT order_no, sku, boxes FROM order_lines WHERE order_no = ? ORDER BY id",
             (order_no,),
-        ).fetchall()
-        created_by = str(header[0]) if header is not None else None
-        persisted_lines = [(str(sku), int(boxes)) for sku, boxes in rows]
+        )
+        for stored_key, sku, boxes in rows:
+            if stored_key != order_no:
+                raise ValueError(
+                    "stored line order_no does not match the requested text"
+                )
+            persisted_lines.append((validate_sku(sku), validate_boxes(boxes)))
         return created_by, persisted_lines
 
 
@@ -201,9 +243,13 @@ def submit_order_idempotent_sqlite(
     - Re-submission with the same key but a different ``created_by`` or line items
       raises ``IdempotencyConflictError`` without mutating stored rows.
     """
-    expected_lines = tuple((item.sku, item.boxes) for item in lines)
+    order_no = _order_text(order_no, "order_no")
+    created_by = _order_text(created_by, "created_by")
+    expected_lines = tuple(
+        (validate_sku(item.sku), validate_boxes(item.boxes)) for item in lines
+    )
     try:
-        save_replenishment_order_atomic(db_path, order_no, created_by, lines)
+        _insert_order(db_path, order_no, created_by, expected_lines)
     except sqlite3.IntegrityError as exc:
         if exc.sqlite_errorname != "SQLITE_CONSTRAINT_PRIMARYKEY":
             raise
@@ -225,3 +271,39 @@ def submit_order_idempotent_sqlite(
         created_by=created_by,
         lines=expected_lines,
     )
+
+
+class InsufficientStockError(Exception):
+    """At least one line of the reservation could not be filled."""
+
+
+def reserve_inventory(
+    db_path: Path, request_id: str, lines: Sequence[OrderLineInput]
+) -> None:
+    """Reserve all lines or none, using a unique request in a single store.
+
+    The store owns inventory(sku, available) and reservations(request_id).
+    A duplicate key is a conflict. This example does not replay receipts.
+    """
+    frozen = tuple(lines)
+    if not request_id.strip() or not frozen:
+        raise ValueError("missing reservation key or lines")
+    if any(type(item.boxes) is not int or item.boxes <= 0 for item in frozen):
+        raise ValueError("expected positive box counts")
+    with closing(open_sqlite_foreign_keys_verified(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("INSERT INTO reservations VALUES (?)", (request_id,))
+            for item in frozen:
+                change = conn.execute(
+                    "UPDATE inventory SET available = available - ? "
+                    "WHERE sku = ? AND available >= ?",
+                    (item.boxes, item.sku, item.boxes),
+                )
+                if change.rowcount != 1:
+                    raise InsufficientStockError
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise

@@ -34,7 +34,7 @@
 | `set` / `frozenset` | 无序去重集合 | 哈希成员查找平均 $O(1)$ | 高频成员判断、集合交并差；**不可依赖其遍历顺序** |
 | `dict` | 键唯一、保留插入顺序的键值映射 | 平均 $O(1)$ 查找与更新 | 索引查找、保序去重（`dict.fromkeys(seq)`） |
 
-**公共函数入参类型抽象原则**：如果函数只遍历一次且不修改容器，入参标注 `Iterable[T]`；如果需要 `len()`、索引访问或**多次遍历**，入参应直接标注 `Sequence[T]` 或 `Collection[T]`，在静态类型层就把一次性生成器挡在门外！
+只消费一次可接收 `Iterable[T]`。需要长度、成员判断与遍历时可选 `Collection[T]`，按位置读取则选 `Sequence[T]`。两次扫描若要得到同一批数据，还要约定顺序和版本。重新打开同一路径可能读到已更新的文件。
 
 ### 3.2 可迭代对象（`Iterable`）与迭代器（`Iterator`）的本质区别（关联 `PY-ITR-001`）
 
@@ -67,7 +67,7 @@
 
 ### 3.6 排序、去重与顺序契约
 
-1. **区分 `sorted()` 与 `list.sort()`**：`list.sort()` 原地修改并返回 `None`；`sorted(iterable)` 返回新 `list` 不改原对象。Python 的 Timsort 是**稳定排序**，相等键元素的相对顺序会被保留。
+1. `list.sort()` 原地排序并返回 `None`。`sorted(iterable)` 新建列表，会耗尽一次性输入并占用与结果规模相关的内存。两种排序都保留相同键元素的相对顺序。
 2. **显式提供 `key` 函数**：排序自定义对象时使用 `key=lambda r: (r.sku, r.line_number)` 或 `operator.attrgetter`，避免直接比较混合类型导致 `TypeError`。
 3. **保序去重**：不要用 `list(set(items))` 去重——它会打乱原有顺序；若元素可哈希且需要保持首次出现顺序，使用 `list(dict.fromkeys(items))`。
 
@@ -102,6 +102,8 @@
 ---
 
 ## 7. 权威来源
+
+- [collections.abc.Collection](https://docs.python.org/3.11/library/collections.abc.html#collections.abc.Collection) · [sorted](https://docs.python.org/3.11/library/functions.html#sorted)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — Built-in Types (Iterator Types & Mapping Types)](https://docs.python.org/3.15/library/stdtypes.html#iterator-types)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — collections.abc (Iterable, Iterator, Sequence)](https://docs.python.org/3.15/library/collections.abc.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）

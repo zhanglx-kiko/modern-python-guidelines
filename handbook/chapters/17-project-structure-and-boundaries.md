@@ -76,7 +76,7 @@ Python 项目目录结构表面自由，实则极易在增长到几十个模块�
 
 本仓库的补货单样板是“业务核与入口解耦”的直接示范：
 
-- **可复用库核心**：[`examples/replenishment/importer.py`](../../examples/replenishment/importer.py) 提供纯内存流接口 `import_replenishment_lines(lines: Iterable[str])` 与文件入口 `import_replenishment_file(path: Path | str)`，返回不可变 `ImportReport`，内部零 `print()`、零 `sys.exit()`、零 `argparse` 依赖。任何上层 Web 接口、批处理作业或单元测试都可以直接调用它。
+- **可复用库核心**：[`examples/replenishment/importer.py`](../../examples/replenishment/importer.py) 提供纯内存流接口 `import_replenishment_lines(lines: Iterable[str])` 与文件入口 `import_replenishment_file(path: Path | str)`，返回汇总报告 `ImportReport`（字段冻结，内部两个列表仍可变），内部零 `print()`、零 `sys.exit()`、零 `argparse` 依赖。任何上层 Web 接口、批处理作业或单元测试都可以直接调用它。
 - **稳定包导出**：[`examples/replenishment/__init__.py`](../../examples/replenishment/__init__.py) 通过 `__all__` 显式暴露公共符号，供外部按包名导入。
 - **薄 CLI 适配层**：[`examples/replenishment/__main__.py`](../../examples/replenishment/__main__.py) 仅负责解析命令行参数、捕获文件/解码级异常写 `stderr` 并返回 `1`、将 `ImportReport` 序列化为 ASCII 安全 JSON 输出到 `stdout`，并按 `report.failed_count` 返回 `0` 或 `2`。
 

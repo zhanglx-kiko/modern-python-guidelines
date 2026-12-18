@@ -643,7 +643,6 @@ def _copy_full_repo_for_verify(dest: Path) -> Path:
         "generated",
         "tools",
         "configs",
-        "ide",
         "ai",
         "skills",
         ".github",

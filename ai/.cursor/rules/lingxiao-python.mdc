@@ -8,37 +8,14 @@ alwaysApply: false
 
 # Modern Python Guidelines (Cursor Rule)
 
-When creating or editing Python code or `pyproject.toml`, follow these verified engineering rules:
+Follow the target repository's instructions. Inspect the diff, the supported Python floor, lockfile, configured checkers and actual interpreter. Confirm APIs against the pinned version. Protect existing work, credentials, global settings and data. Require explicit authorization for new dependencies, lock changes, licenses, Git writes, publishing, external actions or paid calls.
 
-1. **Version & Environment Discipline (`PY-PKG-001`, `PY-AGT-001`)**
-   - Respect `requires-python` in `pyproject.toml`. Do not use Python 3.12+ (`type` alias statement, `itertools.batched`, `sqlite3(..., autocommit=...)`) or 3.14+/3.15+ syntax in 3.11-compatible code without version guards.
-   - Never hardcode personal machine-local absolute paths (such as user home directories or local tool install paths) or credentials in config or code.
+For Python changes, use the `modern-python-guidelines` Skill when available. Find the task in `references/04-rule-index-and-chapters.md`, then check the relevant formal clause and exceptions in its topic slice or `handbook/rules/<ID>.md`. Cite the ID and its scope. State any missing evidence.
 
-2. **Core Python Safety (`PY-FUN-001/002`, `PY-OBJ-001/002`, `PY-ITR-001`, `PY-CLS-001`, `PY-MOD-001/002`)**
-   - Never use mutable default arguments (`= []`, `= {}`); use `None` and `if param is None:` (never `param or []`).
-   - Capture loop variables explicitly in delayed closures (factory function or `functools.partial`).
-   - Isolate nested mutable structures when cloning drafts/configs, or model read-only snapshots with frozen dataclasses + `tuple`/`frozenset`.
-   - Compare `None` strictly with `is None` / `is not None`.
-   - Never traverse a single-use `Iterator`/generator twice; do not declare mutable containers as class attributes on ordinary classes; avoid module import-time I/O or `sys.exit()`.
-
-3. **Typing & Runtime Boundary Validation (`PY-TYP-001/002`, `PY-VAL-001`)**
-   - Annotate all public functions and return types; bind unknown external payloads as `object` and narrow explicitly rather than propagating `Any` or using `cast` / bare `# type: ignore`.
-   - Validate external inputs (JSON, HTTP, env, files, LLM outputs) at runtime: reject `bool` where `int` is required (`type(v) is int`), reject `NaN`/`Infinity` and duplicate keys when strict JSON is required, and enforce explicit bounds.
-
-4. **Exceptions, Resources, Time, Money & Secrets (`PY-EXC-001/002`, `PY-RES-001`, `PY-FIO-001`, `PY-TIM-001`, `PY-NUM-001`, `PY-SEC-001`)**
-   - Never write bare `except:` or swallow `BaseException` / `asyncio.CancelledError` without bare `raise`.
-   - Always specify `from exc` or `from None` when translating exceptions; use `from None` on secret/config parse failures so standard formatted tracebacks do not leak raw config values.
-   - Always pass `encoding="utf-8"` on text file operations; manage owned resources with `with` / `ExitStack` without closing caller-borrowed streams.
-   - Use timezone-aware UTC (`datetime.now(UTC)`) for timestamps, `time.monotonic()` for timeouts/deadlines, and `Decimal` (from `str`/`int`, never `float`) with explicit contract rounding for money.
-
-5. **Concurrency, Networking, DB & Web (`PY-CON-001`, `PY-ASY-001/002`, `PY-NET-001`, `PY-DBT-001/002`, `PY-WEB-001`)**
-   - Synchronize shared mutable multi-threaded state explicitly (`threading.Lock` / `queue.Queue`); never rely on the GIL for business invariants.
-   - Bound bulk async work via fixed workers + bounded `asyncio.Queue`; never block the event loop.
-   - Enforce monotonic end-to-end budgets on external calls; never retry `4xx` or non-idempotent writes after read timeouts without idempotency keys.
-   - Keep multi-step DB writes in one atomic transaction, enable SQLite `PRAGMA foreign_keys = ON` outside active transactions and read back `1`, and distinguish HTTP `412` (`If-Match`) from `409` (business version / idempotency mismatch).
-
-6. **Verification (`PY-TST-001`)**
-   - Validate changes with read-only `ruff format --check`, `ruff check --no-fix --no-fix-only`, `mypy`, and `pytest` from the isolated project environment. Never fabricate results or weaken assertions.
+- `PY-FUN-001` For independent defaults allocate on `is None`. In-place operations preserve the identity of empty and nonempty inputs. Avoid `items or []`. Make intentional sharing explicit with ownership, concurrency and cleanup rules.
+- `PY-NET-001` Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending through later failures until an authoritative receipt or reconciliation resolves it.
+- Validate untrusted data, including model output, against runtime contracts and permissions. Require human confirmation for high-risk writes. Keep transactions atomic, verify persisted effects independently, bound concurrency, release resources and propagate cancellation.
+- Prefer a direct implementation. Preserve contracts in refactors. Never hide failures with `Any`, `cast`, broad ignores, weaker settings, skips or excessive mocks. Use the project's isolated validation commands. Report actual commands, versions, exit codes, test counts and gaps. Collection alone proves no execution.
 
 ## Support scope and acceptance
 

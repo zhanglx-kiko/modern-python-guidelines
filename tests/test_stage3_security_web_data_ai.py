@@ -278,9 +278,13 @@ def test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate() 
     )
     assert rep_reject.requires_human_confirmation is True
     assert any(
-        err.code is ImportErrorCode.INVALID_SKU and "UNLISTED-999" in err.detail
+        err.code is ImportErrorCode.INVALID_SKU
+        and err.line_number == 5
+        and err.detail == "unknown or unauthorized sku"
         for err in rep_reject.rejected
     )
+
+    assert "UNLISTED-999" not in repr(rep_reject.rejected)
 
     # Explicit skip blank policy still conserves total count!
     rep_skip = process_ai_extraction_candidates(
@@ -457,3 +461,15 @@ def test_metadata_and_report_recognize_only_supported_evidence() -> None:
                 verified_interpreters=[version],
                 commands_executed=[command],
             )
+
+
+def test_invalid_gate_counts_cannot_prove_success() -> None:
+    for failed, skipped, deselected in (
+        (-1, 0, 0),
+        (0, -1, 0),
+        (0, 0, -1),
+        (False, 0, 0),
+    ):
+        assert verify_test_gate_evidence(
+            GateExecutionEvidence(0, 1, 1, 1, failed, skipped, deselected)
+        )

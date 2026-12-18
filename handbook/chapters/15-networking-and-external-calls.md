@@ -32,7 +32,7 @@
    - **写入与连接池获取超时（write / pool timeout）**：防止慢消费或连接池耗尽导致请求无限排队。
 2. **端到端整体超时预算（Deadline Budget）**：
    - 当一次上游请求需要经历多次重试或串行调用多个下游时，应在入口记录单调截止时刻 `deadline = time.monotonic() + total_budget_seconds`；
-   - 每次调用或重试前计算 `remaining = deadline - time.monotonic()`，若剩余时间不足则立即失败退出，绝不让 `3 次重试 × 10 秒超时 = 30 秒` 悄悄突破上游 SLA！
+   - 每次调用或重试前计算 `remaining = deadline - time.monotonic()`，剩余时间不足就停止发送。有未决写入时保留待对账状态，不能报告确定失败。
 
 ### 3.2 客户端生命周期与连接池复用
 

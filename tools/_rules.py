@@ -316,6 +316,8 @@ class RuleSpec:
     applicability_zh: str
     applicability_en: str
     summary_en: str
+    requirement_zh: str
+    exceptions_zh: str
     verified_date: str
     coverage: str
     requires_human_review: bool
@@ -1111,6 +1113,8 @@ def parse_rule_file(rule_path: Path, repo_root: Path) -> RuleSpec:
         applicability_zh=applicability_zh,
         applicability_en=applicability_en,
         summary_en=summary_en,
+        requirement_zh=sections["规则正文"].removesuffix("---").strip(),
+        exceptions_zh=sections["适用边界与例外"].removesuffix("---").strip(),
         verified_date=verified_date,
         coverage=coverage,
         requires_human_review=requires_human_review,

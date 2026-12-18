@@ -6,21 +6,13 @@ license: Apache-2.0
 
 # Modern Python Guidelines (Lingxiao Edition) — Agent Skill
 
-This skill packages the **formal rules** and **24 engineering chapters** of *Modern Python Guidelines (Lingxiao Edition)* for progressive disclosure in downstream Python repositories.
+Use this skill for Python engineering decisions in a downstream project. For a prose-only change or a different language, follow the project's own guidance. The handbook's internal tooling is outside the downstream workflow.
 
-> **Source of Truth**: All files under `references/` in this skill directory are **deterministically generated** from `handbook/rules/*.md` and `handbook/chapters/*.md` via `python -m tools.generate`. Never hand-edit `references/*.md` inside the handbook repository.
+## Start with the request
 
----
-
-## Step 0: Mandatory Pre-Edit Verification
-
-Before writing or refactoring Python code in any repository:
-
-1. **Check Python target vs host**: Read `pyproject.toml` (`requires-python`, Ruff `target-version`, mypy `python_version`), lockfiles (`uv.lock` / `pylock.toml`), and the active virtualenv's exact `CPython` version and `releaselevel == "final"`. Never introduce syntax or stdlib APIs newer than `requires-python` without version guards.
-2. **Check workspace state**: Inspect `git status` (or record file inventory if non-Git). Never overwrite, revert, or clean unrelated uncommitted edits, and never run `git commit`/`push`/`tag` or alter licenses without explicit human authorization.
-3. **Respect environment isolation**: Install and run tools strictly inside isolated virtual environments — never mutate global Python `site-packages`, system `PATH`, or real user IDE global configs.
-
----
+1. Identify the permitted paths and actions. Keep reviews read-only unless remediation is authorized separately. Inspect current edits, the supported Python floor, lockfile, static targets and actual runtime. Check uncertain API names and signatures against the installed version or its official source.
+2. Find the rule in the index below, then read the relevant slice. Search within it for the exact ID. Read **正式条款** and **适用边界与例外** together. The Chinese clauses govern. Preserve the distinction between mandatory, recommended and reference. A tool code only covers its documented scope.
+3. For the full rationale, inspect `handbook/rules/<ID>.md` in the matching handbook revision, then its examples, tests and chapter. The standalone directory includes clauses and exceptions. It lists source paths but does not bundle the handbook or executable examples. State what was unavailable.
 
 ## Progressive Disclosure Routing (`references/`)
 
@@ -35,20 +27,10 @@ Load ONLY the reference slice relevant to your current task:
 
 ---
 
-## Core Verification Discipline
+## Apply the rule
 
-After code changes in a downstream Python repository, run read-only verification inside its isolated virtual environment:
-
-```bash
-uv lock --check
-uv sync --locked
-uv run ruff format --check .
-uv run ruff check --no-fix --no-fix-only .
-uv run mypy .
-uv run pytest
-```
-
-**Hard prohibitions**:
-- Never equate static tool success (Ruff/mypy) with runtime contract coverage (`PY-VAL-001`, `PY-DBT-001`, `PY-ASY-001`, `PY-SEC-001` require behavioral tests).
-- Never silence errors by relaxing config, adding `Any`/`cast`/unscoped `# type: ignore`, skipping tests, using `--collect-only`, or rewriting exit codes.
-- Always distinguish verified Python versions/OSes/integrations from unverified ones in final reports.
+- For `PY-FUN-001` test omission twice, then the identity of explicit empty and nonempty inputs for in-place APIs. Check intentional sharing for documented ownership, concurrency and cleanup.
+- For `PY-NET-001` keep an uncertain order write pending unless confirmed. Retry only when the server guarantees replay for the same scope, key and payload throughout the retry window and the monotonic deadline permits bounded backoff. A later rejection alone cannot settle an earlier timeout.
+- For an implementation or refactor, state the invariant and observable effects. Exercise a failing case and a control through the public entry. Prefer one concrete operation over speculative abstractions. Keep real transactions, clocks or cancellation where they determine the outcome. Identify simulated boundaries.
+- For review, group findings by cause with trigger, expected versus actual behavior, location, applicable rule and closure test. If evidence is missing, say what would decide it.
+- Use existing isolated checks and report exact commands, interpreters, counts, exit codes and untested boundaries. Never claim runtime evidence from collection or static analysis, or silence failures with `Any`, `cast`, broad ignores or skipped assertions. Environment sync writes files and requires a permitted environment. Protect user IDE settings, system Python and unrelated edits. Git changes, publishing, payments and deletion need separate authority.

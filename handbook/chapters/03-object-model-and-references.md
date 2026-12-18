@@ -35,11 +35,11 @@ Python 中“一切皆对象”，变量名本质上是**指向对象的引用�
 ### 3.2 名称绑定、可变对象与不可变对象
 
 - **赋值不复制对象**：`b = a` 只是让名称 `b` 指向 `a` 当前引用的同一个对象。如果对象是不可变的（`int`、`str`、`bytes`、`tuple` 仅含不可变元素、`frozenset`），重新绑定 `b += 1` 不会影响 `a`；如果对象是可变的（`list`、`dict`、`set`、普通可变 `dataclass`），对 `b` 的原地修改（`append`、`pop`、`sort`、`update`、`+=`）会直接反映在 `a` 上。
-- **区分五个容易混淆的概念**：
+- **区分四个容易混淆的概念**：
   1. **不可变容器**：例如 `tuple` 仅禁止增删或重绑定顶层槽位；如果写成 `tuple[OrderLine, ...]` 且其中的 `OrderLine` 本身是可变类（如含 `boxes: int` 与 `tags: list[str]`），调用方依然可以通过 `snapshot.lines[0].tags.append("x")` 改写内部状态！
   2. **不可变对象图（深度不可变值对象）**：当需要跨函数或跨线程安全传递只读快照时，每一层都应采用不可变类型，例如本仓库 [`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 中的 `FrozenOrderSnapshot` 持有 `tuple[FrozenOrderLine, ...]`，而每条 `FrozenOrderLine` 内部持有不可变的 `tags: tuple[str, ...]`。
   3. **只读视图（`types.MappingProxyType`）**：对已有字典提供只读包装，禁止通过该视图执行 `proxy[k] = v`（触发 `TypeError`）；但若底层源字典仍被持有并修改，视图会同步反映底层变化，且视图里的嵌套 `list` 仍可变——因此只读视图适用于“有意共享同一份只读参考表”，而不是快照隔离。
-  4. **不可变值对象与可哈希性**：只有当对象自身及其参与相等/哈希的全部字段都递归不可变时，对象才能稳定作为 `dict` 键或 `set` 成员；`@dataclass(frozen=True)` 若包含 `list`/`dict` 字段，即便顶层冻结也**不可哈希**（尝试 `hash()` 会抛 `TypeError: unhashable type`）。
+  4. **用对象作键**。哈希值要稳定，相等对象必须同哈希。默认按身份判等的实例可以有可变属性。按值判等时应稳定保存参与比较和哈希的字段。冻结数据类若把列表纳入自动生成的哈希，调用 `hash()` 仍会失败。
 
 ### 3.3 浅拷贝、深拷贝与嵌套可变对象隔离（关联 `PY-OBJ-001`）
 
@@ -63,7 +63,7 @@ Python 数据模型要求：若 `a == b`，则必须满足 `hash(a) == hash(b)`�
 
 Python 允许任何对象参与布尔真值测试（`bool(obj)`），空容器、`0`、`0.0`、`""` 与 `None` 均为假值。这在判断“集合是否非空”时很简洁（`if errors:`），但在区分“未提供”与“显式提供了空值或零值”时极易出错：
 
-- 判断参数是否省略或字段是否缺失：必须使用 `if value is None:`（配合 [PY-FUN-001](../rules/PY-FUN-001.md) 避免 `items or []` 丢失调用方显式传入的空列表）；
+- 约定 `None` 表示未提供时使用 `is None`。若显式传入 `None` 表示清空，省略表示保留旧值，应另设哨兵或检查键是否存在。见 [PY-FUN-001](../rules/PY-FUN-001.md)。
 - 当 `None` 本身也是合法值时（例如配置中显式把某项设为 `None` 表示关闭），应定义模块级唯一哨兵 `_UNSET: Final[object] = object()` 并使用 `if value is _UNSET:` 判断是否未传参；
 - 校验数值上限、数量或金额时，用显式比较（如 `boxes >= 1`）而非 `if boxes:`，防止把 `0`、`-1`、`None` 混为一谈。
 
@@ -110,6 +110,8 @@ SKU 反例使用 `== None`，Ruff 报 `E711`。测试传入重载 `__eq__` 的�
 ---
 
 ## 7. 权威来源
+
+- [object.__hash__](https://docs.python.org/3.11/reference/datamodel.html#object.__hash__)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Language Reference — Data model (Objects, values and types)](https://docs.python.org/3.15/reference/datamodel.html#objects-values-and-types)（`python-language-reference`，核验日期：`2026-12-16`）
 - [Python 3.11 Standard Library — copy (Shallow and deep copy operations)](https://docs.python.org/3.11/library/copy.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）

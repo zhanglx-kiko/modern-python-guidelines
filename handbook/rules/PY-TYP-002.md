@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下解析 JSON、环境变量、配置文件或异质外部字典边界的类型签名设计。"
 applicability_en = "Applies across Python 3.11–3.15 to boundary functions handling JSON, configuration, or heterogeneous external payloads."
 summary_en = "Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -40,8 +40,8 @@ description_en = "Accepts `object`, narrows explicitly to `Mapping`, and validat
 [[examples.violations]]
 path = "fixtures/counterexamples/stage3_patterns.py"
 symbol = "extract_boxes_skipping_bool_check"
-description_zh = "收窄不严谨：仅做 `isinstance(raw, int)` 未排除 `bool`，令 `True` 静默通过校验返回 `1`。"
-description_en = "Incomplete narrowing via `isinstance(raw, int)` allows `True` to pass as `1`."
+description_zh = "收窄不严谨：仅做 `isinstance(raw, int)` 未排除 `bool`，返回布尔值 `True`，仅用 == 1 会漏检。"
+description_en = "Incomplete narrowing via `isinstance(raw, int)` returns the boolean `True`, which compares equal to 1."
 
 [[tests]]
 path = "tests/test_stage3_foundations.py"

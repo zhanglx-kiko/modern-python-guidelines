@@ -2,15 +2,23 @@
 
 [简体中文](./README.md) · **English**
 
-> **Status: `Unreleased` (Stage 3: 24 Refined Chapters, Formal Rules & Complete Engineering Companion Kits)**
-> This repository includes 24 Chinese handbook chapters, formal rules, runnable examples, project configurations, IDE guides, AI coding templates and an Agent Skill. [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) verifies the code and handbook on Ubuntu and Windows and builds and checks the documentation site on Ubuntu. Licensed under the **Apache License 2.0** (see [LICENSE](./LICENSE)).
+> **`Unreleased`** · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
-**Executable modern Python engineering guidelines for Python teams, quality-gate maintainers, and AI coding agents.**
-Covers general applications, backend & Web APIs, scripts & CLIs, public libraries/SDKs, async concurrency & databases, data engineering, and AI application workflows—grounded in Python semantics, Typing Specification, and modern Python tooling rather than mechanically porting Java idioms.
+Follow a replenishment order from input validation to recovery. Each formal rule connects a decision to its scope, exceptions, examples and behavioral tests.
+
+## Choose a starting point
+
+1. **Read the handbook** through the [24 chapters and reading paths](./handbook/README.md) or the [English rule reference](./generated/rules.en.md). Chinese formal rules are authoritative.
+2. **Code, refactor or review with AI** using one [instruction template](./ai/README.md) and the [Agent Skill](./skills/modern-python-guidelines/SKILL.md) for task-specific lookup.
+3. **Run the [importer](./examples/replenishment/importer.py)** in the isolated environment below or choose [optional project settings](./configs/README.md). Reading requires no installation.
+
+For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification commands below target this repository. CI checks Python on Windows and Ubuntu and builds the site on Ubuntu.
 
 ---
 
 ## Quick Links
+
+[Task templates](./ai/tasks.md) · [Offline evaluation](./ai/evaluation.md)
 
 - **Full 24-Chapter Chinese Handbook & 7 Reading Paths (SSOT)**: [handbook/README.md](./handbook/README.md)
 - **Conventions, Levels & Conflict Resolution (ZH)**: [handbook/conventions.md](./handbook/conventions.md)
@@ -19,7 +27,6 @@ Covers general applications, backend & Web APIs, scripts & CLIs, public librarie
 - **Structured Rule Dictionary (Generated)**: [generated/rules.json](./generated/rules.json)
 - **Runnable Business & Pattern Samples**: [Replenishment Importer](./examples/replenishment/importer.py) · [mixed.jsonl](./examples/data/mixed.jsonl) · [Pattern Modules](./examples/patterns/)
 - **Downstream Config Templates**: [configs/README.md](./configs/README.md) (new-project / library / legacy-adoption / EditorConfig)
-- **IDE Integration Guides**: [ide/README.md](./ide/README.md) · [PyCharm](./ide/pycharm/README.md) · [VS Code](./ide/vscode/README.md)
 - **Downstream AI Templates & Agent Skill**: [ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
 - **Static Docs Site & Continuous Integration**: [site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **Contributing Guide (ZH)**: [CONTRIBUTING.md](./CONTRIBUTING.md) · **License**: [Apache License 2.0](./LICENSE)
@@ -130,7 +137,7 @@ Run all commands from the **repository root**, separating **read-only verificati
 
 - **Outer `uv` vs Inner Python Verification**: Outer `uv lock --check` and `uv sync --locked` verify lockfile and dependency reproducibility; inner wrapper entrypoints (`tools.verify`, `tools.check_diagnostics`) remain strictly read-only with respect to repository files—never modifying `uv.lock`, installing packages, autofixing source code, or rewriting generated files.
 - **`tools.verify` Execution Order & Unified Pre-Flight Scope**:
-  1. Steps 1–3 run pure-Python read-only checks in order: `interpreter-check`, `text-hygiene-and-links` (covering all 24 chapters, formal rules, root docs, and `configs/`/`ide/`/`ai/`/`skills/`/`site/README.md` offline), and `generate-check` (read-only derived artifact and Skill reference drift check);
+  1. Steps 1–3 run pure-Python read-only checks in order: `interpreter-check`, `text-hygiene-and-links` (covering all 24 chapters, formal rules, root docs, and `configs/`/`ai/`/`skills/`/`site/README.md` offline), and `generate-check` (read-only derived artifact and Skill reference drift check);
   2. Before starting any tool or test subprocess, a unified pre-flight gate validates Ruff, mypy, and pytest configs, Ruff config hierarchy, and external tool override variables. Any violation blocks all of steps 4–8 (`ruff-check`, `ruff-format-check`, `mypy-check`, `fixture-diagnostics`, `pytest`) before any subprocess can overwrite formal files;
   3. Step 9 (`replenishment-cli-and-docs`) runs the live replenishment CLI and verifies bilingual structured documentation contracts plus canonical `LICENSE` integrity.
 - **Standalone `tools.check_diagnostics` Scope**: Independently validates Ruff and mypy configs, Ruff config hierarchy, Ruff/mypy override environment variables (`RUFF_OUTPUT_FILE`, `RUFF_OUTPUT_FORMAT`, `RUFF_CACHE_DIR`, `MYPY_CACHE_DIR`), and exact full-`fixtures/` diagnostics. It does **not** assume full pytest config auditing responsibility (handled by `tools.verify` / `run_audited_pytest`).
@@ -214,7 +221,6 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
 
 - Testing has yet to cover `Python 3.12`, `Python 3.13`, free-threaded `CPython 3.14t` and macOS.
 - The documentation site has passed the build and page checks. Deployment to GitHub Pages is pending.
-- `ide/` guides and JSON templates have been verified against official docs and schema checks, not interactively tested inside desktop PyCharm or VS Code GUIs;
 - Chapter 21 framework sections (FastAPI, Django, Pydantic, SQLAlchemy) are documentation-verified guides without live external framework or MySQL/PostgreSQL integration tests in this repository;
 - Assigning a release version, tagging a commit and publishing a GitHub Release require separate approval from the project owner.
 

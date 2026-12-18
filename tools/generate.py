@@ -180,6 +180,11 @@ def render_rules_en_md(rules: Sequence[RuleSpec]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _portable_clause(text: str) -> str:
+    """Keep the source wording and labels without links outside the skill."""
+    return re.sub(r"\[([^\]]+)\]\(\.{1,2}/[^)]+\)", r"\1", text)
+
+
 def render_skill_slice_md(
     rules: Sequence[RuleSpec],
     *,
@@ -229,6 +234,14 @@ def render_skill_slice_md(
                 f"- **Coverage**: `{rule.coverage}` | **Human Review Required**: `{rule.requires_human_review}`",
                 "",
                 f"**Rule Summary**: {rule.summary_en}",
+                "",
+                f"**正式条款** (`{rule.source_path}`)",
+                "",
+                _portable_clause(rule.requirement_zh),
+                "",
+                "**适用边界与例外**",
+                "",
+                _portable_clause(rule.exceptions_zh),
                 "",
                 "**Tool Support**:",
             ]

@@ -1,29 +1,13 @@
 # GitHub Copilot Instructions — Modern Python Guidelines (Template)
 
-> Copy this file to your downstream Python repository at `.github/copilot-instructions.md` and customize for your project's Python version and test commands.
+Follow the target repository's instructions. Inspect the diff, the supported Python floor, lockfile, configured checkers and actual interpreter. Confirm APIs against the pinned version. Protect existing work, credentials, global settings and data. Require explicit authorization for new dependencies, lock changes, licenses, Git writes, publishing, external actions or paid calls.
 
-## Python Engineering Standards
+For Python changes, use the `modern-python-guidelines` Skill when available. Find the task in `references/04-rule-index-and-chapters.md`, then check the relevant formal clause and exceptions in its topic slice or `handbook/rules/<ID>.md`. Cite the ID and its scope. State any missing evidence.
 
-- **Compatibility**: Match `requires-python` in `pyproject.toml`. Do not introduce Python 3.12+/3.14+ syntax or APIs into 3.11-compatible modules without explicit version guards.
-- **Functions & Data Models**:
-  - Avoid mutable default arguments (`PY-FUN-001`); check `if arg is None:` instead of `arg or []`.
-  - Capture loop variables explicitly in delayed closures (`PY-FUN-002`).
-  - Isolate nested mutable objects on clone (`PY-OBJ-001`); compare `None` using `is None` / `is not None` (`PY-OBJ-002`).
-  - Do not consume single-use iterators twice (`PY-ITR-001`); do not define mutable class attributes on plain classes (`PY-CLS-001`); keep imports free of side effects (`PY-MOD-001`).
-- **Typing & Runtime Validation**:
-  - Annotate all public signatures (`PY-TYP-001`). Hold unknown JSON/external payloads as `object` instead of `Any` (`PY-TYP-002`), and avoid `cast` or unscoped `# type: ignore`.
-  - Enforce runtime validation at system boundaries (`PY-VAL-001`): reject `bool` where `int` is expected (`type(x) is int`), guard numeric bounds, and validate LLM/external outputs against controlled allowlists (`PY-LLM-001`).
-- **Exceptions, Security & Resources**:
-  - Never use bare `except:` or swallow `asyncio.CancelledError`/`BaseException` (`PY-EXC-002`, `PY-ASY-001`).
-  - Explicitly use `from exc` or `from None` when translating exceptions (`PY-EXC-001`), and use `from None` + redaction when rejecting invalid config/secrets so formatted tracebacks and logs never echo raw secret values (`PY-SEC-001`).
-  - Specify `encoding="utf-8"` explicitly on text files (`PY-FIO-001`) and use `with`/`ExitStack` for owned resources without closing caller-borrowed streams (`PY-RES-001`).
-- **Time, Money, Concurrency, DB & HTTP**:
-  - Use timezone-aware UTC (`datetime.now(UTC)`) and `time.monotonic()` for deadlines (`PY-TIM-001`); use `Decimal` from `str`/`int` with explicit rounding for financial amounts (`PY-NUM-001`).
-  - Protect shared mutable thread state explicitly (`PY-CON-001`), bound async batch concurrency via fixed workers + bounded queues (`PY-ASY-002`), and avoid blind retries on non-idempotent network writes (`PY-NET-001`).
-  - Wrap multi-step DB writes atomically, verify persistence via an independent connection (`PY-DBT-001`), enforce idempotency with DB `UNIQUE` constraints (`PY-DBT-002`), and enable SQLite `PRAGMA foreign_keys = ON` only outside active transactions + verify readback `1`.
-  - Separate HTTP `412 Precondition Failed` (`If-Match`) from `409 Conflict` (`PY-WEB-001`).
-- **Verification**:
-  - Run `ruff format --check`, `ruff check --no-fix --no-fix-only`, `mypy`, and `pytest` inside the project's isolated virtualenv. Do not weaken checks, skip failing tests, or claim unverified environments passed.
+- `PY-FUN-001` For independent defaults allocate on `is None`. In-place operations preserve the identity of empty and nonempty inputs. Avoid `items or []`. Make intentional sharing explicit with ownership, concurrency and cleanup rules.
+- `PY-NET-001` Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending through later failures until an authoritative receipt or reconciliation resolves it.
+- Validate untrusted data, including model output, against runtime contracts and permissions. Require human confirmation for high-risk writes. Keep transactions atomic, verify persisted effects independently, bound concurrency, release resources and propagate cancellation.
+- Prefer a direct implementation. Preserve contracts in refactors. Never hide failures with `Any`, `cast`, broad ignores, weaker settings, skips or excessive mocks. Use the project's isolated validation commands. Report actual commands, versions, exit codes, test counts and gaps. Collection alone proves no execution.
 
 ## Support scope and acceptance
 

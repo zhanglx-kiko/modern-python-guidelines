@@ -16,8 +16,8 @@ min_python = "3.11"
 max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有消费大语言模型结构化输出或执行 AI 工具调用（Tool Calling）的业务应用。"
 applicability_en = "Applies across Python 3.11–3.15 to all applications consuming LLM structured outputs or dispatching AI tool calls."
-summary_en = "Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects."
-verified_date = "2026-12-16"
+summary_en = "Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing."
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -37,6 +37,12 @@ symbol = "process_ai_extraction_candidates"
 description_zh = "复用严格 JSON 校验、显式配置空白候选策略（拒绝或显式计数跳过）确保总数守恒、核验受控 SKU 白名单，并对超阈值写入标记需人工确认。"
 description_en = "Reuses strict JSON parsing, enforces candidate count conservation under explicit blank policy, checks an authoritative SKU allowlist, and flags high-risk writes for human confirmation."
 
+[[examples.compliant]]
+path = "examples/patterns/data_and_ai.py"
+symbol = "submit_reviewed_extraction"
+description_zh = "复查门店、审核人和完整预览，拒绝未授权或变更后的副作用。"
+description_en = "Recheck store, reviewer, preview and current SKU permissions before submission."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/stage3_patterns.py"
 symbol = "process_ai_candidates_drops_blanks_bug"
@@ -47,6 +53,11 @@ description_en = "Drops blank candidates silently when `parse_replenishment_line
 path = "tests/test_stage3_security_web_data_ai.py"
 symbol = "test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate"
 description_zh = "离线验证严格拒绝空白与显式跳过空白两种模式下的计数守恒、未知 SKU 拦截、超阈值人工确认标记以及反例静默丢候选缺陷。"
+
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_confirm_only_reviewed_candidates_in_current_scope"
+description_zh = "未授权、变更和撤权时零写入，重复确认仅落一单。"
 
 [[sources]]
 title = "OWASP Top 10 for Large Language Model Applications"
@@ -70,9 +81,9 @@ note_zh = "凌霄版 AI 应用工程决策：离线可测的模型输出边界�
 **【强制】** 大语言模型生成的文本、JSON 或工具调用参数在信任等级上等同于**外部不可信输入**，进入业务状态变更前必须满足四项约束：
 
 1. **独立确定性结构校验**：不盲信模型 JSON Mode 或提示词约束，必须经过独立的严格类型与范围校验（遵守 [PY-VAL-001](./PY-VAL-001.md)）；
-2. **候选数量守恒**：对模型返回的每一条候选（含空白/空串候选）必须有明确去向——要么明确拒绝、要么显式计数跳过，保证 `输入候选总数 == 有效数 + 拒绝数 + 明确跳过数`，绝不静默丢弃；
+2. **候选数量守恒**：对模型返回的每一条候选（含空白/空串候选）必须有明确去向——校验通过计为有效，未通过计为拒绝，允许跳过时显式计数，保证 `输入候选总数 == 有效数 + 拒绝数 + 明确跳过数`，绝不静默丢弃；
 3. **权威主数据与权限复核**：通过 JSON 结构校验**不等于**业务合法——必须另行核对目标实体是否真实存在（如 SKU 主数据白名单）及服务端真实认证租户权限；
-4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经权限用户显式确认后再执行。
+4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经有权限的用户显式确认后再执行。确认应绑定作用域、操作和具体内容。写入前复核当前权限与主数据，审批后变更的内容须重新确认。
 
 ---
 
@@ -130,6 +141,13 @@ def process_ai_extraction_candidates(
     - Flags ``requires_human_confirmation`` when any accepted candidate meets or
       exceeds ``high_risk_write_threshold_boxes``.
     """
+    if blank_policy not in ("reject", "skip"):
+        raise ValueError("invalid blank policy")
+    if (
+        type(high_risk_write_threshold_boxes) is not int
+        or high_risk_write_threshold_boxes < 1
+    ):
+        raise ValueError("invalid confirmation threshold")
     total = 0
     valid: list[ReplenishmentRecord] = []
     rejected: list[ImportErrorRecord] = []
@@ -160,7 +178,7 @@ def process_ai_extraction_candidates(
                 ImportErrorRecord(
                     line_number=idx,
                     code=ImportErrorCode.INVALID_SKU,
-                    detail=f"unknown or unauthorized sku: {outcome.sku}",
+                    detail="unknown or unauthorized sku",
                 )
             )
             continue
@@ -179,6 +197,54 @@ def process_ai_extraction_candidates(
 
 ---
 
+[`submit_reviewed_extraction`](../../examples/patterns/data_and_ai.py) 复查门店、审核人和完整预览，拒绝未授权或变更后的副作用。 运行边界见[跨步骤测试](../../tests/test_order_workflow.py)。
+
+<!-- sync-code: examples/patterns/data_and_ai.py#submit_reviewed_extraction -->
+```python
+def submit_reviewed_extraction(
+    db_path: Path,
+    request: ReviewRequest,
+    *,
+    current_store: str,
+    actor: str,
+    reviewers: AbstractSet[str],
+    allowed_skus: AbstractSet[str],
+    approved: ReviewRequest | None,
+) -> IdempotentOrderResult:
+    """Offline example. One database per store, every order needs manual approval.
+
+    The trusted application supplies the current identity, permissions, preview
+    and human decision. Never populate these from the model or request body.
+    Only complete, validated batches are eligible. Revalidate before insertion.
+    """
+    report = request.report
+    if (
+        not actor.strip()
+        or actor not in reviewers
+        or not current_store.strip()
+        or current_store != request.store
+        or approved is None
+        or approved != request
+    ):
+        raise PermissionError("missing or stale approval")
+    if (
+        not request.order_no.strip()
+        or not report.valid
+        or report.rejected
+        or report.explicitly_skipped
+        or report.total_candidates != len(report.valid)
+    ):
+        raise ValueError("incomplete extraction")
+    lines: list[OrderLineInput] = []
+    for row in report.valid:
+        if row.sku not in allowed_skus:
+            raise PermissionError("SKU no longer allowed")
+        lines.append(OrderLineInput(validate_sku(row.sku), validate_boxes(row.boxes)))
+    return submit_order_idempotent_sqlite(db_path, request.order_no, actor, lines)
+```
+
+---
+
 ## 适用边界与例外
 
 1. **普通 JSONL 物理文件的空行跳过契约保持不变**：`examples/replenishment/importer.py` 在导入磁盘 JSONL 文件时跳过物理空行属于既定文件契约；而在 AI 候选列表审计场景中需显式选择 `blank_policy="reject"` 或 `blank_policy="skip"` 并记录计数。
@@ -192,6 +258,8 @@ def process_ai_extraction_candidates(
 ---
 
 ## 对应自动化测试
+
+- [`test_confirm_only_reviewed_candidates_in_current_scope`](../../tests/test_order_workflow.py) 未授权、变更和撤权时零写入，重复确认仅落一单。
 
 - [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)（`test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate`）。
 

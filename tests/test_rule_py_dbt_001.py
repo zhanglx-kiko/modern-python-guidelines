@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import sys
 from contextlib import closing
@@ -26,6 +27,27 @@ from fixtures.counterexamples.stage2_rule_gaps import (
 )
 
 
+def test_atomic_order_preserves_unicode_and_bytes_like_text(tmp_path: Path) -> None:
+    db = tmp_path / "raw_text.db"
+    init_order_schema(db)
+    lines = [OrderLineInput("b'A'", 1), OrderLineInput(" 茶🍵 ", 2)]
+    save_replenishment_order_atomic(db, "订单19", "b'buyer'", lines)
+    receipt = submit_order_idempotent_sqlite(db, "订单19", "b'buyer'", lines)
+    assert receipt.created is False
+    assert receipt.lines == (("b'A'", 1), (" 茶🍵 ", 2))
+    with closing(sqlite3.connect(db)) as check:
+        assert check.execute(
+            "SELECT order_no, typeof(order_no), created_by, typeof(created_by) FROM orders"
+        ).fetchall() == [("订单19", "text", "b'buyer'", "text")]
+        assert check.execute(
+            "SELECT id, order_no, typeof(order_no), sku, typeof(sku), boxes, "
+            "typeof(boxes) FROM order_lines ORDER BY id"
+        ).fetchall() == [
+            (1, "订单19", "text", "b'A'", "text", 1, "integer"),
+            (2, "订单19", "text", " 茶🍵 ", "text", 2, "integer"),
+        ]
+
+
 def test_compliant_atomic_order_commit_persists_header_and_all_lines(
     tmp_path: Path,
 ) -> None:
@@ -48,6 +70,38 @@ def test_compliant_atomic_order_commit_persists_header_and_all_lines(
     assert lines == [("A001", 3), ("B002", 5)]
 
 
+@pytest.mark.parametrize("raw", ["true", "1.5", "1.0", '"1"', "1000001"])
+def test_atomic_writer_rejects_invalid_input(tmp_path: Path, raw: str) -> None:
+    db = tmp_path / "non_integer.db"
+    init_order_schema(db)
+    with pytest.raises(ValueError, match="boxes"):
+        save_replenishment_order_atomic(
+            db, "p", "buyer", [OrderLineInput("A", json.loads(raw))]
+        )
+    with closing(sqlite3.connect(db)) as check:
+        assert check.execute("SELECT * FROM orders").fetchall() == []
+        assert check.execute("SELECT * FROM order_lines").fetchall() == []
+
+
+@pytest.mark.parametrize("boxes", [1.5, 1_000_001])
+def test_new_table_rejects_invalid_boxes_even_with_direct_sql(
+    tmp_path: Path, boxes: float | int
+) -> None:
+    db = tmp_path / "constraint.db"
+    init_order_schema(db)
+    with closing(sqlite3.connect(db, isolation_level=None)) as writer:
+        writer.execute("INSERT INTO orders VALUES ('p', 'buyer')")
+        with pytest.raises(sqlite3.IntegrityError) as caught:
+            writer.execute(
+                "INSERT INTO order_lines (order_no, sku, boxes) VALUES ('p', 'A', ?)",
+                (boxes,),
+            )
+        assert caught.value.sqlite_errorname == "SQLITE_CONSTRAINT_CHECK"
+    with closing(sqlite3.connect(db)) as check:
+        assert check.execute("SELECT * FROM orders").fetchall() == [("p", "buyer")]
+        assert check.execute("SELECT * FROM order_lines").fetchall() == []
+
+
 def test_compliant_atomic_order_rolls_back_completely_when_second_line_fails(
     tmp_path: Path,
 ) -> None:
@@ -55,7 +109,7 @@ def test_compliant_atomic_order_rolls_back_completely_when_second_line_fails(
     db_path = tmp_path / "orders_rollback.sqlite3"
     init_order_schema(db_path)
 
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(sqlite3.IntegrityError) as caught:
         save_replenishment_order_atomic(
             db_path,
             order_no="ORD-2026-BAD",
@@ -65,6 +119,11 @@ def test_compliant_atomic_order_rolls_back_completely_when_second_line_fails(
                 OrderLineInput(sku="B002", boxes=0),  # violates CHECK (boxes > 0)
             ],
         )
+
+    assert caught.value.sqlite_errorname == "SQLITE_CONSTRAINT_CHECK"
+    with closing(sqlite3.connect(db_path)) as check:
+        assert check.execute("SELECT * FROM orders").fetchall() == []
+        assert check.execute("SELECT * FROM order_lines").fetchall() == []
 
     # Independent connection verifies zero orphaned header or partial line rows
     header_exists, lines = read_persisted_order_snapshot(db_path, "ORD-2026-BAD")
@@ -81,6 +140,13 @@ def test_compliant_atomic_order_rolls_back_completely_when_second_line_fails(
     header_after, lines_after = read_persisted_order_snapshot(db_path, "ORD-2026-BAD")
     assert header_after is True
     assert lines_after == [("A001", 3)]
+    with closing(sqlite3.connect(db_path)) as check:
+        assert check.execute("SELECT order_no, created_by FROM orders").fetchall() == [
+            ("ORD-2026-BAD", "planner-a")
+        ]
+        assert check.execute(
+            "SELECT order_no, sku, boxes, typeof(boxes) FROM order_lines"
+        ).fetchall() == [("ORD-2026-BAD", "A001", 3, "integer")]
 
 
 def test_counterexample_partial_commit_leaves_corrupt_orphan_rows(

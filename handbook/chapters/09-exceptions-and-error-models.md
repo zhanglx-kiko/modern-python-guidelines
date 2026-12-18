@@ -19,7 +19,7 @@ Python 以异常作为核心错误传播机制，但缺乏清晰的错误分层�
 
 - **适用范围**：Python `3.11–3.15` 通用库、CLI 工具、批处理任务与服务端应用。
 - **关键语言特性**：
-  - `raise NewError(...) from exc` 与 `raise NewError(...) from None`（PEP 3134 / PEP 409）全版本支持；
+  - `raise NewError(...) from exc` 指明原因。`from None` 的语法来自 PEP 409，Python 3.3 采用 PEP 415 的实现，抑制默认展示会保留 `__context__`。状态与替代关系见 [PY-EXC-001](../rules/PY-EXC-001.md)。
   - `ExceptionGroup`、`BaseExceptionGroup` 与 `except*` 语法自 **Python 3.11** 正式引入（[PEP 654](https://peps.python.org/pep-0654/)，Final，3.11），与 `asyncio.TaskGroup` 紧密配合；
   - `BaseException.add_note(note)` 同样自 **Python 3.11** 引入（[PEP 678](https://peps.python.org/pep-0678/)，Final，3.11），适合在不更换异常类型的前提下附加行号、SKU 或批次上下文。
 

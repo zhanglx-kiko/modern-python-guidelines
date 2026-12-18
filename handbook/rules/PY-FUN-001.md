@@ -16,8 +16,8 @@ min_python = "3.11"
 max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 通用语义下所有需要独立可变容器（list、dict、set 或自定义可变对象）的函数与方法参数。"
 applicability_en = "Applies across Python 3.11–3.15 to functions and methods whose omitted parameters should yield independent mutable containers."
-summary_en = "Never use a mutable literal or container as a default parameter value when each omitted call needs independent state; default to None and initialize inside the function body using an explicit `is None` check (never `items or []`)."
-verified_date = "2026-12-15"
+summary_en = "For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup."
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "partial"
@@ -90,6 +90,13 @@ symbol = "test_truthy_fallback_counterexample_breaks_empty_list_identity"
 description_zh = "证明 `items or []` 反例在显式传入空列表时丢失对象身份。"
 
 [[sources]]
+title = "凌霄版工程约定"
+ref = "examples/replenishment/importer.py"
+kind = "lingxiao-decision"
+verified_date = "2026-12-18"
+note_zh = "原地追加保留显式传入的对象身份。"
+
+[[sources]]
 title = "Python 3.11 Language Reference — Function definitions (default parameter evaluation)"
 url = "https://docs.python.org/3.11/reference/compound_stmts.html#function-definitions"
 kind = "python-language-reference"
@@ -127,7 +134,7 @@ note_zh = "企业工程实践参考：避免在函数与方法定义中使用可
 合规做法应当：
 
 1. 将默认值声明为 `None`（例如 `items: list[int] | None = None`），并在函数体内通过**显式身份判断 `if items is None:`** 按需创建新容器；
-2. 保留调用方显式传入容器时的既有语义——无论是显式传入空列表还是非空列表，都应操作调用方传入的同一对象，**禁止使用 `items = items or []` 替代 `if items is None:`**；
+2. 遵循显式输入的契约。原地追加接口必须保留调用方传入的空容器和非空容器的对象身份，禁止用 `items = items or []` 替代 `if items is None:`。若接口承诺返回新副本，则应验证输入未被修改且副本隔离。
 3. 如果函数确实需要在多次调用间有意共享状态（例如缓存或受控缓冲），不得借助隐蔽的可变默认参数实现，而应采用显式的生命周期与所有权设计（如类实例属性、上下文对象或 `functools.lru_cache`）。
 
 ---
@@ -229,6 +236,8 @@ def collect_box_quantities(
 ---
 
 ## 权威来源
+
+- [凌霄版工程约定](../../examples/replenishment/importer.py)（`lingxiao-decision`，2026-12-18 核验）。原地追加保留显式传入的对象身份。
 
 - [Python 3.11 Language Reference — Function definitions](https://docs.python.org/3.11/reference/compound_stmts.html#function-definitions)（`python-language-reference`，核验日期：`2026-12-15`）
 - [Python 3.15 Language Reference — Function definitions](https://docs.python.org/3.15/reference/compound_stmts.html#function-definitions)（`python-language-reference`，核验日期：`2026-12-15`）

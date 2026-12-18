@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有应用服务、验证工程与对外发布公共库/SDK 的 `pyproject.toml` 与依赖锁定治理。"
 applicability_en = "Applies across Python 3.11–3.15 to `pyproject.toml` metadata and lockfile strategy for both applications and publishable libraries."
 summary_en = "Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies."
-verified_date = "2026-12-17"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -87,7 +87,7 @@ note_zh = "说明 `uv lock --check` 与 `uv sync --locked` 的外层环境复现
 **【推荐】** 必须按交付形态区分依赖管理策略，且一律在**隔离虚拟环境**中安装依赖（禁止向系统公共 Python `site-packages` 安装项目包）：
 
 1. **部署应用、服务端与开发/验证仓库**：使用锁文件（如 `uv.lock` 或 `pylock.toml`）锁定全部传递依赖与校验摘要，并通过 `[dependency-groups]` 锁定开发检查工具版本；
-2. **对外发布的公共库 / SDK**：在 `[project]` 中声明最低兼容下限（如 `requires-python = ">=3.11"`）与 SPDX 许可证表达式，**不应**仅凭当前测试矩阵上限添加人为 `requires-python` 上限（如 `<3.15`），也不应在 `[project.dependencies]` 中用 `==` 硬锁死消费者运行依赖（除非上游存在已证实的破坏性不兼容）。
+2. **对外发布的公共库 / SDK**：在 `[project]` 中声明最低兼容下限（如 `requires-python = ">=3.11"`）与 SPDX 许可证表达式，**不应**仅凭当前测试矩阵上限添加人为 `requires-python` 上限（如 `<3.15`），也不应在 `[project]` 的 `dependencies` 数组 中用 `==` 硬锁死消费者运行依赖（除非上游存在已证实的破坏性不兼容）。
 
 ---
 

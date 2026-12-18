@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有在 `except` 处理器内将底层异常转换为领域异常或公共接口异常的边界模块。"
 applicability_en = "Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks."
 summary_en = "When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -94,11 +94,18 @@ verified_date = "2026-12-16"
 note_zh = "凌霄版工程决定：在异常转换边界强制显式裁决 `from exc` 或 `from None`，避免与隐式上下文混淆。"
 
 [[sources]]
-title = "PEP 3134 — Exception Chaining and Embedded Tracebacks & PEP 409 — Suppressing exception context"
+title = "PEP 409 — Suppressing exception context"
 url = "https://peps.python.org/pep-0409/"
 kind = "pep"
-verified_date = "2026-12-16"
-note_zh = "PEP 3134（Final，3.0）与 PEP 409（Final，3.3）确立了显式原因链与显式上下文抑制的双轨模型。"
+verified_date = "2026-12-18"
+note_zh = "Final，3.3。保留 from None 语法，原实现方案由 PEP 415 替代。"
+
+[[sources]]
+title = "PEP 415 — Implement context suppression with exception attributes"
+url = "https://peps.python.org/pep-0415/"
+kind = "pep"
+verified_date = "2026-12-18"
+note_zh = "Final，3.3。通过 __suppress_context__ 控制默认展示，保留 __context__。"
 
 [[sources]]
 title = "Ruff Rule B904 — raise-without-from-inside-except"
@@ -220,5 +227,5 @@ def parse_order_payload_strict(line_number: int, raw_json: str) -> tuple[str, in
 ## 权威来源
 
 - [Python 3.15 Language Reference — The `raise` statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement)（`python-language-reference`，核验日期：`2026-12-16`）
-- [PEP 409 — Suppressing exception context](https://peps.python.org/pep-0409/)（`pep`，Final，Python 3.3，核验日期：`2026-12-16`）
+- [PEP 409](https://peps.python.org/pep-0409/) 与替代其实现的 [PEP 415](https://peps.python.org/pep-0415/)（`pep`，均为 Final，Python 3.3，2026-12-18 核验）。
 - [Ruff Rule B904 — raise-without-from-inside-except](https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/)（`tool-docs`，核验日期：`2026-12-16`）

@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有工程测试验收入口、CI 质量门禁脚本与缺陷回归验证流程。"
 applicability_en = "Applies across Python 3.11–3.15 to automated test gates, CI verification scripts, and regression proof pipelines."
 summary_en = "Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -50,6 +50,11 @@ description_zh = "验证门禁证据校验拒绝 `executed_count == 0` 的虚假
 path = "tests/test_verification_guards.py"
 symbol = "test_pytest_audit_rejects_collect_only_and_env_addopts"
 description_zh = "本仓库真实隔离回归测试：在临时副本中注入 `--collect-only` 与 `PYTEST_ADDOPTS` 验证完整门禁真实拦截。"
+
+[[tests]]
+path = "tests/test_stage3_security_web_data_ai.py"
+symbol = "test_invalid_gate_counts_cannot_prove_success"
+description_zh = "拒绝负计数和伪装成数字的布尔值。"
 
 [[sources]]
 title = "pytest Documentation — Exit Codes & Writing Hook Functions"
@@ -113,6 +118,19 @@ def verify_test_gate_evidence(evidence: GateExecutionEvidence) -> list[str]:
     code is ``0``.
     """
     errors: list[str] = []
+    if any(
+        type(value) is not int or value < 0
+        for value in (
+            evidence.exit_code,
+            evidence.collected_count,
+            evidence.executed_count,
+            evidence.passed_count,
+            evidence.failed_count,
+            evidence.skipped_count,
+            evidence.deselected_count,
+        )
+    ):
+        return ["gate evidence must contain non-negative integer counts and status"]
     if evidence.exit_code != 0:
         errors.append(f"non-zero exit code: {evidence.exit_code}")
     if evidence.collected_count < 1:
@@ -153,6 +171,8 @@ def verify_test_gate_evidence(evidence: GateExecutionEvidence) -> list[str]:
 ---
 
 ## 对应自动化测试
+
+- [`test_invalid_gate_counts_cannot_prove_success`](../../tests/test_stage3_security_web_data_ai.py) 拒绝负计数和伪装成数字的布尔值。
 
 - [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)（`test_py_arc_001_pkg_001_tst_001_agt_001_engineering_contracts`）与 [`tests/test_verification_guards.py`](../../tests/test_verification_guards.py)（`test_pytest_audit_rejects_collect_only_and_env_addopts` 等全套门禁负向回归）。
 

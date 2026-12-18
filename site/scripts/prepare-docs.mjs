@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministically prepares VitePress markdown pages inside site/.src-generated/
- * directly from repository Single Sources of Truth (handbook/, generated/, configs/, ide/, ai/, skills/).
+ * directly from repository Single Sources of Truth (handbook/, generated/, configs/, ai/, skills/).
  * Zero hand-copied handbook prose lives inside site/.
  */
 
@@ -62,12 +62,8 @@ function rewriteLinksForSite(markdown, sourceRelPosix) {
         return `${prefix}/en/rules${hash}${suffix}`;
       if (resolved === 'configs/README.md')
         return `${prefix}/adoption/configs${hash}${suffix}`;
-      if (resolved === 'ide/README.md')
-        return `${prefix}/adoption/ide${hash}${suffix}`;
-      if (resolved === 'ide/pycharm/README.md')
-        return `${prefix}/adoption/pycharm${hash}${suffix}`;
-      if (resolved === 'ide/vscode/README.md')
-        return `${prefix}/adoption/vscode${hash}${suffix}`;
+      if (resolved === 'ai/tasks.md') return `${prefix}/adoption/tasks${hash}${suffix}`;
+      if (resolved === 'ai/evaluation.md') return `${prefix}/adoption/evaluation${hash}${suffix}`;
       if (resolved === 'ai/README.md')
         return `${prefix}/adoption/ai${hash}${suffix}`;
       if (resolved === 'skills/modern-python-guidelines/SKILL.md')
@@ -293,13 +289,12 @@ function main() {
     )
   );
 
-  // 5. Adoption pages derived from configs/, ide/, ai/, skills/
+  // 5. Adoption pages derived from configs/, ai/, skills/
   const adoptionMap = [
     ['configs/README.md', 'adoption/configs.md'],
-    ['ide/README.md', 'adoption/ide.md'],
-    ['ide/pycharm/README.md', 'adoption/pycharm.md'],
-    ['ide/vscode/README.md', 'adoption/vscode.md'],
     ['ai/README.md', 'adoption/ai.md'],
+    ['ai/tasks.md', 'adoption/tasks.md'],
+    ['ai/evaluation.md', 'adoption/evaluation.md'],
     ['skills/modern-python-guidelines/SKILL.md', 'adoption/skill.md']
   ];
   for (const [srcRel, destRel] of adoptionMap) {
@@ -315,12 +310,13 @@ function main() {
     [
       '# 工程配套与团队接入总览',
       '',
-      '本手册除 24 章中文正文与 正式规则外，还提供面向下游业务 Python 仓库的完整工程落地套件：',
+      '先[读手册](/guide/)，也可以直接[查规则](/rules/)。业务项目按需选择配置或 AI 模板。维护本仓库时才需要执行完整验证。',
+      '',
+      '用仓库根目录的隔离环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期 2 行成功、3 行失败，退出码 2。[跟读五个案例](/guide/) · [复制任务模板](/adoption/tasks) · [离线评测](/adoption/evaluation)',
       '',
       '| 套件目录 | 用途说明 | 阅读入口 |',
       '| --- | --- | --- |',
       '| `configs/` | 新项目、公共库、存量渐进接入三类 `pyproject.toml` 与 `.editorconfig` 模板 | [查看下游配置模板](/adoption/configs) |',
-      '| `ide/` | PyCharm 2025.3 / 2026.3（原生 Ruff LSP + uv + mypy）与 VS Code 扩展/设置模板 | [查看 IDE 集成总览](/adoption/ide) |',
       '| `ai/` | 下游业务仓库专用 `AGENTS.md`、`CLAUDE.md`、Cursor `.mdc` 与 Copilot 指引 | [查看下游 AI 模板](/adoption/ai) |',
       '| `skills/modern-python-guidelines/` | 可直接复用的渐进式披露 Agent Skill（引用切片自动派生） | [查看 Agent Skill](/adoption/skill) |',
       '| `.github/workflows/verify.yml` | 在 Ubuntu 和 Windows 上验证代码与手册，在 Ubuntu 上构建并校验文档站 | [查看版本与验证状态](/versioning) |',
@@ -336,7 +332,7 @@ function main() {
       '',
       '## 当前发布状态',
       '',
-      '- **当前状态**：`Unreleased`（第三阶段：全书 24 章精修、正式规则与完整工程配套落地）',
+      '- **当前状态**：`Unreleased`',
       '- **开源许可证**：Apache License 2.0（`SPDX: Apache-2.0`）',
       '- **正式发布授权边界**：当前未决定正式版本号，未执行 `git tag`、GitHub Release 或在线站点远端部署。',
       '',
@@ -345,12 +341,19 @@ function main() {
       '| 维度 | 已实际验证 | 明确未验证范围 |',
       '| --- | --- | --- |',
       '| Python 解释器（Windows） | `CPython 3.11.18`、`3.14.11`、`3.15.3`（均为 `final`），默认编码 + 显式 UTF-8 | `Python 3.12`、`3.13`、自由线程 `3.14t`、`3.16` 开发版 |',
-      '| 操作系统与远端 CI | 本地 Windows 和 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 的 Windows、Ubuntu 环境。文档站在本地与 Ubuntu 上完成构建和校验 | macOS |',
-      '| IDE 与第三方 Web 框架 | 官方文档核验、JSON 校验、下游 CLI 烟雾实测 | 桌面 PyCharm / VS Code GUI 实机交互、FastAPI / Django / Pydantic / SQLAlchemy 集成实测 |',
+      '| 操作系统与远端 CI | 本地 Windows。按提交查看 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 的 Windows、Ubuntu 记录，工作区改动需另验 | macOS |',
+      '| 第三方 Web 框架 | 第 21 章的文档对照 | FastAPI / Django / Pydantic / SQLAlchemy 集成实测 |',
+      '',
+      '## 发布前检查清单',
+      '',
+      '1. 冻结候选并核对工作区新增文件，确认中英文入口、中文规则、派生字典和 Skill 同版。检查许可、敏感信息和授权范围。',
+      '2. 逐个目标解释器从锁文件复现，保留真实诊断、完整测试统计、混合样本退出码与行结果。按提交核对远端 CI，列出缺证环境。',
+      '3. 全新构建并核对导航、索引、手机宽度和子路径。确认仓库源码链接所用分支包含本次新增文件。用[离线题组](/adoption/evaluation)抽查规则例外。',
+      '4. 分别取得推送、Pages、版本号、标签和发布授权。若获准上线，记录可恢复的上一版产物和停止条件，上线后按实际地址复查搜索、资源和链接。',
       '',
       '## 未来版本化文档演进策略',
       '',
-      '1. 待项目负责人授权发布 `v1.0.0` 后，文档站将以 Git Tag 归档主要版本快照，并在导航栏显式展示版本号与更新日志；',
+      '1. 待项目负责人授权发布正式版本后，文档站将以 Git Tag 归档主要版本快照，并在导航栏显式展示版本号与更新日志；',
       '2. 每条正式规则（`PY-XXX-NNN`）保持 ID 长期稳定，跨版本演进时通过 `min_python`、`max_target_python` 与 `python_scope` 元数据标明适用区间，不回收已废弃规则 ID；',
       '3. 所有派生文件（`generated/rules.json`、`generated/rules.en.md`、`skills/.../references/*.md` 与站点页面）继续严格由 `handbook/` 单一事实源自动生成。',
       ''
@@ -385,15 +388,18 @@ function main() {
       '      text: Chinese Handbook (SSOT)',
       '      link: /guide/',
       '    - theme: alt',
-      '      text: Adoption Kits',
+      '      text: AI Coding and Review',
+      '      link: /adoption/ai',
+      '    - theme: alt',
+      '      text: Examples and Settings',
       '      link: /adoption/',
       'features:',
       '  - title: Single Source of Truth',
       '    details: All formal rules live in handbook/rules/*.md and deterministically generate rules.json, rules.en.md, Skill references, and this docs site.',
       '  - title: Honest Verification Boundaries',
-      '    details: Tested on CPython 3.11.18, 3.14.11, and 3.15.3 (final) under default and UTF-8 modes on Windows; untested minors (3.12/3.13) and GUI/framework runs are labeled explicitly.',
+      '    details: Tested on CPython 3.11.18, 3.14.11, and 3.15.3 (final) under default and UTF-8 modes on Windows; untested minors (3.12/3.13) and framework integrations are labeled explicitly.',
       '  - title: Ready-to-Adopt Engineering Kits',
-      '    details: Ships downstream pyproject.toml templates, PyCharm/VS Code guides, AI templates (AGENTS.md, CLAUDE.md, Cursor, Copilot), and an Agent Skill.',
+      '    details: Ships downstream pyproject.toml templates, AI templates (AGENTS.md, CLAUDE.md, Cursor, Copilot), and an Agent Skill.',
       '---',
       ''
     ].join('\n')
@@ -408,24 +414,24 @@ function main() {
       'hero:',
       '  name: 现代 Python 开发手册',
       '  text: 凌霄版（Unreleased）',
-      '  tagline: 面向 Python 3.11–3.15 的可执行工程规范体系：24 章中文精修正文、正式规则、Ruff / mypy / pytest 门禁模板与 AI 协同套件。',
+      '  tagline: 从补货单导入到订单对账，给开发者与 AI 编码助手的 Python 3.11–3.15 工程手册。',
       '  actions:',
       '    - theme: brand',
       '      text: 开始阅读 24 章手册',
       '      link: /guide/',
       '    - theme: alt',
-      `      text: 浏览 ${rules.length} 条正式规则`,
-      '      link: /rules/',
+      '      text: AI 编码与审查',
+      '      link: /adoption/ai',
       '    - theme: alt',
-      '      text: 工程接入与模板',
+      '      text: 验证示例与选用配置',
       '      link: /adoption/',
       'features:',
       '  - title: 唯一事实源（SSOT）与确定性派生',
-      '    details: 全部 24 章正文与 正式规则统一维护在 handbook/，自动生成 JSON 字典、英文速查、Agent Skill 引用切片与本静态站点。',
+      '    details: 全部 24 章正文与正式规则统一维护在 handbook/，自动生成 JSON 字典、英文速查、Agent Skill 引用切片与本静态站点。',
       '  - title: 静态检查与行为验收分离',
       '    details: 诚实区分 Ruff/mypy 精确 AST 诊断覆盖与运行期契约边界（外部校验、SQLite 事务与外键顺序、asyncio 取消、配置脱敏与 HTTP 412/409）。',
-      '  - title: 完整下游落地配套',
-      '    details: 提供新项目/公共库/存量渐进配置模板（configs/）、PyCharm & VS Code 集成指引（ide/）、下游 AI 指引（ai/）与可复用 Agent Skill（skills/）。',
+      '  - title: 按项目选用配置',
+      '    details: 提供新项目/公共库/存量渐进配置模板（configs/）、下游 AI 指引（ai/）与可复用 Agent Skill（skills/）。',
       '---',
       '',
       '## 快速导航',

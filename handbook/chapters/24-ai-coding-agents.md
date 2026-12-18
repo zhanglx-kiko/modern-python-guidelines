@@ -6,6 +6,8 @@
 > 2. **面向下游业务仓库的 AI 指引模板与 Agent Skill**：位于独立目录 [`ai/`](../../ai/README.md) 与 [`skills/modern-python-guidelines/`](../../skills/modern-python-guidelines/SKILL.md)，供业务仓库按需复制裁剪；
 > 3. **本章正文**：面向所有 Python 研发团队与 AI Coding Agent（Claude Code、Codex、Antigravity、Cursor 等）的通用协同工程规约。
 
+实际使用可从[十一类任务模板](../../ai/tasks.md)复制公共约束和一个任务块。用[离线评测](../../ai/evaluation.md)测试助手是否能区分“拿到一个键”和“服务端保证可以重放”。评审默认只读，功能开发先用锁定版本的源码、签名或最小调用核对 API，再根据现有调用者决定是否抽象。
+
 ## 1. 本章解决什么工程问题
 
 AI Coding Agent 极大提升了编码与文档产出速度，但若缺少工程化的协作护栏，会以极快速度放大五类新风险：
@@ -25,7 +27,7 @@ AI Coding Agent 极大提升了编码与文档产出速度，但若缺少工程�
 
 ---
 
-## 3. 核心工程决策：AI 协同全流程五步纪律
+## 3. 核心工程决策：AI 协同全流程六项检查
 
 ### 3.1 修改前必查（Step-0 上下文建立）
 

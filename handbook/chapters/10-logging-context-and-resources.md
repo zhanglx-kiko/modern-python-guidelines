@@ -44,7 +44,7 @@
 
 ### 3.3 异常日志：单一责任点原则
 
-- **只在“真正处理并吞掉（或转换为最终响应）异常的边界层”记录一次异常堆栈**（使用 `logger.exception("...")` 或 `logger.error("...", exc_info=exc)`）。
+- 在最终处理异常的边界记录一次。只有异常信息、参数与原因链均可安全展示时才记录堆栈。否则记录稳定错误码和脱敏关联标识，避免把外部原文传给日志。
 - 中间层如果只是补充领域上下文并 `raise DomainError(...) from exc`（见 [PY-EXC-001](../rules/PY-EXC-001.md)），**不要**重复打印同一异常的完整堆栈；如需在中间层附加上下文，优先用 `exc.add_note(...)`（Python 3.11+）或领域异常属性带给边界层统一记录。
 
 ### 3.4 敏感字段保护与日志脱敏
@@ -57,7 +57,7 @@
 在多线程和 `asyncio` 并发服务中，**不要用 `threading.local()` 存放 `request_id`、`tenant_id` 或 `trace_id`**——在异步事件循环里，同一线程会交替调度成百上千个协程，`threading.local()` 会导致不同请求的上下文互相串台！
 
 - 统一使用标准库 `contextvars.ContextVar`：
-  - 每个 `asyncio.Task` 在创建时自动拷贝当前上下文快照，协程切换互不干扰；
+  - `asyncio.Task` 默认复制创建时的上下文。上下文里绑定的可变对象仍可能共享，建议绑定不可变的请求标识。
   - 修改上下文时保留 `token = request_id_var.set(rid)`，并在 `try...finally: request_id_var.reset(token)` 中恢复原上下文，避免池化线程或复用 Worker 残留上一次请求的上下文。
 
 ### 3.6 资源所有权：`with`、`contextlib` 与 `ExitStack`
@@ -81,7 +81,7 @@
 
 ```python
 # 教学正例：用 ExitStack 管理条件性自有资源，绝不误关调用方借出的流对象
-from collections.abc import Iterator
+
 from contextlib import ExitStack
 from pathlib import Path
 from typing import TextIO
@@ -132,6 +132,8 @@ def count_non_empty_lines(source: Path | TextIO) -> int:
 ---
 
 ## 7. 权威来源
+
+- [asyncio.Task](https://docs.python.org/3.11/library/asyncio-task.html#asyncio.Task)（官方文档，2026-12-18 核验）
 
 - [Python 3.15 Standard Library — logging & Logging HOWTO](https://docs.python.org/3.15/howto/logging.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — contextlib (`ExitStack`, `AsyncExitStack`, `closing`)](https://docs.python.org/3.15/library/contextlib.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）

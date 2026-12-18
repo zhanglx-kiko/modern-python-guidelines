@@ -19,8 +19,10 @@
 
 ---
 
-## 与 Agent Skill 的推荐配合方式
+## 从任务到条款
 
-- **`ai/` 模板（常驻轻量护栏）**：保持极简与高信噪比，只写当前仓库的 Python 版本基线、硬性工程红线、验证命令与授权边界，避免把整本手册粘贴进常驻系统上下文。
-- **[`skills/modern-python-guidelines/`](../skills/modern-python-guidelines/SKILL.md)（按需深挖知识包）**：当需要查阅正式规则的完整判定边界、工具盲区或 24 章决策细节时按需加载，由 `handbook/rules/*.md` 与 `handbook/chapters/*.md` 自动生成参考切片。
-- **[`configs/`](../configs/README.md)（可执行工具门禁）**：与下游项目的 `pyproject.toml`（Ruff + mypy + pytest）配合使用，将 AI 生成结果落入确定性只读门禁验收。
+1. **常驻指引**。只选上表中适合项目的一份，合并到已有约束，保留项目的实际命令、授权边界和数据保护要求。模板中的未投用条件须由用户逐项确认。先检查目标工具实际加载了哪个文件。
+2. **按任务查询**。按目标工具约定的位置复制完整的 [Skill 目录](../skills/modern-python-guidelines/SKILL.md)，由[规则与章节索引](../skills/modern-python-guidelines/references/04-rule-index-and-chapters.md)按 ID 定位主题文件。在文件中搜索完整 ID，阅读正式条款和例外。记录所用手册的提交与本地差异，确保 Skill 和规则来自同一候选。未安装 Skill 时可直接查[手册索引](../handbook/README.md)。
+3. **做出判断**。从对应版本的正式规则查原因、正反例、工具盲区和测试。比如[默认参数](../handbook/rules/PY-FUN-001.md)要先区分原地修改与复制，[订单重试](../handbook/rules/PY-NET-001.md)先核对服务端重放协议。无法取得协议时，报告缺证并保留待对账状态。
+
+[复制一份任务书](./tasks.md)开始工作，或用[离线评测题](./evaluation.md)抽查助手是否理解例外。工具配置可按项目从 [configs](../configs/README.md) 选取。依赖同步会写入隔离环境，审核默认只读，执行前核实授权。

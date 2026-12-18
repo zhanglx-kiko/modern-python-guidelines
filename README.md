@@ -2,15 +2,23 @@
 
 **简体中文** · [English](./README_EN.md)
 
-> **当前状态：`Unreleased`（第三阶段：24 章全书精修、正式规则与完整工程配套）**
-> 本仓库提供 24 章中文手册、正式规则与可运行示例，以及工程配置、IDE 指南、AI 协同模板和 Agent Skill。[GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 在 Ubuntu 和 Windows 上验证 Python 代码与手册，并在 Ubuntu 上构建和检查文档站。项目采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)）。
+> **`Unreleased`** · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
-**面向 Python 研发团队、质量门禁维护者与 AI Coding Agent 的可执行现代 Python 工程规约。**
-聚焦通用应用、企业后端与 Web API、脚本与 CLI、公共库/SDK、异步并发与数据库、数据工程与 AI 应用等常见 Python 工程场景，坚持“中文手册为唯一事实源、强制等级与工具能力分离、正反例与真实测试绑定”，不机械照搬 Java 的分层与类型模型。
+开发者可以从一次补货单导入读懂输入校验、错误隔离和重试的取舍。AI 编码、重构和审查时，可以按规则 ID 找到适用条件、例外、正反例与行为测试。
+
+## 从你要做的事开始
+
+1. **阅读手册**。按[角色和任务](./handbook/README.md)进入 24 章，遇到分歧先查[约束等级与裁决顺序](./handbook/conventions.md)。中文正式规则是唯一依据。
+2. **用于 AI 编码与审查**。在业务仓库选一份[常驻模板](./ai/README.md)，按需查询 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 和正式规则。
+3. **验证示例或选择工程配置**。先用本页的隔离环境运行[补货单](./examples/replenishment/importer.py)。下游项目可单独选用[配置模板](./configs/README.md)，阅读无需安装工具。
+
+维护本仓库请读[贡献指南](./CONTRIBUTING.md)。下列验收命令用于本仓库，CI 在 Windows 与 Ubuntu 检查 Python，在 Ubuntu 构建文档站。
 
 ---
 
 ## 快速入口
+
+[复制开发与审核任务](./ai/tasks.md) · [离线评测](./ai/evaluation.md)
 
 - **阅读全书 24 章与 7 条角色阅读路径**：[handbook/README.md](./handbook/README.md)
 - **凡例、三级约束与冲突裁决**：[handbook/conventions.md](./handbook/conventions.md)
@@ -19,7 +27,6 @@
 - **结构化规则字典（自动生成）**：[generated/rules.json](./generated/rules.json)
 - **可运行业务与工程样板**：[补货单逐行导入样板](./examples/replenishment/importer.py) · [mixed.jsonl](./examples/data/mixed.jsonl) · [全书核心规则模式样板](./examples/patterns/)
 - **下游工程配置模板**：[configs/README.md](./configs/README.md)（新项目 / 公共库 / 存量渐进接入 / EditorConfig）
-- **IDE 集成指引**：[ide/README.md](./ide/README.md) · [PyCharm](./ide/pycharm/README.md) · [VS Code](./ide/vscode/README.md)
 - **下游 AI 模板与 Agent Skill**：[ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
 - **静态文档站与持续集成**：[site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **贡献与维护流程**：[CONTRIBUTING.md](./CONTRIBUTING.md) · **开源许可证**：[Apache License 2.0](./LICENSE)
@@ -130,7 +137,7 @@ uv sync --locked --python 3.14.11
 
 - **外层 `uv` vs 内层 Python 验收**：外层 `uv lock --check` 与 `uv sync --locked` 负责锁文件与依赖环境复现；内层 `tools.verify` 与 `tools.check_diagnostics` 属于只读验收包装入口，不修改 `uv.lock`、不安装依赖、不自动修复源码、不重写派生文件。
 - **`tools.verify` 执行顺序与统一预检范围**：
-  1. 先依次运行纯 Python 只读检查：步骤 1 `interpreter-check`、步骤 2 `text-hygiene-and-links`（覆盖 24 章、正式规则、根文档与 `configs/`/`ide/`/`ai/`/`skills/`/`site/README.md` 的离线本地链接与锚点）、步骤 3 `generate-check`（生成物与 Skill 引用切片只读漂移检查）；
+  1. 先依次运行纯 Python 只读检查：步骤 1 `interpreter-check`、步骤 2 `text-hygiene-and-links`（覆盖 24 章、正式规则、根文档与 `configs/`/`ai/`/`skills/`/`site/README.md` 的离线本地链接与锚点）、步骤 3 `generate-check`（生成物与 Skill 引用切片只读漂移检查）；
   2. 在启动任何外部工具或测试子进程前，执行覆盖 Ruff、mypy 与 pytest 的统一只读预检（配置白名单、子目录 Ruff 配置层级、外部工具覆盖变量）；若任一项不合规，则统一阻断步骤 4–8（`ruff-check`、`ruff-format-check`、`mypy-check`、`fixture-diagnostics`、`pytest`），确保不启动可能覆盖正式文件的工具与测试进程；
   3. 最后运行步骤 9 `replenishment-cli-and-docs`（补货单 CLI 实测与中英文文档结构化契约、`LICENSE` SHA-256 校验）。
 - **`tools.check_diagnostics` 独立职责范围**：仅负责 Ruff、mypy 及其子目录配置层级、Ruff/mypy 外部环境变量（`RUFF_OUTPUT_FILE`、`RUFF_OUTPUT_FORMAT`、`RUFF_CACHE_DIR`、`MYPY_CACHE_DIR`）与全量 `fixtures/` 精确诊断验收，**不承担** pytest 完整配置审计职责（后者由 `tools.verify` / `run_audited_pytest` 负责）。
@@ -214,7 +221,6 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
 
 - 尚未实测 `Python 3.12`、`Python 3.13`、自由线程 `CPython 3.14t` 和 macOS。
 - 静态文档站已通过构建和页面校验，尚未部署至 GitHub Pages。
-- `ide/` 指南与模板已对照官方文档核验并通过 JSON 校验，但未在桌面 PyCharm / VS Code GUI 中交互实测；
 - 第 21 章中的 FastAPI / Django / Pydantic / SQLAlchemy 专项基于官方文档核验，尚未在本仓库建立外部框架与 MySQL/PostgreSQL 集成测试；
 - 正式版本号、Git 标签和 GitHub Release 须经项目负责人另行授权。
 

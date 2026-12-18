@@ -16,8 +16,8 @@ min_python = "3.11"
 max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。"
 applicability_en = "Applies across Python 3.11–3.15 to outbound HTTP/RPC/third-party service clients and retry wrappers."
-summary_en = "Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation."
-verified_date = "2026-12-17"
+summary_en = "Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success."
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -58,6 +58,23 @@ path = "tests/test_stage3_concurrency_and_net.py"
 symbol = "test_py_net_001_reject_invalid_policy_before_dispatch"
 description_zh = "拒绝非法次数和非有限参数，确认未调用网关。"
 
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_receipt_loss_reconcile_and_safe_replay"
+description_zh = "先在 SQLite 提交再丢回执，对照待对账与安全重放。"
+
+[[tests]]
+path = "tests/test_order_workflow.py"
+symbol = "test_empty_receipt_is_unresolved"
+description_zh = "空白回执不能作为确认成功的依据。"
+
+[[sources]]
+title = "凌霄版工程约定"
+ref = "examples/patterns/concurrency_and_net.py"
+kind = "lingxiao-decision"
+verified_date = "2026-12-18"
+note_zh = "订单重放范围、回执判据与待对账状态属于本样例协议。"
+
 [[sources]]
 title = "RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)"
 url = "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2"
@@ -79,9 +96,9 @@ note_zh = "使用单调时钟管控端到端整体截止预算。"
 
 **【强制】** 所有外部网络调用**必须**设置显式单次超时并受单调时钟整体超时预算（`deadline`）约束；错误重试必须区分错误类别与幂等前提：
 
-1. **永久性客户端/权限错误（如 `400`/`401`/`403`/`404`/`422`）严禁重试**；
-2. **读取超时或连接中途重置（状态未知）**：若操作不具备幂等性且未携带服务端支持的显式 `idempotency_key`，**严禁**盲目自动重试，必须返回“状态未知 / 待对账”并转入查单或人工核对流程；
-3. **有条件重试**：仅在确知本次未生效或操作幂等、剩余总预算充足且采用带抖动有限退避时允许重试。
+1. **已知永久拒绝**。停止发送。若此前已经有未决写入，当前拒绝不能推翻较早一次可能的成功。
+2. **订单写入结果未知**。读取超时、发送后断线或缺少有效回执时转入待对账。只有服务端在整个重试窗口保证同作用域、同键、同载荷安全重放，才可在预算内重试。仅生成一个键不满足条件。后续失败或耗尽预算都要保留未知状态，直至取得权威回执或核对结果。
+3. **确认未生效的瞬时故障**。所有尝试都已确定未生效时，可以按剩余预算有限退避重试。单次超时与含抖动的退避都要受剩余时间约束。
 
 ---
 
@@ -197,6 +214,10 @@ def submit_order_with_policy(
         except TransientGatewayError:
             pass  # This attempt was not applied. Do not reset prior uncertainty.
         else:
+            if not receipt.strip():
+                unknown = True
+                reason = "missing authoritative receipt"
+                break
             return SubmitOrderOutcome(
                 SubmitStatus.SUCCEEDED, attempts, receipt_id=receipt
             )
@@ -226,7 +247,7 @@ def submit_order_with_policy(
 
 ## 适用边界与例外
 
-1. **天然只读或具备明确幂等键协议的操作**：在整体 `deadline` 预算内，允许对 `429`（尊重 `Retry-After`）、`503` 或带同一 `idempotency_key` 的读取超时执行有限次退避抖动重试。
+1. **只读请求与重放窗口**。安全读取可在预算内对瞬时故障有限重试。遵守 `Retry-After`，若等不起就停止。`429` 和 `503` 不能证明订单未落库。服务端重放窗口已过或载荷已变时，改走查单，不能换键再发。
 
 ---
 
@@ -238,6 +259,10 @@ def submit_order_with_policy(
 
 ## 对应自动化测试
 
+- [`test_empty_receipt_is_unresolved`](../../tests/test_order_workflow.py) 空白回执不能作为确认成功的依据。
+
+- [`test_receipt_loss_reconcile_and_safe_replay`](../../tests/test_order_workflow.py) 先在 SQLite 提交再丢回执，对照待对账与安全重放。
+
 - [`test_py_net_001_uncertainty_survives_later_failures`](../../tests/test_stage3_concurrency_and_net.py) 验证同键同载荷重放、抖动、剩余超时及未知结果保持。
 - [`test_py_net_001_reject_invalid_policy_before_dispatch`](../../tests/test_stage3_concurrency_and_net.py) 验证拒绝非法次数和非有限参数，确认未调用网关。
 
@@ -246,6 +271,8 @@ def submit_order_with_policy(
 ---
 
 ## 权威来源
+
+- [凌霄版工程约定](../../examples/patterns/concurrency_and_net.py)（`lingxiao-decision`，2026-12-18 核验）。订单重放范围、回执判据与待对账状态属于本样例协议。
 
 - [RFC 9110 — HTTP Semantics Section 9.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2)（`tool-docs`，核验日期：`2026-12-17`）
 - [Python 3.15 Standard Library — `time.monotonic`](https://docs.python.org/3.15/library/time.html#time.monotonic)（`python-stdlib-docs`，核验日期：`2026-12-17`）

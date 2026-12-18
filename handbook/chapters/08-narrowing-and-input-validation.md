@@ -41,7 +41,7 @@
 | --- | --- | --- |
 | 字段缺失（`key not in payload`） | `if "boxes" not in payload:` | 必填字段返回 `missing_boxes`；可选字段走明确默认值 |
 | 显式 `null`（`payload["boxes"] is None`） | `if value is None:` | 非空必填字段返回 `invalid_boxes`；显式清空语义需协议明文约定 |
-| 空串或纯空白（`""` / `"   "`） | `isinstance(value, str) and value.strip() != ""` | 标识符字段（如 SKU）显式拒绝，避免入库不可见空白键 |
+| 空串或纯空白（`""` / `"   "`） | `isinstance(value, str) and not value.strip()` | 标识符字段（如 SKU）显式拒绝，避免入库不可见空白键 |
 | 数值零或负数（`0` / `-1`） | 显式区间比较 `1 <= value <= upper` | 明确区分“非法数量”与“合法的零余额/零折扣” |
 
 ### 3.3 外部输入与内部领域模型的单向转换（Parse, Don't Scatter Validation）

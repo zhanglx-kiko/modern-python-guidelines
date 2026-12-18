@@ -1,25 +1,13 @@
 # CLAUDE.md — Modern Python Guidelines (Downstream Project Template)
 
-> Copy to your downstream Python repository root as `CLAUDE.md` (optionally alongside `AGENTS.md`). Customize project paths and verification commands for your repository.
+Follow the target repository's instructions. Inspect the diff, the supported Python floor, lockfile, configured checkers and actual interpreter. Confirm APIs against the pinned version. Protect existing work, credentials, global settings and data. Require explicit authorization for new dependencies, lock changes, licenses, Git writes, publishing, external actions or paid calls.
 
-## Project Operating Rules
+For Python changes, use the `modern-python-guidelines` Skill when available. Find the task in `references/04-rule-index-and-chapters.md`, then check the relevant formal clause and exceptions in its topic slice or `handbook/rules/<ID>.md`. Cite the ID and its scope. State any missing evidence.
 
-1. **Verify Environment Before Editing**:
-   - Inspect `pyproject.toml`, `uv.lock`, and active virtual environment Python version (`CPython`, exact patch version, `releaselevel == "final"`).
-   - Keep code compatible with `requires-python` (do not leak 3.12+/3.14+ syntax into a 3.11-compatible codebase).
-   - Check `git status` first; never revert or discard uncommitted changes you did not make.
-2. **Enforce Core Python Guardrails (Modern Python Guidelines `PY-*-*`)**:
-   - No mutable defaults (`PY-FUN-001`, explicit `is None`, never `x or []`); no loop late-binding closures (`PY-FUN-002`); isolate nested mutable clones (`PY-OBJ-001`); use `is None` (`PY-OBJ-002`).
-   - Do not exhaust single-use iterators twice (`PY-ITR-001`); avoid shared mutable class attributes (`PY-CLS-001`); avoid import-time side effects (`PY-MOD-001`).
-   - Treat runtime validation (`PY-VAL-001`) separately from static annotations (`PY-TYP-001`): use `object` + explicit narrowing (`PY-TYP-002`), reject `bool` for `int` (`type(x) is int`), never silence mypy with `Any`/`cast`/bare `# type: ignore`.
-   - No bare `except:` or swallowed `CancelledError`/`BaseException` (`PY-EXC-002`, `PY-ASY-001`); always use explicit `from exc` or `from None` on exception translation (`PY-EXC-001`); never leak raw config/secret values in tracebacks or logs (`PY-SEC-001`).
-   - Explicit `encoding="utf-8"` for text I/O (`PY-FIO-001`); owned resource cleanup via `with`/`ExitStack` (`PY-RES-001`); aware UTC timestamps + `time.monotonic()` deadlines (`PY-TIM-001`); `Decimal` from `str`/`int` for money (`PY-NUM-001`).
-   - Atomic DB transactions verified via independent connections (`PY-DBT-001`), DB `UNIQUE` constraints for idempotency (`PY-DBT-002`), SQLite `PRAGMA foreign_keys = ON` only outside active transactions + readback `1`.
-   - Separate `412 Precondition Failed` (`If-Match`) from `409 Conflict` (`PY-WEB-001`); validate AI/LLM outputs with candidate conservation, master-data allowlists, and human approval for high-risk writes (`PY-LLM-001`).
-3. **Read-Only Verification Before Finishing**:
-   - Run `uv lock --check`, `uv run ruff format --check .`, `uv run ruff check --no-fix --no-fix-only .`, `uv run mypy .`, and `uv run pytest`.
-   - Report exact commands, Python/tool versions, executed/passed/failed/skipped counts, and explicitly list untested Python versions, OSes, or external integrations.
-   - Wait for explicit user approval before `git commit`, `git push`, tagging, publishing, or changing licenses/dependencies.
+- `PY-FUN-001` For independent defaults allocate on `is None`. In-place operations preserve the identity of empty and nonempty inputs. Avoid `items or []`. Make intentional sharing explicit with ownership, concurrency and cleanup rules.
+- `PY-NET-001` Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending through later failures until an authoritative receipt or reconciliation resolves it.
+- Validate untrusted data, including model output, against runtime contracts and permissions. Require human confirmation for high-risk writes. Keep transactions atomic, verify persisted effects independently, bound concurrency, release resources and propagate cancellation.
+- Prefer a direct implementation. Preserve contracts in refactors. Never hide failures with `Any`, `cast`, broad ignores, weaker settings, skips or excessive mocks. Use the project's isolated validation commands. Report actual commands, versions, exit codes, test counts and gaps. Collection alone proves no execution.
 
 ## Support scope and acceptance
 

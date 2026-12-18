@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有接收 `Iterable` / `Iterator`、生成器或流式文件对象的处理函数与数据管道。"
 applicability_en = "Applies across Python 3.11–3.15 to functions and pipelines accepting `Iterable`, `Iterator`, generators, or streaming file handles."
 summary_en = "Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -89,8 +89,8 @@ note_zh = "凌霄版工程决策：优先单次流式归约，不要求所有迭
 合规实现应当按数据规模与算法需求选择三种清晰策略之一：
 
 1. **优先单次遍历合并处理**：若计数、校验与收集可以在一趟循环中完成，合并为单次遍历，既杜绝耗尽静默丢数据，又避免无谓缓存整个输入流；
-2. **确需多次遍历且规模有界**：将入参类型收紧为 `Sequence[T]` 或 `Collection[T]`（让 mypy 在调用点直接拦截一次性生成器），或在有明确内存上限的边界处显式物化为 `tuple`/`list`；
-3. **确需多次遍历且输入为大流/大文件**：不要把全部数据强行物化进 `list` 引发 OOM，应接收可重新打开的数据源（如 `Path` 或每次返回新迭代器的工厂函数 `Callable[[], Iterator[T]]`）。
+2. **多次遍历且规模有界**。需要按位置索引时选择 `Sequence[T]`。`Collection[T]` 只承诺长度、成员测试与遍历。需要稳定快照时在内存预算内物化，并检查嵌套对象是否会变化。
+3. **大流重放**。工厂每次须提供新游标，核对读取版本、顺序和过滤条件。文件名相同也可能对应不同内容。若无一致性保证，改用单遍计算或保存受控快照。
 
 ---
 

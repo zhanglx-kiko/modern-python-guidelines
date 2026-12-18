@@ -249,6 +249,10 @@ def submit_order_with_policy(
         except TransientGatewayError:
             pass  # This attempt was not applied. Do not reset prior uncertainty.
         else:
+            if not receipt.strip():
+                unknown = True
+                reason = "missing authoritative receipt"
+                break
             return SubmitOrderOutcome(
                 SubmitStatus.SUCCEEDED, attempts, receipt_id=receipt
             )

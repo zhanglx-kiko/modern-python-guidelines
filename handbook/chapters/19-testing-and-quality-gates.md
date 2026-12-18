@@ -74,7 +74,9 @@
 
 ---
 
-## 4. 实战案例：从“虚假全绿”到真实证据闭环
+## 4. 为什么测试进程成功仍可能没有完成验收
+
+先看一份只有计数的报告。收集、执行和通过都是 1，失败却是 -1。只判断 `failed_count > 0` 会错误放行。再把失败修正为 0，若执行的是另一个同名测试，计数仍然对得上。[计数样例](../../examples/patterns/engineering_contracts.py)拒绝负数和布尔值，完整门禁还要逐个核对测试身份、各阶段和预期集合。
 
 在本仓库自身第一阶段的多轮独立质量审核中，曾真实复现并修复过四类典型的“门禁假绿”案例，现已全部沉淀为 [`tests/test_verification_guards.py`](../../tests/test_verification_guards.py) 与 [`tests/test_check_diagnostics.py`](../../tests/test_check_diagnostics.py) 中的隔离负向回归测试：
 

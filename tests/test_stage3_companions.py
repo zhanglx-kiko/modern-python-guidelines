@@ -1,4 +1,4 @@
-"""Verification tests for Stage 3 companion kits: configs/, ide/, ai/, skills/."""
+"""Verification tests for handbook entry points, configs/, ai/ and skills/."""
 
 from __future__ import annotations
 
@@ -241,27 +241,26 @@ def test_downstream_new_project_template_end_to_end_smoke(tmp_path: Path) -> Non
     assert "[arg-type]" in bad_mypy.stdout
 
 
-def test_ide_vscode_templates_valid_json_and_portable() -> None:
-    ext_path = REPO_ROOT / "ide" / "vscode" / "extensions.json"
-    set_path = REPO_ROOT / "ide" / "vscode" / "settings.json"
-
-    ext_text = ext_path.read_text(encoding="utf-8")
-    set_text = set_path.read_text(encoding="utf-8")
-    _assert_no_local_machine_paths(ext_text, "ide/vscode/extensions.json")
-    _assert_no_local_machine_paths(set_text, "ide/vscode/settings.json")
-
-    ext_data = json.loads(ext_text)
-    assert ext_data["recommendations"] == [
-        "ms-python.python",
-        "ms-python.vscode-pylance",
-        "charliermarsh.ruff",
-        "ms-python.mypy-type-checker",
-    ]
-    set_data = json.loads(set_text)
-    assert set_data["ruff.importStrategy"] == "fromEnvironment"
-    assert set_data["mypy-type-checker.importStrategy"] == "fromEnvironment"
-    assert set_data["[python]"]["editor.defaultFormatter"] == "charliermarsh.ruff"
-    assert set_data["python.testing.pytestEnabled"] is True
+def test_developer_and_agent_entry_points() -> None:
+    for name in ("README.md", "README_EN.md", "handbook/README.md"):
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        for link in (
+            "configs/README.md",
+            "ai/README.md",
+            "skills/modern-python-guidelines/SKILL.md",
+            "examples/replenishment/importer.py",
+        ):
+            assert f"/{link})" in text, (name, link)
+        assert "/ide/" not in text
+    ai = (REPO_ROOT / "ai/README.md").read_text(encoding="utf-8")
+    for entry in (
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".github/copilot-instructions.md",
+        ".cursor/rules/lingxiao-python.mdc",
+    ):
+        assert f"](./{entry})" in ai
+        assert (REPO_ROOT / "ai" / entry).is_file()
 
 
 def test_ai_templates_and_skill_portability() -> None:

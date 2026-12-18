@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有跨平台文本文件读写、子进程输出解码及重要状态文件替换操作。"
 applicability_en = "Applies across Python 3.11–3.15 to cross-platform text file I/O, subprocess decoding, and durable file replacement."
 summary_en = "Always pass explicit `encoding='utf-8'` (and `newline='\\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit."
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -170,7 +170,7 @@ def write_text_atomic_utf8(target: Path, content: str) -> None:
 
 ## 检查工具与覆盖边界
 
-- **工具映射**：`coverage = "manual"`，`requires_human_review = true`；Ruff `PLW1514` 登记为 `candidate` 并在 `configs/` 下游模板实测。
+- **工具映射**。`coverage = "manual"`，`requires_human_review = true`。`PLW1514` 仅登记为候选，当前根配置和稳定下游模板均未启用 preview。
 
 ---
 

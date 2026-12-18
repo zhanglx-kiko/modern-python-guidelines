@@ -185,7 +185,7 @@ def test_py_typ_002_object_narrowing_rejects_bool_and_non_mappings() -> None:
             extract_positive_box_count(bad)
 
     # Counterexample fails to exclude bool because isinstance(True, int) is True
-    assert extract_boxes_skipping_bool_check({"boxes": True}) == 1
+    assert extract_boxes_skipping_bool_check({"boxes": True}) is True
 
 
 def test_py_mod_001_first_import_writes_no_files(tmp_path: Path) -> None:
