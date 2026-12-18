@@ -30,7 +30,7 @@
 | [PY-LLM-001](../handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and require human confirmation before high-risk side effects. |
 | [PY-MEM-001](../handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
 | [PY-MOD-001](../handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
-| [PY-MOD-002](../handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API. |
+| [PY-MOD-002](../handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
 | [PY-NAM-001](../handbook/rules/PY-NAM-001.md) | Recommended | Ch. 1 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
 | [PY-NET-001](../handbook/rules/PY-NET-001.md) | Mandatory | Ch. 15 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bound each dispatch by the remaining monotonic budget. Retry uncertain writes only with server-guaranteed replay of the same key and payload. Preserve unresolved outcomes for reconciliation. |
 | [PY-NUM-001](../handbook/rules/PY-NUM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
@@ -608,9 +608,9 @@
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
 - **Applicability**: Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules.
 - **Automation Coverage**: `manual` (human review required: `True`)
-- **Source review date**: `2026-12-16`
+- **Source review date**: `2026-12-18`
 
-**Summary**: Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API.
+**Summary**: Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.
 
 **Tool Mappings**:
 - None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
@@ -624,9 +624,10 @@
 - Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_mod_002_explicit_all_exports_boundary`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [PEP 8 — Imports & Public and Internal Interfaces](https://peps.python.org/pep-0008/#imports) (`pep`, verified `2026-12-16`)
-- [Python 3.15 Language Reference — The import statement (`__all__`)](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement) (`python-language-reference`, verified `2026-12-16`)
-- [Ruff Rule F403 — undefined-local-with-import-star](https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/) (`tool-docs`, verified `2026-12-16`)
+- [PEP 8 — Imports & Public and Internal Interfaces](https://peps.python.org/pep-0008/#imports) (`pep`, verified `2026-12-18`)
+- [Python 3.15 Language Reference — The import statement (`__all__`)](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement) (`python-language-reference`, verified `2026-12-18`)
+- [Ruff Rule F403 — star-import](https://docs.astral.sh/ruff/rules/star-import/) (`tool-docs`, verified `2026-12-18`)
+- [mypy — --no-implicit-reexport](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport) (`tool-docs`, verified `2026-12-18`)
 
 ### PY-NAM-001 — Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs
 

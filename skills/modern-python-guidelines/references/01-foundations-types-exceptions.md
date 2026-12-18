@@ -13,7 +13,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `PY-NAM-001` | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
 | `PY-MOD-001` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
-| `PY-MOD-002` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API. |
+| `PY-MOD-002` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
 | `PY-OBJ-001` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
 | `PY-OBJ-002` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
 | `PY-ITR-001` | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
@@ -79,7 +79,7 @@
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 
-**Rule Summary**: Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API.
+**Rule Summary**: Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.

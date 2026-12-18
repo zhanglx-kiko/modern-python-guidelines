@@ -16,8 +16,8 @@ min_python = "3.11"
 max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。"
 applicability_en = "Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules."
-summary_en = "Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API."
-verified_date = "2026-12-16"
+summary_en = "Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects."
+verified_date = "2026-12-18"
 
 [automation]
 coverage = "manual"
@@ -50,22 +50,29 @@ description_zh = "验证公共包 `__all__` 仅导出预期符号而不泄露内
 title = "PEP 8 — Imports & Public and Internal Interfaces"
 url = "https://peps.python.org/pep-0008/#imports"
 kind = "pep"
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 note_zh = "PEP 8 明确反对通配符导入，并建议通过 `__all__` 显式声明公共接口。"
 
 [[sources]]
 title = "Python 3.15 Language Reference — The import statement (`__all__`)"
 url = "https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement"
 kind = "python-language-reference"
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 note_zh = "定义模块 `__all__` 与公共命名空间导出的语言语义。"
 
 [[sources]]
-title = "Ruff Rule F403 — undefined-local-with-import-star"
-url = "https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/"
+title = "Ruff Rule F403 — star-import"
+url = "https://docs.astral.sh/ruff/rules/star-import/"
 kind = "tool-docs"
-verified_date = "2026-12-16"
+verified_date = "2026-12-18"
 note_zh = "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块级导入静态检查）。"
+
+[[sources]]
+title = "mypy — --no-implicit-reexport"
+url = "https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport"
+kind = "tool-docs"
+verified_date = "2026-12-18"
+note_zh = "mypy 2.4.1 在本仓库配置下接受列入 `__all__` 的导入名和显式同名重导出。"
 ```
 
 ---
@@ -79,8 +86,8 @@ note_zh = "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块�
 ## 设计理由
 
 1. **避免命名空间污染与静默遮蔽**：通配符导入会把目标模块中的未知符号一股脑注入当前作用域，既可能静默覆盖局部函数或内置名称，也让代码阅读者与静态分析工具难以追踪符号来源。
-2. **防止内部依赖意外成为外部兼容包袱**：若对外包 `__init__.py` 不定义 `__all__`，调用方可能直接 `from mypkg import json` 依赖了内部顺带导入的标准库或辅助模块；一旦后续重构删掉该导入就会破坏调用方。
-3. **对齐静态类型检查器契约**：在 `mypy --strict`（含 `no_implicit_reexport`）与 Pyright 规范下，显式 `__all__` 才能让下游类型检查器认可重导出的公共符号。
+2. **明确公共接口**。模块定义了 `__all__` 时，`from mypkg import *` 只导入清单中的名称。显式的 `from mypkg import json` 仍可能访问绑定在模块上的 `json`，因此不要把 `__all__` 当作访问控制。
+3. **声明有意重导出的符号**。本仓库的 mypy 配置启用了 `no_implicit_reexport`。将导入的 `Name` 列入 `__all__`，或写成 `from mod import Name as Name`，都能向 mypy 表明有意重导出。后一种写法本身不会限制通配符导入的范围。
 
 ---
 
@@ -144,6 +151,7 @@ def list_explicit_public_exports(
 
 ## 权威来源
 
-- [PEP 8 — Imports](https://peps.python.org/pep-0008/#imports)（`pep`，Active，核验日期：`2026-12-16`）
-- [Python 3.15 Language Reference — The import statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement)（`python-language-reference`，核验日期：`2026-12-16`）
-- [Ruff Rule F403](https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/)（`tool-docs`，核验日期：`2026-12-16`）
+- [PEP 8 — Imports](https://peps.python.org/pep-0008/#imports)（`pep`，Active，核验日期：`2026-12-18`）
+- [Python 3.15 Language Reference — The import statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement)（`python-language-reference`，核验日期：`2026-12-18`）
+- [Ruff Rule F403 — star-import](https://docs.astral.sh/ruff/rules/star-import/)（`tool-docs`，核验日期：`2026-12-18`）
+- [mypy — `--no-implicit-reexport`](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport)（`tool-docs`，核验日期：`2026-12-18`）

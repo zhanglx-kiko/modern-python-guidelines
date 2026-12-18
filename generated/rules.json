@@ -1803,8 +1803,8 @@
         "applicability_zh": "适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。",
         "applicability_en": "Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules."
       },
-      "summary_en": "Never use wildcard imports (`from mod import *`) in production code, and declare explicit `__all__` export lists on public packages/modules so imported helpers do not accidentally become public API.",
-      "verified_date": "2026-12-16",
+      "summary_en": "Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.",
+      "verified_date": "2026-12-18",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -1847,23 +1847,30 @@
         {
           "title": "PEP 8 — Imports & Public and Internal Interfaces",
           "kind": "pep",
-          "verified_date": "2026-12-16",
+          "verified_date": "2026-12-18",
           "note_zh": "PEP 8 明确反对通配符导入，并建议通过 `__all__` 显式声明公共接口。",
           "url": "https://peps.python.org/pep-0008/#imports"
         },
         {
           "title": "Python 3.15 Language Reference — The import statement (`__all__`)",
           "kind": "python-language-reference",
-          "verified_date": "2026-12-16",
+          "verified_date": "2026-12-18",
           "note_zh": "定义模块 `__all__` 与公共命名空间导出的语言语义。",
           "url": "https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement"
         },
         {
-          "title": "Ruff Rule F403 — undefined-local-with-import-star",
+          "title": "Ruff Rule F403 — star-import",
           "kind": "tool-docs",
-          "verified_date": "2026-12-16",
+          "verified_date": "2026-12-18",
           "note_zh": "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块级导入静态检查）。",
-          "url": "https://docs.astral.sh/ruff/rules/undefined-local-with-import-star/"
+          "url": "https://docs.astral.sh/ruff/rules/star-import/"
+        },
+        {
+          "title": "mypy — --no-implicit-reexport",
+          "kind": "tool-docs",
+          "verified_date": "2026-12-18",
+          "note_zh": "mypy 2.4.1 在本仓库配置下接受列入 `__all__` 的导入名和显式同名重导出。",
+          "url": "https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport"
         }
       ]
     },
