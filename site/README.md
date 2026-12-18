@@ -6,7 +6,7 @@
 
 1. **单一事实源（SSOT）零手工双份正文**：`scripts/prepare-docs.mjs` 在构建时直接从仓库的 `handbook/chapters/*.md`、`handbook/rules/*.md`、`handbook/conventions.md`、`handbook/version-policy.md`、`generated/rules.json`、`generated/rules.en.md` 以及 `configs/`、`ide/`、`ai/`、`skills/` 派生站点页面到受 `.gitignore` 忽略的 `site/.src-generated/`，站点目录内不维护第二份手工复制的手册正文。
 2. **依赖完全隔离**：文档站使用独立的 `site/package.json` 与 `site/package-lock.json`（仅安装 `vitepress`），不污染根项目 `pyproject.toml`、`uv.lock` 或全局 Python 环境。构建缓存与静态产物统一输出到 `../target/site-cache` 与 `../target/site-dist`。
-3. **当前状态**：`Unreleased`；仅提供本地构建与预览验证，**尚未执行任何 GitHub Pages 或远端在线发布**。
+3. **当前状态**为 `Unreleased`。本地可构建和预览，GitHub Actions 会构建站点并校验页面。尚未部署到 GitHub Pages。
 
 ## 本地构建与预览命令
 

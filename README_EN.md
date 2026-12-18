@@ -3,7 +3,7 @@
 [简体中文](./README.md) · **English**
 
 > **Status: `Unreleased` (Stage 3: 24 Refined Chapters, Formal Rules & Complete Engineering Companion Kits)**
-> All 24 refined Chinese handbook chapters, executable formal rules, downstream project configuration templates (`configs/`), PyCharm / VS Code guides (`ide/`), downstream AI coding templates & Agent Skill (`ai/`, `skills/`), locally buildable static docs site (`site/`), and local GitHub Actions CI workflow definition (`.github/workflows/verify.yml`) are now in place. No official version has been tagged or published, and remote CI / GitHub Pages deployment has not been run yet. Licensed under the **Apache License 2.0** (see [LICENSE](./LICENSE)).
+> This repository includes 24 Chinese handbook chapters, formal rules, runnable examples, project configurations, IDE guides, AI coding templates and an Agent Skill. [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) verifies the code and handbook on Ubuntu and Windows and builds and checks the documentation site on Ubuntu. Licensed under the **Apache License 2.0** (see [LICENSE](./LICENSE)).
 
 **Executable modern Python engineering guidelines for Python teams, quality-gate maintainers, and AI coding agents.**
 Covers general applications, backend & Web APIs, scripts & CLIs, public libraries/SDKs, async concurrency & databases, data engineering, and AI application workflows—grounded in Python semantics, Typing Specification, and modern Python tooling rather than mechanically porting Java idioms.
@@ -21,7 +21,7 @@ Covers general applications, backend & Web APIs, scripts & CLIs, public librarie
 - **Downstream Config Templates**: [configs/README.md](./configs/README.md) (new-project / library / legacy-adoption / EditorConfig)
 - **IDE Integration Guides**: [ide/README.md](./ide/README.md) · [PyCharm](./ide/pycharm/README.md) · [VS Code](./ide/vscode/README.md)
 - **Downstream AI Templates & Agent Skill**: [ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
-- **Static Docs Site & Local CI Workflow**: [site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
+- **Static Docs Site & Continuous Integration**: [site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **Contributing Guide (ZH)**: [CONTRIBUTING.md](./CONTRIBUTING.md) · **License**: [Apache License 2.0](./LICENSE)
 
 ---
@@ -212,12 +212,11 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
 
 ## Unverified Scope & Pending Authorizations
 
-- `Python 3.12`, `Python 3.13`, free-threaded `CPython 3.14t`, and `Linux`/`macOS` hosts have not been live-tested on this machine;
-- `.github/workflows/verify.yml` has been authored and structurally validated locally, not executed on remote GitHub Actions runners;
-- The static docs site (`site/`) has been built and verified locally, not deployed to public GitHub Pages;
+- Testing has yet to cover `Python 3.12`, `Python 3.13`, free-threaded `CPython 3.14t` and macOS.
+- The documentation site has passed the build and page checks. Deployment to GitHub Pages is pending.
 - `ide/` guides and JSON templates have been verified against official docs and schema checks, not interactively tested inside desktop PyCharm or VS Code GUIs;
 - Chapter 21 framework sections (FastAPI, Django, Pydantic, SQLAlchemy) are documentation-verified guides without live external framework or MySQL/PostgreSQL integration tests in this repository;
-- Official release numbering (`v1.0.0`), Git commit/tagging, and GitHub Releases remain pending explicit project-owner authorization.
+- Assigning a release version, tagging a commit and publishing a GitHub Release require separate approval from the project owner.
 
 ---
 

@@ -3,7 +3,7 @@
 **简体中文** · [English](./README_EN.md)
 
 > **当前状态：`Unreleased`（第三阶段：24 章全书精修、正式规则与完整工程配套）**
-> 本仓库已完成 24 章中文手册技术精修、覆盖全部 24 章的可验证正式规则、下游工程配置模板（`configs/`）、PyCharm / VS Code 集成指引（`ide/`）、下游 AI 协同模板与 Agent Skill（`ai/`、`skills/`）、本地可构建静态文档站（`site/`）及本地 GitHub Actions CI 工作流定义（`.github/workflows/verify.yml`）。尚未发布正式版本号，尚未在远端云端 Runner 运行 CI 或部署公开站点。本项目采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)）。
+> 本仓库提供 24 章中文手册、正式规则与可运行示例，以及工程配置、IDE 指南、AI 协同模板和 Agent Skill。[GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 在 Ubuntu 和 Windows 上验证 Python 代码与手册，并在 Ubuntu 上构建和检查文档站。项目采用 **Apache License 2.0**（见 [LICENSE](./LICENSE)）。
 
 **面向 Python 研发团队、质量门禁维护者与 AI Coding Agent 的可执行现代 Python 工程规约。**
 聚焦通用应用、企业后端与 Web API、脚本与 CLI、公共库/SDK、异步并发与数据库、数据工程与 AI 应用等常见 Python 工程场景，坚持“中文手册为唯一事实源、强制等级与工具能力分离、正反例与真实测试绑定”，不机械照搬 Java 的分层与类型模型。
@@ -21,7 +21,7 @@
 - **下游工程配置模板**：[configs/README.md](./configs/README.md)（新项目 / 公共库 / 存量渐进接入 / EditorConfig）
 - **IDE 集成指引**：[ide/README.md](./ide/README.md) · [PyCharm](./ide/pycharm/README.md) · [VS Code](./ide/vscode/README.md)
 - **下游 AI 模板与 Agent Skill**：[ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
-- **静态文档站与本地 CI 定义**：[site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
+- **静态文档站与持续集成**：[site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **贡献与维护流程**：[CONTRIBUTING.md](./CONTRIBUTING.md) · **开源许可证**：[Apache License 2.0](./LICENSE)
 
 ---
@@ -212,12 +212,11 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
 
 ## 尚未验证或留待后续授权的边界
 
-- `Python 3.12`、`Python 3.13`、自由线程 `CPython 3.14t` 与 `Linux`/`macOS` 平台尚未在本机实机验证；
-- `.github/workflows/verify.yml` 已在本地编写并校验结构，但尚未推送触发云端 GitHub Actions Runner 实跑；
-- 静态文档站（`site/`）已在本地构建并核验检索与预览，但尚未部署至公开 GitHub Pages；
+- 尚未实测 `Python 3.12`、`Python 3.13`、自由线程 `CPython 3.14t` 和 macOS。
+- 静态文档站已通过构建和页面校验，尚未部署至 GitHub Pages。
 - `ide/` 指南与模板已对照官方文档核验并通过 JSON 校验，但未在桌面 PyCharm / VS Code GUI 中交互实测；
 - 第 21 章中的 FastAPI / Django / Pydantic / SQLAlchemy 专项基于官方文档核验，尚未在本仓库建立外部框架与 MySQL/PostgreSQL 集成测试；
-- 正式版本号（如 `v1.0.0`）、Git 提交/打标签与 GitHub Release 发布保留至项目负责人明确授权后执行。
+- 正式版本号、Git 标签和 GitHub Release 须经项目负责人另行授权。
 
 ---
 

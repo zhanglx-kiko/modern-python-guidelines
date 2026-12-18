@@ -323,7 +323,7 @@ function main() {
       '| `ide/` | PyCharm 2025.3 / 2026.3（原生 Ruff LSP + uv + mypy）与 VS Code 扩展/设置模板 | [查看 IDE 集成总览](/adoption/ide) |',
       '| `ai/` | 下游业务仓库专用 `AGENTS.md`、`CLAUDE.md`、Cursor `.mdc` 与 Copilot 指引 | [查看下游 AI 模板](/adoption/ai) |',
       '| `skills/modern-python-guidelines/` | 可直接复用的渐进式披露 Agent Skill（引用切片自动派生） | [查看 Agent Skill](/adoption/skill) |',
-      '| `.github/workflows/verify.yml` | 本地编写的多平台多版本 CI 工作流模板（未在远端执行） | [查看版本与验证状态](/versioning) |',
+      '| `.github/workflows/verify.yml` | 在 Ubuntu 和 Windows 上验证代码与手册，在 Ubuntu 上构建并校验文档站 | [查看版本与验证状态](/versioning) |',
       ''
     ].join('\n')
   );
@@ -345,7 +345,7 @@ function main() {
       '| 维度 | 已实际验证 | 明确未验证范围 |',
       '| --- | --- | --- |',
       '| Python 解释器（Windows） | `CPython 3.11.18`、`3.14.11`、`3.15.3`（均为 `final`），默认编码 + 显式 UTF-8 | `Python 3.12`、`3.13`、自由线程 `3.14t`、`3.16` 开发版 |',
-      '| 操作系统与远端 CI | 本地 Windows 受控隔离虚拟环境 + 本地 VitePress 静态构建 | Linux / macOS 实机运行、云端 GitHub Actions Runner 实跑 |',
+      '| 操作系统与远端 CI | 本地 Windows 和 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 的 Windows、Ubuntu 环境。文档站在本地与 Ubuntu 上完成构建和校验 | macOS |',
       '| IDE 与第三方 Web 框架 | 官方文档核验、JSON 校验、下游 CLI 烟雾实测 | 桌面 PyCharm / VS Code GUI 实机交互、FastAPI / Django / Pydantic / SQLAlchemy 集成实测 |',
       '',
       '## 未来版本化文档演进策略',

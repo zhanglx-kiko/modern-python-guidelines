@@ -87,8 +87,8 @@
 
 ## 5. 工具覆盖与验证边界
 
-- 本仓库已实际配置并在本地隔离复现与各阶段独立审核中执行验证：`Ruff 0.17.7`、`mypy 2.4.1`、`pytest 9.2.0`、`tools.generate`、`tools.check_diagnostics`、`tools.verify`；同时已编写本地 [`.github/workflows/verify.yml`](../../.github/workflows/verify.yml) CI 工作流定义（**尚未推送或触发云端 GitHub Actions 实际运行**）。
-- 本仓库当前**尚未配置**：`coverage.py` 覆盖率阈值门禁、远端云端 Runner 实测结果与第三方安全漏洞扫描。
+- 本仓库使用 `Ruff 0.17.7`、`mypy 2.4.1` 和 `pytest 9.2.0`。[验证工作流](../../.github/workflows/verify.yml) 在 Ubuntu 和 Windows 上运行 `tools.generate --check`、`tools.check_diagnostics` 和 `tools.verify`，并在 Ubuntu 上构建文档站、核对页面。请在 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 中按提交核对各任务的结果。
+- 当前工作流未配置 `coverage.py` 覆盖率阈值或第三方漏洞扫描。
 
 ---
 

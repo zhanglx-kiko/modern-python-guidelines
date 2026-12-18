@@ -1,5 +1,5 @@
-# Local GitHub Actions CI workflow definition for Modern Python Guidelines.
-# Status: Unreleased — authored and structurally validated locally; NOT yet executed on remote GitHub Actions runners.
+# Verify Python examples, handbook consistency and the static documentation build.
+# This workflow has read-only repository access and does not deploy the site.
 
 name: Verify Repository
 
