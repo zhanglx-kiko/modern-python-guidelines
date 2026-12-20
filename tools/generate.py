@@ -23,6 +23,7 @@ from tools._rules import (
     RuleValidationError,
     load_all_rules,
 )
+from tools._version import UNRELEASED, read_handbook_version, render_version_line
 
 SKILL_REF_SLICES: tuple[tuple[str, str, int, int], ...] = (
     (
@@ -46,12 +47,13 @@ SKILL_REF_SLICES: tuple[tuple[str, str, int, int], ...] = (
 )
 
 
-def render_rules_json(rules: Sequence[RuleSpec]) -> str:
+def render_rules_json(rules: Sequence[RuleSpec], version: str) -> str:
     """Render deterministic JSON rule catalog with zero runtime timestamps."""
     payload: dict[str, object] = {
         "schema_version": 1,
         "project": "modern-python-guidelines",
-        "release_status": "unreleased",
+        "handbook_version": version,
+        "release_status": "unreleased" if version == UNRELEASED else "versioned",
         "license": "Apache-2.0",
         "source_of_truth": "handbook/rules",
         "verification_note": (
@@ -66,7 +68,7 @@ def render_rules_json(rules: Sequence[RuleSpec]) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
-def render_rules_en_md(rules: Sequence[RuleSpec]) -> str:
+def render_rules_en_md(rules: Sequence[RuleSpec], version: str) -> str:
     """Render deterministic English rule quick reference from Chinese rule files."""
     lines: list[str] = [
         "# Modern Python Guidelines — English Rule Quick Reference",
@@ -74,7 +76,7 @@ def render_rules_en_md(rules: Sequence[RuleSpec]) -> str:
         "<!-- Generated automatically by `python -m tools.generate`. "
         "Do not edit manually. -->",
         "",
-        "- **Status**: `Unreleased` (Stage 3: 24 Refined Chapters & Engineering Companion Kits)",
+        f"- **Status**: `{version}`",
         "- **License**: [Apache License 2.0](../LICENSE)",
         "- **Single Source of Truth**: Chinese rule specifications under "
         "[`handbook/rules/`](../handbook/rules/) "
@@ -188,6 +190,7 @@ def _portable_clause(text: str) -> str:
 def render_skill_slice_md(
     rules: Sequence[RuleSpec],
     *,
+    version: str,
     title: str,
     chapter_start: int,
     chapter_end: int,
@@ -203,6 +206,7 @@ def render_skill_slice_md(
         "<!-- Generated automatically by `python -m tools.generate`. "
         "Do not edit manually. -->",
         "",
+        f"- **Handbook version** `{version}`",
         "- **Source of Truth**: `handbook/rules/*.md` in *Modern Python Guidelines (Lingxiao Edition)*",
         f"- **Chapter Range**: Ch. {chapter_start}–{chapter_end}",
         f"- **Rules in Slice**: {len(selected)}",
@@ -274,7 +278,7 @@ def render_skill_slice_md(
     return "\n".join(lines) + "\n"
 
 
-def render_skill_index_md(rules: Sequence[RuleSpec]) -> str:
+def render_skill_index_md(rules: Sequence[RuleSpec], version: str) -> str:
     """Render standalone-portable full rule index and 24-chapter map for the Agent Skill."""
     rules_by_chapter: dict[int, list[RuleSpec]] = {}
     level_counts: dict[str, int] = {"mandatory": 0, "recommended": 0, "reference": 0}
@@ -298,7 +302,7 @@ def render_skill_index_md(rules: Sequence[RuleSpec]) -> str:
         f"(Mandatory: {level_counts['mandatory']}, "
         f"Recommended: {level_counts['recommended']}, "
         f"Reference: {level_counts['reference']})",
-        "- **Status**: `Unreleased` | **License**: `Apache-2.0`",
+        f"- **Handbook version** `{version}` | **License**: `Apache-2.0`",
         "",
         "## 24-Chapter Coverage Map",
         "",
@@ -412,26 +416,34 @@ def expected_derived_outputs(
 ) -> dict[Path, str]:
     """Build deterministic map of all derived files generated from SSOT."""
     skill_ref_dir = repo_root / "skills" / "modern-python-guidelines" / "references"
+    version = read_handbook_version(repo_root)
+    skill = skill_ref_dir.parent / "SKILL.md"
     outputs: dict[Path, str] = {
-        repo_root / "generated" / "rules.json": render_rules_json(rules),
-        repo_root / "generated" / "rules.en.md": render_rules_en_md(rules),
-        skill_ref_dir / "04-rule-index-and-chapters.md": render_skill_index_md(rules),
+        repo_root / "generated" / "rules.json": render_rules_json(rules, version),
+        repo_root / "generated" / "rules.en.md": render_rules_en_md(rules, version),
+        skill: render_version_line(
+            skill.read_text(encoding="utf-8"), version, skill.name
+        ),
+        skill_ref_dir / "04-rule-index-and-chapters.md": render_skill_index_md(
+            rules, version
+        ),
     }
     for filename, title, start_ch, end_ch in SKILL_REF_SLICES:
         outputs[skill_ref_dir / filename] = render_skill_slice_md(
             rules,
+            version=version,
             title=title,
             chapter_start=start_ch,
             chapter_end=end_ch,
         )
     for name in ("README.md", "README_EN.md", "handbook/README.md"):
         path = repo_root / name
-        outputs[path] = _readme_index(path, rules)
+        outputs[path] = render_version_line(_readme_index(path, rules), version, name)
     return outputs
 
 
 def generate_artifacts(repo_root: Path, *, check: bool = False) -> list[str]:
-    """Generate or read-only check ``generated/`` and Skill artifacts plus marked README tables.
+    """Generate or check rule artifacts, Skill files, README tables and version lines.
 
     Returns a list of error messages (empty on success).
     """
@@ -485,16 +497,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m tools.generate",
         description=(
-            "Generate or check derived rule & Skill artifacts from handbook/rules/*.md."
+            "Generate or check the rule catalog, Skill and marked README fields."
         ),
     )
     parser.add_argument(
         "--check",
         action="store_true",
-        help=(
-            "Read-only check that generated/ and Skill artifacts and README tables "
-            "match handbook/rules/*.md."
-        ),
+        help=("Read-only check against handbook/rules/*.md and HANDBOOK_VERSION."),
     )
     parser.add_argument(
         "--root",
@@ -513,12 +522,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check:
         safe_write_line(
             "OK: generated/rules.json, generated/rules.en.md, "
-            "Skill references, and marked README tables are up to date."
+            "Skill, README tables and handbook versions are up to date."
         )
     else:
         safe_write_line(
             "Generated generated/rules.json, generated/rules.en.md, "
-            "Skill references, and marked README tables."
+            "Skill references, README tables and handbook versions."
         )
     return 0
 

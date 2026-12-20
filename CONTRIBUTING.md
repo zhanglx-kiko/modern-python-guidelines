@@ -58,10 +58,12 @@
 uv lock --check --python 3.14.11
 uv sync --locked --python 3.14.11
 
-# 2. 修改规则或其示例后，重新生成派生物及三个 README 中标记的表格数据行
+# 2. 修改规则、示例或获准更新手册版本后，重新生成并检查漂移
 <venv-python> -m tools.generate
+<venv-python> -m tools.generate --check
 
 # 3. 内层验收：使用该隔离虚拟环境的 python 执行统一只读检查
+<venv-python> -m tools.check_diagnostics
 <venv-python> -m tools.verify --expected-python 3.14.11
 ```
 
@@ -89,12 +91,19 @@ uv sync --locked --python 3.14.11
 
 ## 5. 版本号、开源许可与发布权限
 
-- **版本号与发布权限**：日常规则修订、样板补充和工具修复不自行更改仓库版本号或发布状态（当前为 `Unreleased`）。正式版本号递增、打标签（`git tag`）与 GitHub Release 发布均仅由项目维护者在独立审核与明确授权后执行。
-- **许可证**：提交的贡献默认按照本仓库的 [Apache License 2.0](./LICENSE) 授权发布。
+日常贡献写入[变更记录](./CHANGELOG.md)的 `Unreleased` 条目。手册版本、Git 标签、Release 与 Pages 部署各自需要明确授权。定版前先由维护者核对[仓库维护规则](./AGENTS.md)中的发布限制，按[发布与恢复清单](./RELEASE.md)逐项审核。提交的贡献默认按照本仓库的 [Apache License 2.0](./LICENSE) 授权发布。
+
+| 要确认的事项 | 依据 |
+| --- | --- |
+| 手册版本 | 根目录 [HANDBOOK_VERSION](./HANDBOOK_VERSION)，仅允许单行 ASCII `Unreleased` 或 `X.Y.Z`，以一个 LF 结尾。三段均为非负整数，除单个零外不得以零开头。数字版对应 Git 标签 `vX.Y.Z`。 |
+| Python 适用范围、实测与缺证范围 | [Python 版本政策](./handbook/version-policy.md)和具体规则的作用域。 |
+| 验证工程与站点私有包 | [pyproject.toml](./pyproject.toml) 和 [site/package.json](./site/package.json) 各自维护工程元数据，手册定版无需调整这两个版本或锁文件。 |
+
+仅在隔离副本演练虚构版本。先更改版本文件，确认只读检查能发现漂移。再连续运行两次 `python -m tools.generate`，核对两次输出逐字节相同，复跑 `--check`、完整验证和[站点检查](./site/README.md)，重新打包核对清单。生成字典的 `handbook_version` 保存原值，`release_status` 在开发版为 `unreleased`，数字版为 `versioned`。是否已公开发布还要核对候选提交、标签、Release 和实际站点。
 
 
 ## 章节实测依据与派生索引
 
 章节中的实测依据行按 `> **实测依据**`、本章规则链接、正例链接、反例链接、测试链接的顺序书写。链接间用 ` · ` 分隔，后三项以反引号包裹真实符号名，目标是对应源码路径。参见[第 7 章](./handbook/chapters/07-type-annotations-and-interfaces.md)。`tools.verify` 按规则元数据校验路径与符号。教学片段和外部 API 无需标记。
 
-`tools.generate` 只更新根中英文 README 和 `handbook/README.md` 的 `derived` 区域内表格数据行。保留标记、表头和手写正文。修改站点后按[站点说明](./site/README.md)构建并运行 `python -m tools.check_site`。
+`tools.generate` 同步根中英文 README 和 `handbook/README.md` 的 `derived` 表格数据行，也同步上述三个文件和 Skill 入口中 `<!-- handbook-version -->` 紧接的版本行。请保留唯一标记、表头和手写正文。修改站点后按[站点说明](./site/README.md)构建并运行 `python -m tools.check_site`。

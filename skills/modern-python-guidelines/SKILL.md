@@ -6,6 +6,11 @@ license: Apache-2.0
 
 # Modern Python Guidelines (Lingxiao Edition) — Agent Skill
 
+<!-- handbook-version -->
+**Handbook version** `1.0.0`
+
+Check that the index and the selected slice show this version. For a development snapshot, also match the source revision and file hashes against the original package manifest. Report missing provenance or mixed versions before relying on a rule.
+
 Use this skill for Python engineering decisions in a downstream project. For a prose-only change or a different language, follow the project's own guidance. The handbook's internal tooling is outside the downstream workflow.
 
 ## Start with the request

@@ -71,7 +71,7 @@
    - 未实测的 Python 版本（如本轮的 `3.12`、`3.13`）严禁写成已验证通过。
 3. **开源许可证与发布权限**：
    - 本仓库已正式采用 **Apache License 2.0**（根目录 [LICENSE](./LICENSE) 与 `pyproject.toml` `license = "Apache-2.0"`），**未经用户明确授权不得变更许可证或改写许可证正文**；
-   - 当前保持 `Unreleased`，不得擅自决定正式版本号，不得擅自执行 `git init` / `commit` / `push` / `tag` / 创建 GitHub Release。
+   - 手册版本以 [HANDBOOK_VERSION](./HANDBOOK_VERSION) 为准。定版、启用 [Pages 手动工作流](./.github/workflows/pages.yml)、`git init` / `add` / `commit` / `push` / `tag`、创建 GitHub Release 草稿、上传资产、公开发布、修改远端配置与部署均须分别取得明确授权。
 4. **环境隔离、编码与临时资源约束**：
    - 禁止向系统公共 Python 的 `site-packages` 安装依赖或修改系统 `PATH` / 注册表；
    - 隔离虚拟环境、工具缓存与临时报告统一放在受 `.gitignore` 忽略的 `target/` 或系统临时目录中；

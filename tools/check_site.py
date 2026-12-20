@@ -8,9 +8,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
-from tools._common import REPO_ROOT, read_utf8_text
+from tools._common import REPO_ROOT, iter_project_files, read_utf8_text
 from tools._rules import CHAPTER_CATALOG, CHAPTER_FILES, load_all_rules
+from tools._version import UNRELEASED, read_handbook_version
 from tools.generate import generate_artifacts
+
+_REPOSITORY = "https://github.com/zhanglx-kiko/modern-python-guidelines"
 
 
 @dataclass
@@ -26,6 +29,11 @@ class Page(HTMLParser):
         super().__init__()
         self.ids: set[str] = set()
         self.links: list[str] = []
+        self.assets: list[str] = []
+        self.versions: list[str | None] = []
+        self.text_nodes: list[str] = []
+        self.hero = ""
+        self.in_hero = False
         self.rows: list[list[Field]] = []
         self.badges: list[str] = []
         self.paragraphs: list[Field] = []
@@ -40,6 +48,17 @@ class Page(HTMLParser):
         attributes = dict(attrs)
         if anchor := attributes.get("id"):
             self.ids.add(anchor)
+        if tag == "meta" and attributes.get("name") == "handbook-version":
+            self.versions.append(attributes.get("content"))
+        if tag in {"img", "script"} and (src := attributes.get("src")):
+            self.assets.append(src)
+        relations = (attributes.get("rel") or "").split()
+        if tag == "link" and {"modulepreload", "preload", "stylesheet"}.intersection(
+            relations
+        ):
+            self.assets.append(attributes.get("href") or "")
+        if tag == "span" and attributes.get("class") == "text":
+            self.in_hero = True
         if tag == "main":
             self.in_main = True
         if tag == "a" and (href := attributes.get("href")):
@@ -57,10 +76,16 @@ class Page(HTMLParser):
             self.tag = tag
 
     def handle_data(self, data: str) -> None:
+        if self.in_hero and ("凌霄版（" in data or "Lingxiao Edition (" in data):
+            self.hero = data.strip()
+        if self.in_main and data.strip():
+            self.text_nodes.append(data.strip())
         if self.current is not None:
             self.current.text += data
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "span":
+            self.in_hero = False
         if tag == "main":
             self.in_main = False
         if self.current is None or self.tag != tag:
@@ -78,24 +103,96 @@ class Page(HTMLParser):
         self.current = None
 
 
+def _check_page(
+    page: Page, route: str, base: str, version: str, assets: set[str]
+) -> None:
+    if page.versions != [version]:
+        raise ValueError(f"Wrong handbook version metadata on {route}")
+    path = route.removeprefix(base)
+    hero = {"": f"凌霄版（{version}）", "en/": f"Lingxiao Edition ({version})"}
+    if path in hero and page.hero != hero[path]:
+        raise ValueError(f"Wrong homepage version on {route}")
+    labels = {
+        "guide/": ["手册版本"],
+        "versioning": ["手册版本"],
+        "adoption/skill": ["Handbook version"],
+        "en/rules": ["Status", ":"],
+    }
+    if path in labels:
+        # VitePress renders tight Markdown lists without paragraph wrappers.
+        expected = [*labels[path], version]
+        if not any(
+            page.text_nodes[i : i + len(expected)] == expected
+            for i in range(len(page.text_nodes))
+        ):
+            raise ValueError(f"Wrong displayed handbook version on {route}")
+    suffixes = set()
+    for href in page.assets:
+        url = urlsplit(urljoin(route, href))
+        if url.scheme == "data":
+            continue
+        target = unquote(url.path)
+        if url.scheme or url.netloc or target not in assets:
+            raise ValueError(f"Broken static resource or base path on {route}")
+        suffixes.add(Path(target).suffix)
+    if not {".css", ".js"} <= suffixes:
+        raise ValueError(f"Missing style or script on {route}")
+
+
+def _check_source_links(root: Path, pages: dict[str, Page], ref: str) -> None:
+    """Check versioned links against the candidate, even before the tag exists."""
+    targets = set()
+    for path in iter_project_files(root):
+        relative = path.relative_to(root)
+        targets.add(f"{_REPOSITORY}/blob/{ref}/{relative.as_posix()}")
+        for parent in relative.parents:
+            if parent.parts:
+                targets.add(f"{_REPOSITORY}/tree/{ref}/{parent.as_posix()}/")
+    prefixes = (f"{_REPOSITORY}/blob/", f"{_REPOSITORY}/tree/")
+    for route, page in pages.items():
+        for href in page.links:
+            if href.startswith(prefixes) and unquote(href.split("#")[0]) not in targets:
+                raise ValueError(f"Missing or stale repository source on {route}")
+
+
 def check_site(root: Path, base: str) -> tuple[int, int, int]:
     errors = generate_artifacts(root, check=True)
     if errors:
         raise ValueError(errors[0])
     rules = load_all_rules(root)
+    version = read_handbook_version(root)
     dist = root / "target/site-dist"
+    assets = {
+        base + file.relative_to(dist).as_posix()
+        for file in dist.rglob("*")
+        if file.is_file() and file.suffix != ".html" and file.stat().st_size
+    }
     pages = {}
     for path in dist.rglob("*.html"):
         route = path.relative_to(dist).as_posix().removesuffix(".html")
         if path.name == "index.html":
             route = route.removesuffix("index")
         pages[base + route] = Page(read_utf8_text(path))
+        _check_page(pages[base + route], base + route, base, version, assets)
     adoption = {
         base + "adoption/" + part
         for part in ("", "configs", "ai", "skill", "tasks", "evaluation")
     }
     if {route for route in pages if route.startswith(base + "adoption/")} != adoption:
         raise ValueError("Missing or unexpected adoption page")
+    if base + "changelog" not in pages[base + "versioning"].links:
+        raise ValueError("Missing changelog entry")
+    ref = "main" if version == UNRELEASED else f"v{version}"
+    _check_source_links(root, pages, ref)
+    source = f"{_REPOSITORY}/blob/{ref}/ai/"
+    for template in (
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".github/copilot-instructions.md",
+        ".cursor/rules/lingxiao-python.mdc",
+    ):
+        if source + template not in pages[base + "adoption/ai"].links:
+            raise ValueError("Missing or stale AI template source")
     for home in (base, base + "en/"):
         if not {base + path for path in ("guide/", "adoption/ai", "adoption/")} <= set(
             pages[home].links
@@ -109,6 +206,7 @@ def check_site(root: Path, base: str) -> tuple[int, int, int]:
         if any(f"/adoption/{old}" in content for old in ("ide", "pycharm", "vscode")):
             raise ValueError("Retired entry in search index")
         targets = adoption | {base + "rules/" + r.rule_id for r in rules}
+        targets.update({base + "versioning", base + "changelog"})
         expected = targets if lang == "root" else {base + "en/rules"}
         if any(f'"{route}#' not in content for route in expected):
             raise ValueError(f"Search index missing page for {lang}")

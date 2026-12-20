@@ -2,14 +2,17 @@
 
 [简体中文](./README.md) · **English**
 
-> **`Unreleased`** · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
+<!-- handbook-version -->
+**Handbook version** `1.0.0`
+
+[Changelog](./CHANGELOG.md) · [Release checks](./RELEASE.md) · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
 Follow a replenishment order from input validation to recovery. Each formal rule connects a decision to its scope, exceptions, examples and behavioral tests.
 
 ## Choose a starting point
 
 1. **Read the handbook** through the [24 chapters and reading paths](./handbook/README.md) or the [English rule reference](./generated/rules.en.md). Chinese formal rules are authoritative.
-2. **Code, refactor or review with AI** using one [instruction template](./ai/README.md) and the [Agent Skill](./skills/modern-python-guidelines/SKILL.md) for task-specific lookup.
+2. **Code, refactor or review with AI**. Follow the [five-minute setup](./ai/README.md), merge one template with your project constraints, then check exceptions in the matching [Agent Skill](./skills/modern-python-guidelines/SKILL.md) or Chinese rule and run project tests.
 3. **Run the [importer](./examples/replenishment/importer.py)** in the isolated environment below or choose [optional project settings](./configs/README.md). Reading requires no installation.
 
 For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification commands below target this repository. CI checks Python on Windows and Ubuntu and builds the site on Ubuntu.
@@ -158,10 +161,10 @@ Run all commands from the **repository root**, separating **read-only verificati
 <venv-python> -m pytest
 ```
 
-### 3. Write Command (Only After Editing Rule Sources)
+### 3. Regenerate Derived Files (Writes)
 
 ```bash
-# Regenerate generated/rules.json, generated/rules.en.md, Skill references and marked table rows in all three READMEs after editing handbook/rules/*.md
+# After changing rules, referenced symbols or HANDBOOK_VERSION, refresh the dictionary, English reference, Skill and marked README fields
 <venv-python> -m tools.generate
 ```
 
@@ -217,16 +220,16 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
 
 ---
 
-## Unverified Scope & Pending Authorizations
+## Verification Limits and Release Approvals
 
 - Testing has yet to cover `Python 3.12`, `Python 3.13`, free-threaded `CPython 3.14t` and macOS.
-- The documentation site has passed the build and page checks. Deployment to GitHub Pages is pending.
+- You can build the [documentation site](./site/README.md) locally. The [Pages workflow](./.github/workflows/pages.yml) runs only on manual dispatch. Use the URL from a verified deployment.
 - Chapter 21 framework sections (FastAPI, Django, Pydantic, SQLAlchemy) are documentation-verified guides without live external framework or MySQL/PostgreSQL integration tests in this repository;
-- Assigning a release version, tagging a commit and publishing a GitHub Release require separate approval from the project owner.
+- Version selection, tagging, publication and deployment each require separate approval. Check [GitHub Releases](https://github.com/zhanglx-kiko/modern-python-guidelines/releases) for publication status and dates.
 
 ---
 
 ## Contributing & License
 
 - See [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) for chapter maintenance, rule authoring, artifact regeneration, and verification workflows.
-- **License**: Released under the **Apache License 2.0**. See [LICENSE](./LICENSE) for the full license text. The repository remains `Unreleased`.
+- The **Apache License 2.0** applies. See [LICENSE](./LICENSE) for the full license text.

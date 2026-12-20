@@ -81,6 +81,21 @@
   white-space: nowrap;
 }
 
+/* Keep VitePress's complete navigation screen until the full toolbar fits. */
+@media (768px <= width < 1280px) {
+  .VPNavBar .content-body > :is(.VPNavBarMenu, .VPNavBarExtra) {
+    display: none;
+  }
+
+  .VPNavBar .content-body > .VPNavBarHamburger {
+    display: flex;
+  }
+
+  .VPNav .VPNavScreen {
+    display: block;
+  }
+}
+
 @media (max-width: 767px) {
   .VPNavBar .container > .title {
     flex-shrink: 1;

@@ -27,6 +27,7 @@ from tools._rules import (
     TestRef,
     load_all_rules,
 )
+from tools._version import read_handbook_version, render_version_line
 
 # Canonical Apache License 2.0 full text integrity (LF, UTF-8 without BOM).
 APACHE_2_0_LICENSE_SHA256 = (
@@ -645,8 +646,12 @@ def _verify_single_readme(
     text = read_utf8_text(repo_root / filename)
 
     # 1. Status, License, no hardcoded local D:\Python path
-    if "Unreleased" not in text:
-        errors.append(f"[Docs] {filename} missing Unreleased status declaration")
+    try:
+        version = read_handbook_version(repo_root)
+        if render_version_line(text, version, filename) != text:
+            errors.append(f"[Docs] {filename} handbook version mismatch")
+    except ValueError as exc:
+        errors.append(f"[Docs] {filename}: {exc}")
     if "Apache License 2.0" not in text:
         errors.append(f"[Docs] {filename} missing Apache License 2.0 declaration")
     if "](./LICENSE)" not in text:

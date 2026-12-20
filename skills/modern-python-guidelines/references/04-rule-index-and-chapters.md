@@ -4,7 +4,7 @@
 
 - **Back to Entry**: [SKILL.md](../SKILL.md)
 - **Total Formal Rules**: 33 (Mandatory: 24, Recommended: 6, Reference: 3)
-- **Status**: `Unreleased` | **License**: `Apache-2.0`
+- **Handbook version** `1.0.0` | **License**: `Apache-2.0`
 
 ## 24-Chapter Coverage Map
 

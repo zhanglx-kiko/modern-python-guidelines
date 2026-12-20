@@ -180,6 +180,8 @@ def _check_hygiene_and_links(repo_root: Path) -> StepOutcome:
         "README.md",
         "README_EN.md",
         "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "RELEASE.md",
         "handbook/README.md",
         "handbook/conventions.md",
         "handbook/version-policy.md",

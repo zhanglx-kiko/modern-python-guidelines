@@ -2,6 +2,7 @@
 
 <!-- Generated automatically by `python -m tools.generate`. Do not edit manually. -->
 
+- **Handbook version** `1.0.0`
 - **Source of Truth**: `handbook/rules/*.md` in *Modern Python Guidelines (Lingxiao Edition)*
 - **Chapter Range**: Ch. 10–16
 - **Rules in Slice**: 10

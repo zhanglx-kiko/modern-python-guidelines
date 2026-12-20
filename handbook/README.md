@@ -1,11 +1,14 @@
 # 《现代 Python 开发手册（凌霄版）》中文规范手册
 
-- **当前状态**：`Unreleased`
+<!-- handbook-version -->
+**手册版本** `1.0.0`
+
+- [变更记录](../CHANGELOG.md) · [五分钟接入 AI 编码与审查](../ai/README.md)
 - **规范体系**：两层结构——24 章精修工程正文（`handbook/chapters/*.md`）+ 唯一规范事实源正式规则（`handbook/rules/*.md`）
 - **英文规则速查（自动生成）**：[generated/rules.en.md](../generated/rules.en.md)
 - **结构化规则字典（自动生成）**：[generated/rules.json](../generated/rules.json)
 - **配套可运行样板**：[补货单逐行导入样板](../examples/replenishment/importer.py) · [核心语言、并发、事务、安全与 AI 样板](../examples/patterns/)
-- **可选配置与 AI 接入**：[configs/](../configs/README.md) · [ai/](../ai/README.md) · [Agent Skill](../skills/modern-python-guidelines/SKILL.md) · [本地静态文档站](../site/README.md)
+- **工程配套**包括[可选配置](../configs/README.md)、[Agent Skill](../skills/modern-python-guidelines/SKILL.md) 与[本地静态文档站](../site/README.md)。
 
 ---
 

@@ -2,14 +2,17 @@
 
 **简体中文** · [English](./README_EN.md)
 
-> **`Unreleased`** · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
+<!-- handbook-version -->
+**手册版本** `1.0.0`
+
+[变更记录](./CHANGELOG.md) · [发布与校验](./RELEASE.md) · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
 开发者可以从一次补货单导入读懂输入校验、错误隔离和重试的取舍。AI 编码、重构和审查时，可以按规则 ID 找到适用条件、例外、正反例与行为测试。
 
 ## 从你要做的事开始
 
 1. **阅读手册**。按[角色和任务](./handbook/README.md)进入 24 章，遇到分歧先查[约束等级与裁决顺序](./handbook/conventions.md)。中文正式规则是唯一依据。
-2. **用于 AI 编码与审查**。在业务仓库选一份[常驻模板](./ai/README.md)，按需查询 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 和正式规则。
+2. **用于 AI 编码与审查**。从[五分钟接入](./ai/README.md)开始，按工具选一份常驻模板，保留项目约束。按任务查同版 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 或中文正式规则，核对例外并运行项目测试。
 3. **验证示例或选择工程配置**。先用本页的隔离环境运行[补货单](./examples/replenishment/importer.py)。下游项目可单独选用[配置模板](./configs/README.md)，阅读无需安装工具。
 
 维护本仓库请读[贡献指南](./CONTRIBUTING.md)。下列验收命令用于本仓库，CI 在 Windows 与 Ubuntu 检查 Python，在 Ubuntu 构建文档站。
@@ -158,10 +161,10 @@ uv sync --locked --python 3.14.11
 <venv-python> -m pytest
 ```
 
-### 3. 写入命令（仅在修改规则源文件后运行）
+### 3. 更新派生文件（写入）
 
 ```bash
-# 修改 handbook/rules/*.md 或其引用的源码符号后，重新生成 generated/rules.json、generated/rules.en.md、Skill 引用切片和三个 README 的标记表格数据行
+# 规则、引用符号或 HANDBOOK_VERSION 变更后，同步规则字典、英文速查、Skill 和 README 的版本行与索引
 <venv-python> -m tools.generate
 ```
 
@@ -217,16 +220,16 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
 
 ---
 
-## 尚未验证或留待后续授权的边界
+## 验证边界与发布授权
 
 - 尚未实测 `Python 3.12`、`Python 3.13`、自由线程 `CPython 3.14t` 和 macOS。
-- 静态文档站已通过构建和页面校验，尚未部署至 GitHub Pages。
+- 可在本地构建[静态文档站](./site/README.md)。[Pages 工作流](./.github/workflows/pages.yml)仅支持手动触发，线上地址以通过验收的部署结果为准。
 - 第 21 章中的 FastAPI / Django / Pydantic / SQLAlchemy 专项基于官方文档核验，尚未在本仓库建立外部框架与 MySQL/PostgreSQL 集成测试；
-- 正式版本号、Git 标签和 GitHub Release 须经项目负责人另行授权。
+- 定版、创建标签、发布 GitHub Release 和部署站点须分别取得授权。发布状态与时间以 [GitHub Release](https://github.com/zhanglx-kiko/modern-python-guidelines/releases) 记录为准。
 
 ---
 
 ## 贡献与开源许可
 
 - 参与章节精修、规则维护或验证工具开发，请先阅读 [贡献指南](./CONTRIBUTING.md) 与 [仓库维护规则](./AGENTS.md)。
-- **开源许可**：本项目按 **Apache License 2.0** 授权发布，详见根目录 [LICENSE](./LICENSE)。当前仍处于 `Unreleased` 开发阶段。
+- **开源许可**按 **Apache License 2.0** 执行，详见根目录 [LICENSE](./LICENSE)。

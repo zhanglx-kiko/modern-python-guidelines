@@ -48,7 +48,13 @@ def _copy_isolated_repo(dest: Path) -> Path:
         "skills",
     ):
         shutil.copytree(REPO_ROOT / rel_dir, dest / rel_dir)
-    for rel_file in ("pyproject.toml", "LICENSE", "README.md", "README_EN.md"):
+    for rel_file in (
+        "pyproject.toml",
+        "LICENSE",
+        "README.md",
+        "README_EN.md",
+        "HANDBOOK_VERSION",
+    ):
         shutil.copy2(REPO_ROOT / rel_file, dest / rel_file)
     return dest
 

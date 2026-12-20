@@ -35,6 +35,7 @@ interface RuleJsonEntry {
 }
 
 interface RulesJsonDoc {
+  handbook_version: string;
   rule_count: number;
   rules: RuleJsonEntry[];
 }
@@ -62,6 +63,7 @@ function loadChapterItems(): { text: string; link: string }[] {
 }
 
 const rulesDoc = loadRulesSummary();
+const version = rulesDoc.handbook_version;
 const chapterItems = loadChapterItems();
 const ruleSidebarItems = rulesDoc.rules.map((r) => ({
   text: `${r.id}（${r.level_zh}）`,
@@ -74,7 +76,8 @@ export default defineConfig({
   cacheDir: '../target/site-cache',
   title: '现代 Python 开发手册（凌霄版）',
   description:
-    '面向 Python 3.11–3.15 的现代工程规范体系：24 章中文手册、正式规则、Ruff/mypy/pytest 门禁模板与 AI Coding Agent 协同套件（Unreleased）',
+    `面向 Python 3.11–3.15 的现代工程规范体系，含 24 章中文手册、正式规则、工程配置与 AI 编码指南（${version}）`,
+  head: [['meta', { name: 'handbook-version', content: version }]],
   base,
   cleanUrls: true,
   lastUpdated: false,
@@ -104,12 +107,13 @@ export default defineConfig({
           { text: '24 章手册', link: '/guide/' },
           { text: `正式规则 (${rulesDoc.rule_count})`, link: '/rules/' },
           { text: '工程接入', link: '/adoption/' },
-          { text: '版本与验证', link: '/versioning' },
+          { text: 'AI 编码', link: '/adoption/ai' },
           { text: 'English', link: '/en/' },
           {
-            text: 'Unreleased',
+            text: version,
             items: [
-              { text: '版本定位与发布策略', link: '/versioning' },
+              { text: '手册版本与验证范围', link: '/versioning' },
+              { text: '变更记录', link: '/changelog' },
               { text: 'Python 版本政策', link: '/guide/version-policy' },
               {
                 text: 'GitHub 仓库',
@@ -149,7 +153,8 @@ export default defineConfig({
                 { text: '手册总览与阅读路径', link: '/guide/' },
                 { text: '凡例、约束等级与冲突裁决', link: '/guide/conventions' },
                 { text: 'Python 版本策略与验证范围', link: '/guide/version-policy' },
-                { text: '版本状态与未来规划', link: '/versioning' }
+                { text: '手册版本与验证范围', link: '/versioning' },
+                { text: '变更记录', link: '/changelog' }
               ]
             },
             {
@@ -186,7 +191,7 @@ export default defineConfig({
         returnToTopLabel: '返回顶部',
         langMenuLabel: '切换语言',
         footer: {
-          message: '基于 Apache License 2.0 发布（当前状态：Unreleased）',
+          message: `Apache License 2.0 · 手册版本 ${version}`,
           copyright: '现代 Python 开发手册（凌霄版）· Modern Python Guidelines'
         }
       }
@@ -197,14 +202,16 @@ export default defineConfig({
       link: '/en/',
       title: 'Modern Python Guidelines (Lingxiao Edition)',
       description:
-        'Executable modern Python (3.11–3.15) engineering guidelines: 24 handbook chapters, formal rules, Ruff/mypy/pytest templates, and AI coding guardrails (Unreleased).',
+        `Modern Python (3.11–3.15) engineering guidelines with 24 handbook chapters, formal rules, Ruff/mypy/pytest templates and AI coding guidance (${version}).`,
       themeConfig: {
         siteTitle: 'Modern Python Guidelines',
         nav: [
           { text: 'Overview', link: '/en/' },
-          { text: `Rule Reference (${rulesDoc.rule_count})`, link: '/en/rules' },
+          { text: `${rulesDoc.rule_count} Rules`, link: '/en/rules' },
           { text: 'Chinese Handbook', link: '/guide/' },
-          { text: 'Adoption Kits', link: '/adoption/' }
+          { text: 'AI Setup', link: '/adoption/ai' },
+          { text: 'Adoption', link: '/adoption/' },
+          { text: version, link: '/versioning' }
         ],
         sidebar: {
           '/en/': [
@@ -233,7 +240,7 @@ export default defineConfig({
           label: 'On this page'
         },
         footer: {
-          message: 'Released under Apache License 2.0 (Status: Unreleased)',
+          message: `Apache License 2.0 · Handbook version ${version}`,
           copyright: 'Modern Python Guidelines (Lingxiao Edition)'
         }
       }
@@ -253,7 +260,7 @@ export default defineConfig({
           root: {
             translations: {
               button: {
-                buttonText: '搜索规则 ID 或关键字（如 PY-FUN-001、外键、asyncio）',
+                buttonText: '搜索文档',
                 buttonAriaLabel: '搜索文档'
               },
               modal: {
@@ -271,7 +278,7 @@ export default defineConfig({
           en: {
             translations: {
               button: {
-                buttonText: 'Search rule IDs or topics (e.g. PY-DBT-001, Decimal)',
+                buttonText: 'Search',
                 buttonAriaLabel: 'Search docs'
               }
             }

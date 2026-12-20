@@ -466,6 +466,9 @@ def _copy_docs_repo(dest: Path) -> Path:
         "README.md",
         "README_EN.md",
         "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "RELEASE.md",
+        "HANDBOOK_VERSION",
         "LICENSE",
         "pyproject.toml",
     ):
@@ -657,6 +660,9 @@ def _copy_full_repo_for_verify(dest: Path) -> Path:
     for rel_file in (
         "AGENTS.md",
         "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "RELEASE.md",
+        "HANDBOOK_VERSION",
         "LICENSE",
         "README.md",
         "README_EN.md",

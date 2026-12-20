@@ -27,7 +27,13 @@ def _copy_project_subset(dest: Path) -> Path:
         src = REPO_ROOT / rel_dir
         if src.exists():
             shutil.copytree(src, dest / rel_dir)
-    for rel_file in ("LICENSE", "pyproject.toml", "README.md", "README_EN.md"):
+    for rel_file in (
+        "LICENSE",
+        "pyproject.toml",
+        "README.md",
+        "README_EN.md",
+        "HANDBOOK_VERSION",
+    ):
         src_file = REPO_ROOT / rel_file
         if src_file.exists():
             shutil.copy2(src_file, dest / rel_file)

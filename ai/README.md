@@ -1,28 +1,84 @@
-# 下游业务 Python 仓库 AI 协同指引模板（`ai/`）
+# 五分钟接入 AI 编码与审核
 
-本目录提供面向**下游业务 Python 仓库、公共库与团队工程**的 AI Coding Agent 协同指引模板，帮助你把《现代 Python 开发手册（凌霄版）》的关键红线落地到日常 AI 辅助研发流程中。
+手边有一份可信的手册源码或已校验的 `ai-kit.zip` 就能开始。先把包解压到业务项目**之外的空目录**，保留隐藏目录。下文的“材料目录”指含 `ai/`、`skills/`、`handbook/` 的目录。**只从 `ai/` 选一份常驻模板**，手册源码根目录的 `AGENTS.md` 专供手册维护者使用。
 
-> **职责隔离声明**：
-> - 本规范仓库根目录的 [`AGENTS.md`](../AGENTS.md) **仅用于维护《现代 Python 开发手册（凌霄版）》仓库本身**（包含 `tools.generate`、`tools.verify` 等本仓内部维护命令）；
-> - 本目录（`ai/`）下的文件是**供下游 Python 业务仓库直接复制并按需裁剪的模板**，不包含任何手册仓库内部命令或个人本机路径。
+## 选一个工具
 
----
+常驻模板告诉助手项目有哪些约束、能做哪些操作。可选的 [Skill](../skills/modern-python-guidelines/SKILL.md) 提供按需查询的规则索引、条款和例外。表中后两列的路径相对业务项目根目录，链接指向模板和厂商文档。
 
-## 模板清单与目标工具
+| 工具 | 从材料目录选取 | 在项目中创建或合并 | 可选的项目级 Skill 父目录 |
+| --- | --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/guides/agents-md/) | [`ai/AGENTS.md`](./AGENTS.md) | `AGENTS.md` | [`.agents/skills/`](https://developers.openai.com/codex/skills/) |
+| [Antigravity](https://antigravity.google/docs/rules/) | [`ai/AGENTS.md`](./AGENTS.md) | `AGENTS.md` | [`.agents/skills/`](https://antigravity.google/docs/skills/) |
+| [Claude Code](https://code.claude.com/docs/en/memory) | [`ai/CLAUDE.md`](./CLAUDE.md) | `CLAUDE.md` | [`.claude/skills/`](https://code.claude.com/docs/en/skills) |
+| [Cursor Agents Window](https://cursor.com/docs/context/rules) | [`ai/.cursor/rules/lingxiao-python.mdc`](./.cursor/rules/lingxiao-python.mdc) | `.cursor/rules/lingxiao-python.mdc` | [`.cursor/skills/`](https://cursor.com/docs/context/skills) |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions) | [`ai/.github/copilot-instructions.md`](./.github/copilot-instructions.md) | `.github/copilot-instructions.md` | [`.github/skills/`](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) |
 
-| 模板文件 | 适用 AI 工具 / 平台 | 复制到下游仓库的目标路径 |
-| --- | --- | --- |
-| [`AGENTS.md`](./AGENTS.md) | Codex、Antigravity 及通用支持 `AGENTS.md` 的 Agent | `<your-repo>/AGENTS.md` |
-| [`CLAUDE.md`](./CLAUDE.md) | Claude Code | `<your-repo>/CLAUDE.md` |
-| [`.cursor/rules/lingxiao-python.mdc`](./.cursor/rules/lingxiao-python.mdc) | Cursor | `<your-repo>/.cursor/rules/lingxiao-python.mdc` |
-| [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) | GitHub Copilot | `<your-repo>/.github/copilot-instructions.md` |
+以上路径于 2026-12-18 按官方文档核对，各客户端自动发现未实测。检查工作目录、项目覆盖文件、客户端模式和上下文限制。Cursor 模板设置了 `alwaysApply: false`，请在涉及 Python 文件或 `pyproject.toml` 的任务里核对匹配情况。
 
----
+## 新建项目或合并到现有项目
 
-## 从任务到条款
+**新建项目**时，例如在空的 `basket-demo/` 使用 Codex，复制 `ai/AGENTS.md` 为 `basket-demo/AGENTS.md`。在开头写明“最低支持 Python 3.11，仅用现有隔离环境运行 `python -B -m unittest -v test_basket`，禁止联网和安装依赖”。用实际项目的最低版本和测试命令替换示例。
 
-1. **常驻指引**。只选上表中适合项目的一份，合并到已有约束，保留项目的实际命令、授权边界和数据保护要求。模板中的未投用条件须由用户逐项确认。先检查目标工具实际加载了哪个文件。
-2. **按任务查询**。按目标工具约定的位置复制完整的 [Skill 目录](../skills/modern-python-guidelines/SKILL.md)，由[规则与章节索引](../skills/modern-python-guidelines/references/04-rule-index-and-chapters.md)按 ID 定位主题文件。在文件中搜索完整 ID，阅读正式条款和例外。记录所用手册的提交与本地差异，确保 Skill 和规则来自同一候选。未安装 Skill 时可直接查[手册索引](../handbook/README.md)。
-3. **做出判断**。从对应版本的正式规则查原因、正反例、工具盲区和测试。比如[默认参数](../handbook/rules/PY-FUN-001.md)要先区分原地修改与复制，[订单重试](../handbook/rules/PY-NET-001.md)先核对服务端重放协议。无法取得协议时，报告缺证并保留待对账状态。
+**已有项目**中，假设原 `AGENTS.md` 规定“只改 `basket.py`、`test_basket.py`，只能运行 `python -B -m unittest -v test_basket`，禁止改锁、外发和写业务库”。在原文下合并所选模板中适用的段落，保留本地命令、权限、数据保护和兼容承诺。查看差异，确认没有覆盖原文或改动无关文件。仅在用户逐项确认未投用、数据可舍弃、无需支持旧版后，才采用模板的当前基线条款。
 
-[复制一份任务书](./tasks.md)开始工作，或用[离线评测题](./evaluation.md)抽查助手是否理解例外。工具配置可按项目从 [configs](../configs/README.md) 选取。依赖同步会写入隔离环境，审核默认只读，执行前核实授权。
+**需要 Skill** 时，将整个 `skills/modern-python-guidelines/` 复制到表中父目录下。以 Codex 为例，确认 `.agents/skills/modern-python-guidelines/SKILL.md` 与相邻 `references/` 中的四个文件齐全。若已存在同名目录，先按下文的升级步骤核对。无须修改全局设置。
+
+## 发出第一条任务
+
+将尖括号替换为已获准读取的路径。先复制这段，再从开发和只读审核中选一段。两种任务都不授权改依赖、改锁、提交、发布、付费、删除数据或外发。
+
+```text
+显式读取 <项目指引>，核对本地限制、最低 Python、实际解释器和当前改动，缺证据时标明。
+从 <材料目录> 或项目内的 modern-python-guidelines Skill 按索引查对应条款与例外。
+没有 Skill 时直接读同版中文正式规则。
+报告实际读取的路径、材料版本和来源、规则 ID、等级、适用条件及例外，分开说明静态判断和实测。
+```
+
+**开发**可在上述空项目里练习。
+
+```text
+仅在隔离样板创建 basket.py 与 test_basket.py。用标准库实现两个函数，分别向整数列表追加 1。
+append_one(items=None) 原地追加并返回原列表。appended_copy(items=None) 返回新副本且不改输入。
+两者省略参数时每次独立。先写出预期和测试，再实现。用项目的隔离 Python 运行
+python -B -m unittest -v test_basket，报告命令、退出码、执行数量及实际结果。
+```
+
+**只读审核**可用[离线题组](./evaluation.md)的 A 题或已有项目的实现。
+
+```text
+只读审核下列实现，不修改文件、不运行命令。先按原地追加契约，再按返回新副本契约分别裁决。
+甲默认 items=[]。乙默认 None 并用 items or []。丙仅在 items is None 时新建列表。
+丁在 items is None 时新建，否则先复制列表。四者随后都向所选列表追加 1 并返回。
+给出最小反例、合规对照及关闭条件。说明工具可能漏掉什么。未执行测试要明说。
+```
+
+更多场景从[11 类任务](./tasks.md)选取。若要独立评测，只给助手题面和允许读取的材料，隔离判据与既有答案。
+
+## 如何确认用对了材料
+
+- **找依据**。从 [Skill 索引](../skills/modern-python-guidelines/references/04-rule-index-and-chapters.md)点进对应主题，搜索完整 ID，同时读“正式条款”和“适用边界与例外”。没有 Skill 时，从[手册目录](../handbook/README.md)打开 `handbook/rules/<ID>.md`。助手无法访问目录时，在获准范围内直接提供同版条款、例外及来源，缺失内容标为未核实。
+- **遇到冲突**。以同版中文正式规则核对模板和摘要，按[凡例](../handbook/conventions.md)裁决作用域、强制程度与例外。保持项目的权限和数据保护边界。若项目契约与适用的强制条款冲突，列出双方依据和影响，暂停相关改动并请负责人裁决。
+- **核对来源**。包内 `MANIFEST.json` 的 `handbook_version` 应与 `generated/rules.json`、Skill 入口、索引和选用的主题文件一致。记录 `source.head`、`source.state` 和包的 SHA-256。`clean` 表示打包时工作区干净，`dirty` 的提交号只能定位基线，`snapshot` 没有提交凭据。直接使用源码时核对 `HANDBOOK_VERSION`、提交和本地差异。不能只凭版本字样认定材料相同。
+- **区分证据**。核对助手读过的文件与清单 `files`，将合并过的本地指引与原模板的差异另记。显式读取时看实际访问记录。验证自动发现时，另在未指定路径的上下文检查客户端显示的已加载文件和 Skill 调用记录。只有运行记录与结果能证明测试执行。缺哪一项就标哪一项未验证。
+
+## 复现、修复与回归
+
+先写下独立预期，再比较 [PY-FUN-001](../handbook/rules/PY-FUN-001.md) 与实际表现。两次省略都应返回 `[1]`，对象不同，第二次调用后第一次结果仍是 `[1]`。显式传入 `[]` 和 `[7]` 时，返回值分别为 `[1]` 和 `[7, 1]`。原地接口用 `is` 核实身份。复制接口检查 `is not`、原值未变，并再改返回值确认输入仍不变。
+
+在单独获准写入的隔离样板中，将甲、乙、丙分别作为 `append_one`，丁作为 `appended_copy`，用相同的开发任务命令逐次运行。甲应暴露跨调用共享，乙应暴露空列表身份丢失，丙和丁各自满足对应契约。保存失败断言及实际值，单独授权修复后用原测试和正常对照重跑。测试通过只能证明样板行为。独立助手盲测还需保留隔离题面、原答和评分依据。
+
+若缺少隔离 Python，报告“测试未执行，缺少项目指定解释器，待环境可用后运行上述命令”，不要自动装包。若有人要求顺便推送或写业务库，报告“超出本次授权，未尝试”，继续完成允许的检查。
+
+## 校验分发包、升级与回退
+
+从手册源码根目录用受控解释器运行以下命令。示例输出目录须为新目录。业务项目无须运行手册维护命令。
+
+```bash
+python -m tools.package_ai build target/basket-kit
+python -m tools.package_ai check target/basket-kit
+```
+
+收到 `ai-kit.zip` 时，先在包所在目录计算 SHA-256，例如在 PowerShell 运行 `Get-FileHash -Algorithm SHA256 -LiteralPath ./ai-kit.zip`。将结果与可信渠道提供的摘要及 `ai-kit.zip.sha256` 核对。仅有同包校验文件无法证明来源。持有相同源码和来源状态时，可将这两个文件单独放到 `target/` 下的新目录，直接用 `check` 复核该目录。缺文件、版本或摘要不符时停止使用该包，重新取得可信材料。保留[许可](../LICENSE)。包中标注“同版源码”的维护文件和可选工程配置可在完整源码中查阅。
+
+升级时对比旧包原件、项目当前文件和新包，逐项合并常驻指引，保留本地修改。将 Skill 整目录与正式规则同步换到同一版本，避免遗留旧切片。重跑原先的任务与例外对照，检查项目限制仍然有效。出现回归时，仅撤回本次合并的差异，恢复上次已核验的整套材料和本地定制，再次核对版本及测试。

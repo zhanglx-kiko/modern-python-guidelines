@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
   "project": "modern-python-guidelines",
-  "release_status": "unreleased",
+  "handbook_version": "1.0.0",
+  "release_status": "versioned",
   "license": "Apache-2.0",
   "source_of_truth": "handbook/rules",
   "verification_note": "Static rule catalog and configuration mappings generated from handbook/rules/*.md. Dynamic runtime verification results are produced by tools.verify and recorded in execution outputs or delivery reports, never hardcoded here.",

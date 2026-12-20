@@ -13,8 +13,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(siteDir, '..');
 const outDir = path.join(siteDir, '.src-generated');
-const GITHUB_BLOB_BASE =
-  'https://github.com/zhanglx-kiko/modern-python-guidelines/blob/main';
+const repository = 'https://github.com/zhanglx-kiko/modern-python-guidelines';
+const rulesJson = JSON.parse(readUtf8(path.join(repoRoot, 'generated', 'rules.json')));
+const version = rulesJson.handbook_version;
+const versionSource = fs.readFileSync(path.join(repoRoot, 'HANDBOOK_VERSION'), 'utf8');
+if (typeof version !== 'string' ||
+    !/^(?:Unreleased|(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})$/.test(version) ||
+    versionSource !== version + '\n') {
+  throw new Error('Invalid or stale handbook version. Check HANDBOOK_VERSION and run python -m tools.generate.');
+}
+const sourceRef = version === 'Unreleased' ? 'main' : `v${version}`;
 
 function writeUtf8(destPath, content) {
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
@@ -54,6 +62,7 @@ function rewriteLinksForSite(markdown, sourceRelPosix) {
       const resolved = path.posix.normalize(path.posix.join(sourceDir, rawTarget));
 
       if (resolved === 'handbook/README.md') return `${prefix}/guide/${hash}${suffix}`;
+      if (resolved === 'CHANGELOG.md') return `${prefix}/changelog${hash}${suffix}`;
       if (resolved === 'handbook/conventions.md')
         return `${prefix}/guide/conventions${hash}${suffix}`;
       if (resolved === 'handbook/version-policy.md')
@@ -81,7 +90,8 @@ function rewriteLinksForSite(markdown, sourceRelPosix) {
 
       // Source code, tests, fixtures, config files, LICENSE, workflows -> GitHub blob reference
       const cleanRel = resolved.replace(/^\.?\//, '');
-      return `${prefix}${GITHUB_BLOB_BASE}/${cleanRel}${hash}${suffix}`;
+      const view = cleanRel.endsWith('/') ? 'tree' : 'blob';
+      return `${prefix}${repository}/${view}/${sourceRef}/${cleanRel}${hash}${suffix}`;
     }
   );
 }
@@ -168,9 +178,6 @@ function buildRulePage(rule, rawMd, chapter) {
 }
 
 function main() {
-  const rulesJson = JSON.parse(
-    readUtf8(path.join(repoRoot, 'generated', 'rules.json'))
-  );
   const rules = rulesJson.rules;
   const levelCounts = { mandatory: 0, recommended: 0, reference: 0 };
   if (!Array.isArray(rules) || !rules.length || rules.length !== rulesJson.rule_count) {
@@ -310,7 +317,7 @@ function main() {
     [
       '# 工程配套与团队接入总览',
       '',
-      '先[读手册](/guide/)，也可以直接[查规则](/rules/)。业务项目按需选择配置或 AI 模板。维护本仓库时才需要执行完整验证。',
+      '先[读手册](/guide/)，也可以直接[查规则](/rules/)。业务项目从[五分钟接入 AI](/adoption/ai)开始，按需选用工程配置。维护本仓库时才需要执行完整验证。',
       '',
       '用仓库根目录的隔离环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期 2 行成功、3 行失败，退出码 2。[跟读五个案例](/guide/) · [复制任务模板](/adoption/tasks) · [离线评测](/adoption/evaluation)',
       '',
@@ -326,17 +333,27 @@ function main() {
 
   // 6. Versioning & Release Status page
   writeUtf8(
+    path.join(outDir, 'changelog.md'),
+    escapeVuePlaceholders(rewriteLinksForSite(
+      readUtf8(path.join(repoRoot, 'CHANGELOG.md')), 'CHANGELOG.md'
+    ))
+  );
+  writeUtf8(
     path.join(outDir, 'versioning.md'),
     [
-      '# 版本定位、验证边界与未来版本化计划',
+      '# 手册版本与验证范围',
       '',
-      '## 当前发布状态',
+      '## 识别同版材料',
       '',
-      '- **当前状态**：`Unreleased`',
-      '- **开源许可证**：Apache License 2.0（`SPDX: Apache-2.0`）',
-      '- **正式发布授权边界**：当前未决定正式版本号，未执行 `git tag`、GitHub Release 或在线站点远端部署。',
+      `**手册版本** \`${version}\``,
       '',
-      '## 当前已验证与未验证矩阵（诚实标注）',
+      '[变更记录](/changelog) · [五分钟接入 AI](/adoption/ai) · [英文速查](/en/rules) · [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)',
+      '',
+      '手册版本取自仓库根目录的 `HANDBOOK_VERSION`，与 [Python 适用范围](/guide/version-policy)、开发验证工程和站点私有包各自的版本分开管理。版本标记本身不能证明已经发布或部署。',
+      '',
+      `本站的仓库文件链接指向 \`${sourceRef}\`。使用工作区材料时还要核对提交、本地改动与分发清单中的文件摘要。分支内容可能随时间变化，版本标签须在发布后核对。`,
+      '',
+      '## 验证范围',
       '',
       '| 维度 | 已实际验证 | 明确未验证范围 |',
       '| --- | --- | --- |',
@@ -348,14 +365,10 @@ function main() {
       '',
       '1. 冻结候选并核对工作区新增文件，确认中英文入口、中文规则、派生字典和 Skill 同版。检查许可、敏感信息和授权范围。',
       '2. 逐个目标解释器从锁文件复现，保留真实诊断、完整测试统计、混合样本退出码与行结果。按提交核对远端 CI，列出缺证环境。',
-      '3. 全新构建并核对导航、索引、手机宽度和子路径。确认仓库源码链接所用分支包含本次新增文件。用[离线题组](/adoption/evaluation)抽查规则例外。',
+      '3. 全新构建并核对导航、索引、手机宽度和子路径。先在候选中检查源码路径，发布后核对链接所用的分支或标签及对应文件。用[离线题组](/adoption/evaluation)抽查规则例外。',
       '4. 分别取得推送、Pages、版本号、标签和发布授权。若获准上线，记录可恢复的上一版产物和停止条件，上线后按实际地址复查搜索、资源和链接。',
       '',
-      '## 未来版本化文档演进策略',
-      '',
-      '1. 待项目负责人授权发布正式版本后，文档站将以 Git Tag 归档主要版本快照，并在导航栏显式展示版本号与更新日志；',
-      '2. 每条正式规则（`PY-XXX-NNN`）保持 ID 长期稳定，跨版本演进时通过 `min_python`、`max_target_python` 与 `python_scope` 元数据标明适用区间，不回收已废弃规则 ID；',
-      '3. 所有派生文件（`generated/rules.json`、`generated/rules.en.md`、`skills/.../references/*.md` 与站点页面）继续严格由 `handbook/` 单一事实源自动生成。',
+      `完整操作见[发布与恢复清单](${repository}/blob/${sourceRef}/RELEASE.md)。`,
       ''
     ].join('\n')
   );
@@ -378,7 +391,7 @@ function main() {
       'layout: home',
       'hero:',
       '  name: Modern Python Guidelines',
-      '  text: Lingxiao Edition (Unreleased)',
+      `  text: Lingxiao Edition (${version})`,
       '  tagline: Executable engineering standards for Python 3.11-3.15 with 24 refined chapters, formal rules, Ruff/mypy/pytest templates, and AI coding guardrails.',
       '  actions:',
       '    - theme: brand',
@@ -413,14 +426,14 @@ function main() {
       'layout: home',
       'hero:',
       '  name: 现代 Python 开发手册',
-      '  text: 凌霄版（Unreleased）',
+      `  text: 凌霄版（${version}）`,
       '  tagline: 从补货单导入到订单对账，给开发者与 AI 编码助手的 Python 3.11–3.15 工程手册。',
       '  actions:',
       '    - theme: brand',
       '      text: 开始阅读 24 章手册',
       '      link: /guide/',
       '    - theme: alt',
-      '      text: AI 编码与审查',
+      '      text: 五分钟接入 AI 编码与审查',
       '      link: /adoption/ai',
       '    - theme: alt',
       '      text: 验证示例与选用配置',
