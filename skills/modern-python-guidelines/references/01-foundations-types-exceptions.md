@@ -14,18 +14,18 @@
 | --- | --- | --- | --- | --- | --- |
 | `PY-NAM-001` | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
 | `PY-MOD-001` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
-| `PY-MOD-002` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
+| `PY-MOD-002` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
 | `PY-OBJ-001` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
 | `PY-OBJ-002` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
 | `PY-ITR-001` | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
 | `PY-FUN-001` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
-| `PY-FUN-002` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `manual` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
+| `PY-FUN-002` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
 | `PY-CLS-001` | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
 | `PY-CLS-002` | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
 | `PY-TYP-001` | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
 | `PY-TYP-002` | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
 | `PY-VAL-001` | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
-| `PY-EXC-001` | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `manual` | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
+| `PY-EXC-001` | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
 | `PY-EXC-002` | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
 
 ## Detailed Guardrails
@@ -103,7 +103,7 @@
 - **English Title**: Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第2章 模块、导入与文档字符串
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。
-- **Coverage**: `manual` | **Human Review Required**: `True`
+- **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.
 
@@ -117,7 +117,7 @@
 2. **纯内部实现子模块**：仅供包内部使用的单下划线模块（如 `tools/_common.py`）通常不作为外部稳定 API，可不强制每个内部子模块都维护 `__all__`，但包顶层公开入口应保持明确导出清单。
 
 **Tool Support**:
-- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+- `ruff` (`F403`, `configured`): Ruff 0.17.7 F403 Checks a top-level wildcard import from the specified module.
 
 **Blind Spots (Must Check Manually / In Tests)**:
 - Ruff's enabled `F` set includes `F403` (`star-import`) and mypy `strict` includes `no_implicit_reexport`, yet static tools cannot decide whether a package's intended public API surface in `__all__` matches business compatibility commitments.
@@ -288,7 +288,7 @@
 - **English Title**: Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第5章 函数、参数与调用语义
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有在 `for`/`while` 循环或推导式中构造并在循环结束后（或异步/事件回调时机）延迟调用的闭包函数与 lambda。
-- **Coverage**: `manual` | **Human Review Required**: `True`
+- **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).
 
@@ -308,17 +308,16 @@
 2. **当轮迭代内立即同步消费且不逃逸的闭包**：例如在循环内部调用 `sorted(batch, key=lambda item: item.priority + offset)`，该 `lambda` 在当轮结束前已执行完毕且不会被保存供后续调用，不存在跨轮变量污染风险。
 
 **Tool Support**:
-- `ruff` (`B023`, `candidate`): Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
+- `ruff` (`B023`, `configured`): Ruff 0.17.7 B023 Checks the use of the loop variable inside the deferred callback.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Ruff B023 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.
-- Even when Ruff B023 is enabled, static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments.
+- Static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/core_patterns.py#make_sku_dispatcher` — Uses a dedicated factory function parameter to create a per-iteration scope capturing `sku` without polluting the returned callback signature.
 - Compliant: `examples/patterns/core_patterns.py#build_sku_dispatchers` — Builds independent per-SKU deferred dispatch callbacks by invoking `make_sku_dispatcher(sku)` per iteration.
 - Compliant: `examples/patterns/core_patterns.py#build_sku_dispatchers_with_partial` — Demonstrates the equivalent `functools.partial` binding approach for top-level functions.
-- Counterexample / Violation: `fixtures/counterexamples/stage2_rule_gaps.py#build_sku_dispatchers_late_binding` — Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU.
+- Counterexample / Violation: `fixtures/violations/late_binding.py#build_sku_dispatchers_late_binding` — Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU.
 - Test: `tests/test_rule_py_fun_002.py#test_late_binding_counterexample_all_callbacks_read_last_sku`
 - Test: `tests/test_rule_py_fun_002.py#test_compliant_factory_captures_each_iteration_sku_independently`
 - Test: `tests/test_rule_py_fun_002.py#test_compliant_partial_alternative_and_empty_input`
@@ -512,7 +511,7 @@
 - **English Title**: Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第9章 异常处理与错误模型
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有在 `except` 处理器内将底层异常转换为领域异常或公共接口异常的边界模块。
-- **Coverage**: `manual` | **Human Review Required**: `True`
+- **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.
 
@@ -531,15 +530,14 @@
 3. **无须更换异常类型时优先不包装**：如果在中间层只需补充行号或批号说明，优先调用 `exc.add_note(f"line={line_number}")`（Python 3.11+）后直接 `raise`，避免多层无意义套娃包装。
 
 **Tool Support**:
-- `ruff` (`B904`, `candidate`): Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.
+- `ruff` (`B904`, `configured`): Ruff 0.17.7 B904 Checks each translation without an explicit cause in the two exception handlers.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Ruff B904 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.
-- Even with Ruff B904 enabled, static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free.
+- Static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/core_patterns.py#parse_order_payload_strict` — Translates `json.JSONDecodeError` and `ValueError` into `ReplenishmentParseError` via `raise ... from exc`, preserving explicit `__cause__`.
-- Counterexample / Violation: `fixtures/counterexamples/stage2_rule_gaps.py#parse_order_payload_loses_cause` — Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`.
+- Counterexample / Violation: `fixtures/violations/exception_chain.py#parse_order_payload_loses_cause` — Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`.
 - Test: `tests/test_rule_py_exc_001.py#test_compliant_parse_order_payload_succeeds_for_valid_input`
 - Test: `tests/test_rule_py_exc_001.py#test_compliant_translation_preserves_explicit_json_and_validation_causes`
 - Test: `tests/test_rule_py_exc_001.py#test_counterexample_omits_from_clause_and_leaves_cause_none`

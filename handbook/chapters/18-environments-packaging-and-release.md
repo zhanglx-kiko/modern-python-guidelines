@@ -59,7 +59,7 @@ Python 项目最常消耗新人和 CI 时间的不是写业务，而是环境漂
 
 ### 3.5 多版本测试、升级治理与私有源边界
 
-1. **多版本矩阵诚实报告**：通用源码以最低目标版本为静态检查基线（`ruff target-version = "py311"`、`mypy python_version = "3.11"`），并在覆盖最低基线、主力基线与最新正式版的真实隔离环境中分别运行验收；**未实测的中间次版本（如 `3.12`、`3.13`）明确标为未验证，绝不外推**。
+1. **多版本矩阵诚实报告**：通用源码以最低目标版本为静态检查基线（`ruff target-version = "py311"`、`mypy python_version = "3.11"`），并在覆盖最低基线、主力基线与最新正式版的真实隔离环境中分别运行验收；**任何缺少执行证据的版本均标为未验证，绝不外推**。
 2. **依赖与工具升级单独评审**：升级 `ruff`、`mypy`、`pytest` 或运行依赖应独立成变更，核查发布说明、Python 兼容范围、许可证与新增诊断影响，禁止在业务功能改动中顺手升级无关依赖。
 3. **私有仓库源与本机路径隔离**：
    - `pyproject.toml`、README 与共享脚本中**禁止写死个人本机绝对路径**（如 `C:\Users\alice\local-tools\...` 或 `/Users/alice/...`）及带明文凭据的私有 PyPI URL；
@@ -82,7 +82,7 @@ uv sync --locked --python 3.14.11
 <venv-python> -m tools.verify --expected-python 3.14.11
 ```
 
-该流程在 Windows 默认本地编码与显式 UTF-8 两种模式下，均可跨 `CPython 3.11.18`、`3.14.11` 与 `3.15.3` 无污染复现。此外，[`examples/patterns/engineering_contracts.py`](../../examples/patterns/engineering_contracts.py) 中的 `audit_library_pyproject_metadata`（[PY-PKG-001](../rules/PY-PKG-001.md)，测试见 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)）仅筛查简单版本比较式是否声明下限、是否硬锁消费端依赖和许可证字符串是否存在。标记表达式的比较不算固定依赖版本，复杂约束交人工判断。它不验证 SPDX 语法，也不证明版本区间可解。
+按[版本策略](../version-policy.md)为各个目标分别创建环境。Windows 上应分别核对默认编码及显式 UTF-8 模式下的结果。验收自由线程构建时，三条命令都使用同一带 `t` 后缀的版本号，并检查运行时 GIL 已关闭。此外，[`examples/patterns/engineering_contracts.py`](../../examples/patterns/engineering_contracts.py) 中的 `audit_library_pyproject_metadata`（[PY-PKG-001](../rules/PY-PKG-001.md)，测试见 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)）仅筛查简单版本比较式是否声明下限、是否硬锁消费端依赖和许可证字符串是否存在。标记表达式的比较不算固定依赖版本，复杂约束交人工判断。它不验证 SPDX 语法，也不证明版本区间可解。
 
 ---
 

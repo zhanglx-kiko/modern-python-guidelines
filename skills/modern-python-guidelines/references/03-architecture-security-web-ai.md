@@ -176,7 +176,7 @@
 
 **Blind Spots (Must Check Manually / In Tests)**:
 - Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.
-- Repository tests verify HTTP decision logic with stdlib models only and do not run FastAPI/Django integration suites.
+- Separate FastAPI and Django integration checks exclude production authorization, network transport and asynchronous SQLAlchemy sessions.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/security_and_web.py#evaluate_order_update_request` — Distinguishes failed `If-Match` (`412`, 0 writes), already-succeeded replay (`200`, 0 writes), idempotency-key mismatch (`409`), and body version conflict (`409`).
@@ -269,6 +269,9 @@
 
 1. **修改前核查（Step-0）**：先读取目标仓库的 `pyproject.toml`、锁文件与现有未提交改动，确认源码最低目标 Python 版本、检查器配置与授权边界，不盲猜版本、不覆盖他人工作、不越权执行 Git/发布/全局安装操作；
 2. **诚实证据交付**：交付结论必须绑定真实运行的命令、精确 CPython 正式版本号与实际测试统计；**严禁**根据相邻版本通过推断未测次版本（如由 3.11 与 3.14 推断 3.12/3.13 通过），也不得以预发布版（RC/Beta/Alpha）、静态检查通过或本地模拟冒充完整正式验收。
+
+
+例如，`itertools.batched` 在 Python 3.12 新增，3.11 没有这个 API。对仍支持 3.11 的项目，可用 `itertools.islice` 在同一迭代器上逐批取值，并在最低版本实际测试空输入、整批和尾批。仅执行 `pytest --collect-only` 无法证明用例通过。
 
 **适用边界与例外**
 

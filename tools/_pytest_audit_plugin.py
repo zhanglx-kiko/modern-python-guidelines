@@ -15,6 +15,8 @@ import ast
 import json
 import re
 import shlex
+import sys
+import sysconfig
 import tomllib
 from collections import Counter
 from collections.abc import Sequence
@@ -180,6 +182,7 @@ class PytestAuditSummary:
 class _AuditCollector:
     def __init__(self, report_path: Path) -> None:
         self.report_path = report_path
+        self.free_threaded = sysconfig.get_config_var("Py_GIL_DISABLED") == 1
         self.initial_collected_nodeids: list[str] = []
         self.collected_nodeids: list[str] = []
         self.deselected_nodeids: list[str] = []
@@ -250,6 +253,9 @@ class _AuditCollector:
         session: pytest.Session,
         exitstatus: int | pytest.ExitCode,
     ) -> None:
+        # Extension imports during collection or execution may turn the GIL on.
+        if self.free_threaded and getattr(sys, "_is_gil_enabled", lambda: True)():
+            raise pytest.UsageError("Free-threaded pytest ran with the GIL enabled")
         tainted = (
             set(self.setup_error_nodeids)
             | set(self.setup_skipped_nodeids)

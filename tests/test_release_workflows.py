@@ -25,7 +25,7 @@ def _assert_read_only(workflows: Path) -> None:
     # Review the complete workflow before updating either approved digest.
     assert (
         sha256(raw).hexdigest()
-        == "76f8acae03d2c6049472e6e9a6d9abe66e32a3d1060cbc040a7e933111650e14"
+        == "4c2a17489a03710b8107e5bf3a29743675cfa3f7c4278050f93b854bde00c529"
     )
 
 

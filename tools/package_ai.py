@@ -61,7 +61,7 @@ _FIXED = {
 _SOURCE_ONLY = re.compile(
     r"\[([^\]\n]+)\]\((?:\.\./){1,2}"
     r"(AGENTS\.md|\.github/workflows/verify\.yml|README\.md|CONTRIBUTING\.md|"
-    r"site/README\.md|CHANGELOG\.md|configs/(?:README\.md|new-project\.pyproject\.toml))\)"
+    r"site/README\.md|integrations/README\.md|CHANGELOG\.md|configs/(?:README\.md|new-project\.pyproject\.toml))\)"
 )
 
 

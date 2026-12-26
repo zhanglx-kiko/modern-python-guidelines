@@ -1,7 +1,7 @@
 """Counterexamples for Stage 2 rules demonstrating runtime flaws beyond baseline checks.
 
 All functions in this module are valid under the repository's current baseline
-Ruff (E4/E7/E9/F/I/B006) and strict mypy configuration, proving why dedicated
+Ruff and strict mypy configuration, proving why dedicated
 behavioral tests and code review are essential.
 """
 
@@ -9,20 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import copy
-import json
 import sqlite3
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from contextlib import closing
 from pathlib import Path
 
 from examples.patterns.async_cancellation import ResourceTracker
-from examples.patterns.core_patterns import OrderDraft, ReplenishmentParseError
+from examples.patterns.core_patterns import OrderDraft
 from examples.patterns.sqlite_transactions import OrderLineInput
-from examples.replenishment.importer import (
-    parse_strict_json_value,
-    validate_boxes,
-    validate_sku,
-)
 
 
 def clone_order_draft_shallow(
@@ -51,48 +45,6 @@ def count_then_collect_exhausts_iterator(
     total_seen = sum(1 for _ in raw_skus)
     valid_skus = [raw.strip() for raw in raw_skus if raw.strip()]
     return total_seen, valid_skus
-
-
-def build_sku_dispatchers_late_binding(
-    skus: Iterable[str],
-) -> list[Callable[[int], str]]:
-    """Counterexample for PY-FUN-002: loop closure reads the final loop variable value.
-
-    Every callback looks up the shared ``sku`` cell when invoked later, so all
-    callbacks end up reporting only the last SKU from the loop.
-    """
-    callbacks: list[Callable[[int], str]] = []
-    for sku in skus:
-
-        def dispatch(boxes: int) -> str:
-            return f"{sku}:{boxes}"
-
-        callbacks.append(dispatch)
-    return callbacks
-
-
-def parse_order_payload_loses_cause(line_number: int, raw_json: str) -> tuple[str, int]:
-    """Counterexample for PY-EXC-001: omits ``from exc`` when raising domain error.
-
-    Reuses ``parse_strict_json_value`` so the JSON parsing contract matches the
-    compliant parser, while omitting an explicit ``from`` clause leaves
-    ``__cause__`` as ``None``.
-    """
-    try:
-        payload: object = parse_strict_json_value(raw_json)
-    except (json.JSONDecodeError, ValueError):
-        raise ReplenishmentParseError(line_number, "invalid JSON payload")
-
-    if not isinstance(payload, dict):
-        raise ReplenishmentParseError(line_number, "payload must be a JSON object")
-
-    try:
-        sku = validate_sku(payload.get("sku"))
-        boxes = validate_boxes(payload.get("boxes"))
-    except ValueError:
-        raise ReplenishmentParseError(line_number, "invalid replenishment fields")
-
-    return sku, boxes
 
 
 async def run_swallowing_cancellation(

@@ -17,18 +17,18 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下实现条件更新（ETag / `If-Match`）、业务乐观锁与幂等键冲突裁决的 HTTP/REST Web API。"
 applicability_en = "Applies across Python 3.11–3.15 to HTTP/REST APIs handling conditional writes (`If-Match`), optimistic version conflicts, and idempotency keys."
 summary_en = "Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts."
-verified_date = "2026-12-17"
+verified_date = "2026-12-26"
 
 [automation]
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
   "Ruff 与 mypy 无法判定 HTTP 路由是否按 RFC 9110 正确区分 `412 Precondition Failed` 与 `409 Conflict`，也无法验证请求/响应模型是否泄漏了内部 ORM 字段。",
-  "本仓库示例以纯标准库状态机验证 HTTP 决策语义，尚未在本仓库接入 FastAPI / Django 等第三方 Web 框架运行集成测试。",
+  "独立集成套件核对 FastAPI 与 Django 的指定场景，未覆盖生产鉴权、真实网络和异步 SQLAlchemy 会话。",
 ]
 not_covered_en = [
   "Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.",
-  "Repository tests verify HTTP decision logic with stdlib models only and do not run FastAPI/Django integration suites.",
+  "Separate FastAPI and Django integration checks exclude production authorization, network transport and asynchronous SQLAlchemy sessions.",
 ]
 
 [[examples.compliant]]

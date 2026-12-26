@@ -44,8 +44,19 @@ EXPECTED_PLANNED_MINORS: tuple[str, ...] = (
     "3.15",
     "3.16",
 )
-EXPECTED_VERIFIED_PATCHES: tuple[str, ...] = ("3.11.18", "3.14.11", "3.15.3")
-EXPECTED_UNVERIFIED_MINORS: tuple[str, ...] = ("3.12", "3.13")
+EXPECTED_VERSION_POLICY_VERIFIED_MAP: dict[str, tuple[str, ...]] = {
+    "3.11": ("3.11.18",),
+    "3.12": ("3.12.16",),
+    "3.13": ("3.13.18",),
+    "3.14": ("3.14.11", "3.14.11t"),
+    "3.15": ("3.15.3",),
+}
+EXPECTED_VERIFIED_PATCHES = tuple(
+    patch
+    for builds in EXPECTED_VERSION_POLICY_VERIFIED_MAP.values()
+    for patch in builds
+)
+EXPECTED_UNVERIFIED_MINORS: tuple[str, ...] = ("3.16",)
 
 _MD_LINK_RE = re.compile(r"^\[([^\]]+)\]\(([^)]+)\)$")
 _BACKTICK_INT_RE = re.compile(r"^`?(\d+)`?$")
@@ -79,11 +90,6 @@ EXPECTED_VERSION_ROW_LABELS_EN: tuple[str, str, str, str] = (
     "Verified Interpreters",
     "Not Verified in Current Matrix",
 )
-EXPECTED_VERSION_POLICY_VERIFIED_MAP: dict[str, str] = {
-    "3.11": "3.11.18",
-    "3.14": "3.14.11",
-    "3.15": "3.15.3",
-}
 
 
 def _extract_section_body(text: str, heading_prefix: str) -> str | None:
@@ -442,18 +448,18 @@ def _verify_version_policy_doc(repo_root: Path) -> list[str]:
             )
         tokens = _extract_version_tokens(boundary_cell)
         if series in EXPECTED_VERSION_POLICY_VERIFIED_MAP:
-            expected_patch = EXPECTED_VERSION_POLICY_VERIFIED_MAP[series]
-            expected_tag = f"`CPython {expected_patch} (final)`"
+            builds = EXPECTED_VERSION_POLICY_VERIFIED_MAP[series]
+            expected_tag = "、".join(f"`CPython {build} (final)`" for build in builds)
             if "当前实测目标" not in boundary_cell or expected_tag not in boundary_cell:
                 errors.append(
                     f"[Docs] handbook/version-policy.md Section 6 row {series} must "
                     f"declare 当前实测目标 with exact {expected_tag}, "
                     f"got {boundary_cell!r}"
                 )
-            if tokens != [expected_patch]:
+            if tokens != list(builds):
                 errors.append(
                     f"[Docs] handbook/version-policy.md Section 6 row {series} "
-                    f"version tokens {tokens!r} != [{expected_patch!r}]"
+                    f"version tokens {tokens!r} != {list(builds)!r}"
                 )
             prerelease = _PRERELEASE_WORD_RE.findall(boundary_cell)
             if prerelease:
@@ -463,10 +469,10 @@ def _verify_version_policy_doc(repo_root: Path) -> list[str]:
                 )
             verified_patches_found.extend(tokens)
         elif series in EXPECTED_UNVERIFIED_MINORS:
-            if "当前未实际验证" not in boundary_cell:
+            if "不纳入当前实测" not in boundary_cell:
                 errors.append(
                     f"[Docs] handbook/version-policy.md Section 6 row {series} must "
-                    f"explicitly state '当前未实际验证', got {boundary_cell!r}"
+                    f"explicitly state '不纳入当前实测', got {boundary_cell!r}"
                 )
             if tokens:
                 errors.append(
@@ -475,16 +481,7 @@ def _verify_version_policy_doc(repo_root: Path) -> list[str]:
                 )
             unverified_minors_found.append(series)
         else:
-            if "不纳入当前实测" not in boundary_cell:
-                errors.append(
-                    f"[Docs] handbook/version-policy.md Section 6 dev row {series} "
-                    f"must explicitly state '不纳入当前实测', got {boundary_cell!r}"
-                )
-            if tokens:
-                errors.append(
-                    f"[Docs] handbook/version-policy.md dev row {series} must not "
-                    f"list verified patch versions: {tokens}"
-                )
+            errors.append(f"[Docs] Unexpected Python series {series!r}")
 
     if tuple(verified_patches_found) != EXPECTED_VERIFIED_PATCHES:
         errors.append(

@@ -17,10 +17,10 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。"
 applicability_en = "Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules."
 summary_en = "Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects."
-verified_date = "2026-12-18"
+verified_date = "2026-12-26"
 
 [automation]
-coverage = "manual"
+coverage = "partial"
 requires_human_review = true
 not_covered_zh = [
   "根仓库 Ruff `F` 规则集已包含 `F403`（`star-import`，模块级通配符导入会被静态拦截），mypy `strict = true` 包含 `no_implicit_reexport`；但工具无法判断某个对外模块的 `__all__` 业务边界是否设计合理，也无法覆盖所有动态重导出场景。",
@@ -28,6 +28,17 @@ not_covered_zh = [
 not_covered_en = [
   "Ruff's enabled `F` set includes `F403` (`star-import`) and mypy `strict` includes `no_implicit_reexport`, yet static tools cannot decide whether a package's intended public API surface in `__all__` matches business compatibility commitments.",
 ]
+
+[[automation.tools]]
+tool = "ruff"
+codes = ["F403"]
+config_status = "configured"
+diagnostic_fixture = "fixtures/violations/star_import.py"
+diagnostic_symbol = "math"
+diagnostic_location = "star_import"
+expected_count = 1
+scope_note_zh = "Ruff 0.17.7 F403 按导入来源核对模块顶层的通配符导入语句。"
+scope_note_en = "Ruff 0.17.7 F403 Checks a top-level wildcard import from the specified module."
 
 [[examples.compliant]]
 path = "examples/patterns/api_and_modules.py"
@@ -64,7 +75,7 @@ note_zh = "定义模块 `__all__` 与公共命名空间导出的语言语义。"
 title = "Ruff Rule F403 — star-import"
 url = "https://docs.astral.sh/ruff/rules/star-import/"
 kind = "tool-docs"
-verified_date = "2026-12-18"
+verified_date = "2026-12-26"
 note_zh = "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块级导入静态检查）。"
 
 [[sources]]
@@ -92,6 +103,8 @@ note_zh = "mypy 2.4.1 在本仓库配置下接受列入 `__all__` 的导入名�
 ---
 
 ## 违规反例
+
+[模块级静态反例](../../fixtures/violations/star_import.py)使用 `from math import *`。`F403` 定位到整个导入语句。下面的行为反例单独验证导出边界。
 
 源码位置：[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py)（函数 `inspect_public_exports_without_all`）。省略 `__all__` 时，命名空间内所有非下划线导入（如 `json`、`Path`）都会与真正对外符号混在一起。
 
@@ -139,7 +152,7 @@ def list_explicit_public_exports(
 
 ## 检查工具与覆盖边界
 
-- **工具映射**：本规则登记为 `coverage = "manual"`，`requires_human_review = true`（说明：根仓库 `pyproject.toml` 已通过 `F` 组启用 Ruff `F403` 且开启 mypy `no_implicit_reexport`，其中 `F403` 仅作用于模块级导入语句，并在下游配置样板验证中实测；本仓库行为测试重点覆盖 `__all__` 导出边界）。
+- 根仓库已启用 Ruff `F403`，覆盖范围为 `partial`。按导入来源核对模块顶层的通配符导入语句。行为测试与人工评审仍须执行。
 
 ---
 
@@ -153,5 +166,5 @@ def list_explicit_public_exports(
 
 - [PEP 8 — Imports](https://peps.python.org/pep-0008/#imports)（`pep`，Active，核验日期：`2026-12-18`）
 - [Python 3.15 Language Reference — The import statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-import-statement)（`python-language-reference`，核验日期：`2026-12-18`）
-- [Ruff Rule F403 — star-import](https://docs.astral.sh/ruff/rules/star-import/)（`tool-docs`，核验日期：`2026-12-18`）
+- [Ruff Rule F403 — star-import](https://docs.astral.sh/ruff/rules/star-import/)（`tool-docs`，核验日期：`2026-12-26`）
 - [mypy — `--no-implicit-reexport`](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport)（`tool-docs`，核验日期：`2026-12-18`）

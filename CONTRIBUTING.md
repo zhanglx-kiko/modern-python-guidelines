@@ -67,7 +67,9 @@ uv sync --locked --python 3.14.11
 <venv-python> -m tools.verify --expected-python 3.14.11
 ```
 
-涉及通用源码或工具链变更时，应在**全新的、独立的隔离虚拟环境**中仅依据 `pyproject.toml` 和 `uv.lock` 重新同步并完整运行 `tools.verify`，同时按 [handbook/version-policy.md](./handbook/version-policy.md) 覆盖全部目标验证解释器版本（当前实测目标为 `3.11.18`、`3.14.11`、`3.15.3`）。
+涉及通用源码或工具链变更时，应在**全新的、独立的隔离虚拟环境**中仅依据 `pyproject.toml` 和 `uv.lock` 重新同步并完整运行 `tools.verify`，同时按 [handbook/version-policy.md](./handbook/version-policy.md) 覆盖全部目标验证解释器版本（含 `3.12.16`、`3.13.18` 和独立的 `3.14.11t` 自由线程构建）。
+
+根 Ruff 和格式检查包含 `integrations/`。根 mypy 保持通用源码的 3.11 基线。框架与数据库运行依赖在[独立集成套件](./integrations/README.md)中安装和验证。
 
 ### 只读验收门禁与脱敏细节（维护参考）
 

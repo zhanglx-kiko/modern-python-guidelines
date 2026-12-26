@@ -38,6 +38,7 @@ from tools._common import (
     DiagnosticSpan,
     find_bare_except_spans,
     find_call_argument_spans_in_function,
+    find_fixture_spans,
     find_function_def_spans,
     find_mutable_default_spans,
     find_none_comparison_spans,
@@ -59,9 +60,9 @@ from tools._rules import (
 )
 
 REQUIRED_RUFF_SELECT_CODES: frozenset[str] = frozenset(
-    {"E4", "E7", "E9", "F", "I", "B006"}
+    {"E4", "E7", "E9", "F", "I", "B006", "B023", "B904", "DTZ005"}
 )
-# Representative effective Ruff rule codes proving E4, E7, F, I, B006 are enabled.
+# Representative effective Ruff rule codes for each required selector and mapped rule.
 REQUIRED_RUFF_EFFECTIVE_CODES: tuple[str, ...] = (
     "E402",
     "E711",
@@ -69,6 +70,10 @@ REQUIRED_RUFF_EFFECTIVE_CODES: tuple[str, ...] = (
     "F401",
     "I001",
     "B006",
+    "B023",
+    "B904",
+    "DTZ005",
+    "F403",
 )
 
 # Controlled allowlists for this verification repository's pyproject.toml.
@@ -760,9 +765,7 @@ def _ruff_finding_matches_span(act: RuffFinding, span: DiagnosticSpan) -> bool:
     """Match Ruff 1-based Unicode character coordinates against an exact AST span."""
     if act.line != span.start_line or act.column != span.ruff_start_col:
         return False
-    if act.end_line is not None and act.end_column is not None:
-        return act.end_line == span.end_line and act.end_column == span.ruff_end_col
-    return True
+    return act.end_line == span.end_line and act.end_column == span.ruff_end_col
 
 
 def _mypy_finding_matches_span(act: MypyFinding, span: DiagnosticSpan) -> bool:
@@ -846,31 +849,28 @@ def evaluate_ruff_report(
 
     unmatched = list(normalized)
     for exp in expected:
-        matched_here = 0
-        while matched_here < exp.expected_count:
-            match_idx: int | None = None
+        if len(set(exp.expected_spans)) != exp.expected_count:
+            errors.append(
+                f"[Ruff] {exp.owner_id} expected_count={exp.expected_count} "
+                "does not match distinct AST spans"
+            )
+        for span in exp.expected_spans:
             for idx, act in enumerate(unmatched):
                 if (
                     act.file == exp.rel_path
                     and act.code == exp.code
-                    and any(
-                        _ruff_finding_matches_span(act, sp) for sp in exp.expected_spans
-                    )
+                    and _ruff_finding_matches_span(act, span)
                 ):
-                    match_idx = idx
+                    unmatched.pop(idx)
                     break
-            if match_idx is None:
-                span_desc = _format_expected_spans(exp.expected_spans, tool="ruff")
+            else:
+                span_desc = _format_expected_spans((span,), tool="ruff")
                 errors.append(
                     f"[Ruff] Missing expected diagnostic ({exp.kind}:{exp.owner_id}): "
                     f"{exp.rel_path} [{span_desc}] code={exp.code} "
                     f"(location={exp.location}, symbol={exp.symbol}, "
-                    f"expected_count={exp.expected_count}, matched={matched_here}); "
-                    f"actual={normalized}"
+                    f"expected_count={exp.expected_count}); actual={normalized}"
                 )
-                break
-            unmatched.pop(match_idx)
-            matched_here += 1
 
     for extra in unmatched:
         errors.append(
@@ -1017,6 +1017,8 @@ def _resolve_ast_spans(
                 "diagnostic_location='call' requires diagnostic_callee"
             )
         return find_call_argument_spans_in_function(fixture_path, symbol, callee)
+    if location in {"loop_capture", "raise_without_from", "naive_now", "star_import"}:
+        return find_fixture_spans(fixture_path, symbol, location)
     raise DiagnosticCheckError(f"Unsupported diagnostic_location: {location!r}")
 
 

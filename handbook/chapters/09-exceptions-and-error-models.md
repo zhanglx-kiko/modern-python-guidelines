@@ -1,7 +1,7 @@
 # 第9章 异常处理与错误模型
 
 > **本章关联正式规则**：
-> - [PY-EXC-001 在异常边界转换为领域异常时必须显式保留或裁决原始原因链](../rules/PY-EXC-001.md)（【强制】，行为测试 + 人工评审；Ruff `B904` 为候选检查项，已在下游配置模板提供）
+> - [PY-EXC-001 在异常边界转换为领域异常时必须显式保留或裁决原始原因链](../rules/PY-EXC-001.md)（【强制】，行为测试 + 人工评审；Ruff `B904` 已启用并核对诊断位置）
 > - [PY-EXC-002 禁止使用裸 except 或无再抛出的 BaseException 捕获吞掉系统控制信号](../rules/PY-EXC-002.md)（【强制】，Ruff `E722` 局部覆盖 + AST 精确诊断验收 + 行为测试）
 
 ## 1. 本章解决什么工程问题
@@ -82,7 +82,7 @@ Python 3.11+ 的 `asyncio.TaskGroup` 在子任务出现非取消失败时会取�
 
 本案例对应正式规则 [PY-EXC-001](../rules/PY-EXC-001.md) 的真实可运行代码：
 
-- **反例源码**：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `parse_order_payload_loses_cause` 捕获 `json.JSONDecodeError` 后直接 `raise ReplenishmentParseError(...)`，未写 `from exc`。消费者拿到领域异常后检查 `err.__cause__` 得到 `None`，无法区分该异常是否由底层 JSON 语法错误直接引起。
+- **反例源码**：[`fixtures/violations/exception_chain.py`](../../fixtures/violations/exception_chain.py) 中的 `parse_order_payload_loses_cause` 捕获 `json.JSONDecodeError` 后直接 `raise ReplenishmentParseError(...)`，未写 `from exc`。消费者拿到领域异常后检查 `err.__cause__` 得到 `None`，无法区分该异常是否由底层 JSON 语法错误直接引起。
 - **正例源码**：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 中的 `parse_order_payload_strict` 将底层解析错误与字段校验错误通过 `raise ReplenishmentParseError(line_number=..., reason=...) from exc` 转换为携带上下文的领域异常，同时完整保留 `err.__cause__` 为原始 `json.JSONDecodeError` 或 `ValueError`。
 - **自动化验证**：[`tests/test_rule_py_exc_001.py`](../../tests/test_rule_py_exc_001.py) 验证了正常载荷解析、非法 JSON 与非法字段的领域异常类型、稳定错误字段与 `__cause__` 类型，并对比了反例丢失 `__cause__` 的行为。
 
@@ -93,7 +93,7 @@ Python 3.11+ 的 `asyncio.TaskGroup` 在子任务出现非取消失败时会取�
 | 检查项 | 自动化工具能力 | 不能覆盖的盲区（需测试与人工评审） |
 | --- | --- | --- |
 | 裸 `except:`（[PY-EXC-002](../rules/PY-EXC-002.md)） | Ruff `E722`（**本仓库根 `pyproject.toml` 已通过 `E7` 规则组启用，并纳入 `tools.check_diagnostics` 精确 AST 跨度验收**） | `except BaseException:` 后漏写 `raise` 吞掉控制信号、或把 `except Exception:` 写成静默吞错 |
-| 缺少 `from` 的 `raise`（[PY-EXC-001](../rules/PY-EXC-001.md)） | Ruff `B904`（当前根 `pyproject.toml` 记为**候选**，已在下游新项目配置模板 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 启用） | 即使启用 `B904`，工具也无法判断某一边界究竟应该 `from exc` 还是 `from None`，也无法发现 `except Exception: return None` 静默吞错 |
+| 缺少 `from` 的 `raise`（[PY-EXC-001](../rules/PY-EXC-001.md)） | Ruff `B904`（根仓已启用，已在下游新项目配置模板 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 启用） | 即使启用 `B904`，工具也无法判断某一边界究竟应该 `from exc` 还是 `from None`，也无法发现 `except Exception: return None` 静默吞错 |
 | 领域异常层次、错误码稳定性与 CLI/API 退出码映射 | 静态工具无法判定 | 必须通过异常路径单元测试与评审把关 |
 
 ---

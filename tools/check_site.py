@@ -30,6 +30,7 @@ class Page(HTMLParser):
         self.ids: set[str] = set()
         self.links: list[str] = []
         self.assets: list[str] = []
+        self.icons: list[str] = []
         self.versions: list[str | None] = []
         self.text_nodes: list[str] = []
         self.hero = ""
@@ -52,11 +53,13 @@ class Page(HTMLParser):
             self.versions.append(attributes.get("content"))
         if tag in {"img", "script"} and (src := attributes.get("src")):
             self.assets.append(src)
-        relations = (attributes.get("rel") or "").split()
+        relations = (attributes.get("rel") or "").lower().split()
         if tag == "link" and {"modulepreload", "preload", "stylesheet"}.intersection(
             relations
         ):
             self.assets.append(attributes.get("href") or "")
+        if tag == "link" and "icon" in relations:
+            self.icons.append(attributes.get("href") or "")
         if tag == "span" and attributes.get("class") == "text":
             self.in_hero = True
         if tag == "main":
@@ -108,6 +111,9 @@ def _check_page(
 ) -> None:
     if page.versions != [version]:
         raise ValueError(f"Wrong handbook version metadata on {route}")
+    icon = base + "favicon.svg"
+    if page.icons != [icon] or icon not in assets:
+        raise ValueError(f"Expected one nonempty project favicon on {route}")
     path = route.removeprefix(base)
     hero = {"": f"凌霄版（{version}）", "en/": f"Lingxiao Edition ({version})"}
     if path in hero and page.hero != hero[path]:
@@ -174,9 +180,21 @@ def check_site(root: Path, base: str) -> tuple[int, int, int]:
             route = route.removesuffix("index")
         pages[base + route] = Page(read_utf8_text(path))
         _check_page(pages[base + route], base + route, base, version, assets)
+    if (dist / "favicon.svg").read_bytes() != (
+        root / "site/.vitepress/public/favicon.svg"
+    ).read_bytes():
+        raise ValueError("Stale favicon asset")
     adoption = {
         base + "adoption/" + part
-        for part in ("", "configs", "ai", "skill", "tasks", "evaluation")
+        for part in (
+            "",
+            "configs",
+            "integrations",
+            "ai",
+            "skill",
+            "tasks",
+            "evaluation",
+        )
     }
     if {route for route in pages if route.startswith(base + "adoption/")} != adoption:
         raise ValueError("Missing or unexpected adoption page")

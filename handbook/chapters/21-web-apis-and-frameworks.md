@@ -1,7 +1,7 @@
 # 第21章 Web API 与框架实践
 
 > **本章关联正式规则**：[PY-WEB-001 写接口须分离请求响应契约并严格区分前置条件失败与业务冲突状态码](../rules/PY-WEB-001.md)（【推荐】，通用 HTTP 契约已配套离线可运行样板与单元测试）。
-> **重要验证边界说明**：本仓库不引入 FastAPI、Django、Pydantic 或 SQLAlchemy 运行依赖；本章明确区分**已离线实测的通用 Web API 契约规范**与**框架专项说明**，其中 FastAPI、Django、Pydantic v2 与 SQLAlchemy 2.0 的内容基于官方文档核验（`2026-12-16` 至 `2026-12-17`）编写，**尚未在本仓库内执行真实第三方框架集成实测**。
+> 根环境用标准库验证 HTTP 决策。[独立集成套件](../../integrations/README.md)通过真实框架请求核对 Pydantic 严格输入、FastAPI 响应裁剪、Django 异步 ORM 与事务，并用 SQLAlchemy 在 MySQL 和 PostgreSQL 上验证并发写入、约束和回滚。传输层、生产鉴权与异步 SQLAlchemy 会话需另验。
 
 ## 1. 本章解决什么工程问题
 
@@ -17,7 +17,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 ## 2. 适用项目与版本条件
 
 - **通用 Web 实践**：适用于 Python `3.11–3.15` 下任意 WSGI/ASGI Web 服务与 HTTP JSON API。
-- **框架专项核验范围（仅文档核验，本仓库未做集成实测）**：
+- **框架文档核验范围**：
   - **Pydantic v2**（[Pydantic Strict Mode 文档](https://docs.pydantic.dev/latest/concepts/strict_mode/)）
   - **FastAPI**（[0.163.2 的 Python 下限为 3.11](https://pypi.org/project/fastapi/0.163.2/)，参见 [异步调度说明](https://fastapi.tiangolo.com/async/)，2026-12-17 核验）。
   - **Django 6.1**（[Python 3.12–3.14，6.1.3 起支持 3.15](https://docs.djangoproject.com/en/6.1/faq/install/)，2026-12-17 核验）。Python 3.11 项目需另选兼容版本。
@@ -59,7 +59,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 | 已确认成功的重放 | 服务端留有该键和相同请求参数的成功记录，当前仍符合目标状态 | 允许 `200 OK` | `0` 次 | 仅箱数相同不足以证明已成功 |
 | 请求体携带业务 `expected_version` 不匹配（未走 `If-Match`）或幂等键同键异参 | `{"expected_version": 1, ...}` 当前已是 `2` | **`409 Conflict`** | `0` 次 | 属于资源当前业务状态冲突而非 HTTP 条件头失败 |
 
-先完成常规业务检查，再判断前置条件。这里用离线决策函数和写入计数桩验证，未接入 HTTP 服务或真实数据库。参见 [RFC 9110 强比较](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3.2) 和 [前置条件求值](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2)（2026-12-17 核验）。
+先完成常规业务检查，再判断前置条件。本节的单元测试使用离线决策函数和写入计数桩。另在[集成测试](../../integrations/README.md)中，通过 ASGI 内存客户端调用真实路由，并从独立数据库连接核对写入结果。参见 [RFC 9110 强比较](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3.2) 和 [前置条件求值](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2)（2026-12-17 核验）。
 
 > **实测依据** [PY-WEB-001](../rules/PY-WEB-001.md) · [`evaluate_order_update_request`](../../examples/patterns/security_and_web.py) · [`evaluate_if_match_returns_409_bug`](../../fixtures/counterexamples/stage3_patterns.py) · [`test_py_web_001_strong_lists_and_zero_write_decisions`](../../tests/test_stage3_security_web_data_ai.py)
 
@@ -67,7 +67,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 
 ## 4. 第二部分：框架专项实践（文档核验与解释性示例）
 
-> **示例性质说明**：以下片段为面向架构选型与防误用的框架解释性说明，未在本仓库安装对应第三方框架运行。
+> **示例性质说明**：以下片段用于说明边界。可执行样板和覆盖清单见[独立集成验证](../../integrations/README.md)。
 
 ### 4.1 FastAPI 专项：`async def` vs `def` 与阻塞隔离
 
@@ -77,7 +77,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 - **重 CPU 计算（图像处理、大批量加密/压缩/解析）**：既不应放进 `async def` 冻结事件循环，也不应在带 GIL 的常规 CPython 中盲目塞进 Web 线程池互相争抢 GIL——应卸载到独立进程池（`ProcessPoolExecutor`）或异步任务队列 Worker 中执行。
 
 ```python
-# 框架解释性示例（未在本仓库实测）：FastAPI 路由同步/异步正确分界
+# 说明 FastAPI 路由的同步与异步分工。此片段不在集成套件中执行。
 # from fastapi import FastAPI
 # app = FastAPI()
 #
@@ -100,7 +100,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 
 ### 4.3 Django 专项：异步视图、异步 ORM 与事务边界
 
-据 [Django 6.1 QuerySet 求值规则](https://docs.djangoproject.com/en/6.1/ref/models/querysets/#when-querysets-are-evaluated) 和 [异步支持](https://docs.djangoproject.com/en/6.1/topics/async/)（2026-12-17 核验，仅文档核对）：
+据 [Django 6.1 QuerySet 求值规则](https://docs.djangoproject.com/en/6.1/ref/models/querysets/#when-querysets-are-evaluated) 和 [异步支持](https://docs.djangoproject.com/en/6.1/topics/async/)（2026-12-17 核对文档）：
 - 未求值时 `filter()` 和 `qs[:10]` 通常仍返回惰性查询集。`qs[::2]` 会求值并返回列表，`qs[0]` 通常执行有限查询。已完整求值后切片返回列表，索引可复用缓存。同步迭代、`list(qs)`、`len(qs)` 以及访问未加载的关联或延迟字段，若实际触发同步数据库 I/O，在异步上下文可能抛出 `SynchronousOnlyOperation`。
 - 对实际查询使用 `await Order.objects.aget(pk=order_id)`、`acreate()`、`aupdate()` 或 `async for`。必须调用同步逻辑时通过 `asgiref.sync.sync_to_async` 桥接。
 - **关键事务限制**：Django 的数据库事务控制（`@transaction.atomic`）目前在原生异步模式下仍存在限制；若业务需要可靠数据库事务，官方文档建议将事务单元封装为同步函数，再由异步视图通过 `await sync_to_async(run_in_tx)(...)` 调用，或在以同步 ORM 为主的项目中直接使用标准同步 WSGI 视图以避免不必要的异步复杂度。

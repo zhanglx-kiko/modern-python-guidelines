@@ -29,7 +29,7 @@
         "applicability_en": "Applies across Python 3.11–3.15 to AI coding agents participating in authoring, refactoring, documentation, and verification reporting."
       },
       "summary_en": "Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately.",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-26",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
@@ -74,6 +74,13 @@
         }
       ],
       "sources": [
+        {
+          "title": "Python 3.12 Standard Library — itertools.batched",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-26",
+          "note_zh": "核对新增版本，并在 CPython 3.11.18、3.12.16 上分别核验可用性。",
+          "url": "https://docs.python.org/3.12/library/itertools.html#itertools.batched"
+        },
         {
           "title": "PEP 20 — The Zen of Python",
           "kind": "pep",
@@ -566,18 +573,18 @@
         "applicability_en": "Applies across Python 3.11–3.15 on both standard GIL CPython and free-threaded builds whenever multiple threads share mutable business state."
       },
       "summary_en": "Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`).",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-26",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
         "tools": [],
         "not_covered_zh": [
           "Ruff 与 mypy 无法检测竞态条件、锁粒度是否覆盖完整业务不变量、锁顺序死锁或自由线程 C 扩展兼容性。",
-          "本仓库实测环境为常规带 GIL 的 CPython 3.11.18 / 3.14.11 / 3.15.3，自由线程构建（如 3.14t）尚未执行专项压测。"
+          "八线程库存竞争只验证样板的容量和回执守恒，无法证明第三方扩展兼容性或生产负载下的吞吐量。"
         ],
         "not_covered_en": [
           "Neither Ruff nor mypy can detect race conditions, insufficient lock granularity around compound invariants, lock-order deadlocks, or free-threaded C extension issues.",
-          "This repository's verified matrix tests standard GIL CPython (3.11.18, 3.14.11, 3.15.3); dedicated free-threaded (`3.14t`) stress testing is not executed here."
+          "The eight-worker test compares receipts with capacity. It does not establish compatibility of native extensions or production throughput."
         ]
       },
       "examples": {
@@ -605,6 +612,11 @@
           "path": "tests/test_stage3_concurrency_and_net.py",
           "symbol": "test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots",
           "description_zh": "使用 `threading.Barrier` 确定性验证无锁反例超卖并丢更新，而加锁正例严格只放行一次且最终值准确。"
+        },
+        {
+          "path": "tests/test_stage3_concurrency_and_net.py",
+          "symbol": "test_py_con_001_contended_reservations_match_independent_receipts",
+          "description_zh": "八线程竞争 4001 个名额，核对 8000 次请求的成功数与最终库存，并在自由线程构建中检查 GIL。"
         }
       ],
       "sources": [
@@ -1029,9 +1041,9 @@
         "applicability_en": "Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks."
       },
       "summary_en": "When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.",
-      "verified_date": "2026-12-18",
+      "verified_date": "2026-12-26",
       "automation": {
-        "coverage": "manual",
+        "coverage": "partial",
         "requires_human_review": true,
         "tools": [
           {
@@ -1039,20 +1051,20 @@
             "codes": [
               "B904"
             ],
-            "config_status": "candidate",
-            "scope_note_zh": "Ruff 0.17.7 提供候选规则 B904（raise-without-from-inside-except），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。",
-            "scope_note_en": "Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.",
-            "diagnostic_fixture": "fixtures/counterexamples/stage2_rule_gaps.py",
-            "diagnostic_symbol": "parse_order_payload_loses_cause"
+            "config_status": "configured",
+            "scope_note_zh": "Ruff 0.17.7 B904 分别核对两个异常处理器中未写 from 的异常转换，排除普通业务分支。",
+            "scope_note_en": "Ruff 0.17.7 B904 Checks each translation without an explicit cause in the two exception handlers.",
+            "diagnostic_fixture": "fixtures/violations/exception_chain.py",
+            "diagnostic_symbol": "parse_order_payload_loses_cause",
+            "diagnostic_location": "raise_without_from",
+            "expected_count": 2
           }
         ],
         "not_covered_zh": [
-          "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B904（已记录为候选规则），故当前通过行为测试与人工评审把关。",
-          "即便启用 Ruff B904，静态工具只能检测语法上是否缺少 `from` 子句，无法判断业务边界应选 `from exc` 还是脱敏用的 `from None`，也无法验证领域异常携带的上下文是否准确且无凭据泄漏。"
+          "静态工具只能检测语法上是否缺少 `from` 子句，无法判断业务边界应选 `from exc` 还是脱敏用的 `from None`，也无法验证领域异常携带的上下文是否准确且无凭据泄漏。"
         ],
         "not_covered_en": [
-          "Ruff B904 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
-          "Even with Ruff B904 enabled, static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free."
+          "Static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free."
         ]
       },
       "examples": {
@@ -1067,7 +1079,7 @@
         ],
         "violations": [
           {
-            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "path": "fixtures/violations/exception_chain.py",
             "symbol": "parse_order_payload_loses_cause",
             "description_zh": "在 `except` 块内直接 `raise ReplenishmentParseError(...)` 而省略 `from exc`，导致领域异常的 `__cause__` 为 `None`。",
             "description_en": "Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`.",
@@ -1136,8 +1148,8 @@
         {
           "title": "Ruff Rule B904 — raise-without-from-inside-except",
           "kind": "tool-docs",
-          "verified_date": "2026-12-16",
-          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实候选静态检查覆盖范围。",
+          "verified_date": "2026-12-26",
+          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实静态检查覆盖范围。",
           "url": "https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/"
         }
       ]
@@ -1518,9 +1530,9 @@
         "applicability_en": "Applies across Python 3.11–3.15 to functions and lambdas constructed inside loops or comprehensions that are invoked after the iteration advances."
       },
       "summary_en": "Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).",
-      "verified_date": "2026-12-16",
+      "verified_date": "2026-12-26",
       "automation": {
-        "coverage": "manual",
+        "coverage": "partial",
         "requires_human_review": true,
         "tools": [
           {
@@ -1528,20 +1540,20 @@
             "codes": [
               "B023"
             ],
-            "config_status": "candidate",
-            "scope_note_zh": "Ruff 0.17.7 提供候选规则 B023（function-uses-loop-variable），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。",
-            "scope_note_en": "Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion.",
-            "diagnostic_fixture": "fixtures/counterexamples/stage2_rule_gaps.py",
-            "diagnostic_symbol": "build_sku_dispatchers_late_binding"
+            "config_status": "configured",
+            "scope_note_zh": "Ruff 0.17.7 B023 检查回调体内直接引用的循环变量，验收到具体的变量读取位置。",
+            "scope_note_en": "Ruff 0.17.7 B023 Checks the use of the loop variable inside the deferred callback.",
+            "diagnostic_fixture": "fixtures/violations/late_binding.py",
+            "diagnostic_symbol": "build_sku_dispatchers_late_binding",
+            "diagnostic_location": "loop_capture",
+            "expected_count": 1
           }
         ],
         "not_covered_zh": [
-          "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B023（已记录为候选规则），故当前通过行为测试与人工评审把关。",
-          "即便启用 Ruff B023，也无法自动区分“有意的共享状态延迟绑定”与“无意的循环变量误捕获”，且难以覆盖跨多层嵌套间接赋值的复杂闭包。"
+          "Ruff B023 无法自动区分“有意的共享状态延迟绑定”与“无意的循环变量误捕获”，且难以覆盖跨多层嵌套间接赋值的复杂闭包。"
         ],
         "not_covered_en": [
-          "Ruff B023 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
-          "Even when Ruff B023 is enabled, static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments."
+          "Static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments."
         ]
       },
       "examples": {
@@ -1570,7 +1582,7 @@
         ],
         "violations": [
           {
-            "path": "fixtures/counterexamples/stage2_rule_gaps.py",
+            "path": "fixtures/violations/late_binding.py",
             "symbol": "build_sku_dispatchers_late_binding",
             "description_zh": "在 `for sku in skus:` 内定义直接引用自由变量 `sku` 的闭包，延迟调用时所有回调都只读到最后一个 SKU。",
             "description_en": "Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU.",
@@ -1613,8 +1625,8 @@
         {
           "title": "Ruff Rule B023 — function-uses-loop-variable",
           "kind": "tool-docs",
-          "verified_date": "2026-12-16",
-          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B023`) 核实该候选规则覆盖范围与建议方案。",
+          "verified_date": "2026-12-26",
+          "note_zh": "结合 Ruff 0.17.7 CLI (`ruff rule B023`) 核实该规则覆盖范围与建议方案。",
           "url": "https://docs.astral.sh/ruff/rules/function-uses-loop-variable/"
         },
         {
@@ -2002,11 +2014,25 @@
         "applicability_en": "Applies across Python 3.11–3.15 to all production modules, package `__init__.py` entry points, and re-exporting public modules."
       },
       "summary_en": "Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.",
-      "verified_date": "2026-12-18",
+      "verified_date": "2026-12-26",
       "automation": {
-        "coverage": "manual",
+        "coverage": "partial",
         "requires_human_review": true,
-        "tools": [],
+        "tools": [
+          {
+            "tool": "ruff",
+            "codes": [
+              "F403"
+            ],
+            "config_status": "configured",
+            "scope_note_zh": "Ruff 0.17.7 F403 按导入来源核对模块顶层的通配符导入语句。",
+            "scope_note_en": "Ruff 0.17.7 F403 Checks a top-level wildcard import from the specified module.",
+            "diagnostic_fixture": "fixtures/violations/star_import.py",
+            "diagnostic_symbol": "math",
+            "diagnostic_location": "star_import",
+            "expected_count": 1
+          }
+        ],
         "not_covered_zh": [
           "根仓库 Ruff `F` 规则集已包含 `F403`（`star-import`，模块级通配符导入会被静态拦截），mypy `strict = true` 包含 `no_implicit_reexport`；但工具无法判断某个对外模块的 `__all__` 业务边界是否设计合理，也无法覆盖所有动态重导出场景。"
         ],
@@ -2059,7 +2085,7 @@
         {
           "title": "Ruff Rule F403 — star-import",
           "kind": "tool-docs",
-          "verified_date": "2026-12-18",
+          "verified_date": "2026-12-26",
           "note_zh": "结合 Ruff 0.17.7 核验 `F403` 已随 `F` 组启用（属于模块级导入静态检查）。",
           "url": "https://docs.astral.sh/ruff/rules/star-import/"
         },
@@ -2846,9 +2872,9 @@
         "applicability_en": "Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets."
       },
       "summary_en": "Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.",
-      "verified_date": "2026-12-18",
+      "verified_date": "2026-12-26",
       "automation": {
-        "coverage": "manual",
+        "coverage": "partial",
         "requires_human_review": true,
         "tools": [
           {
@@ -2856,19 +2882,19 @@
             "codes": [
               "DTZ005"
             ],
-            "config_status": "candidate",
-            "scope_note_zh": "Ruff 0.17.7 提供候选规则 `DTZ005`（及 `DTZ` 组）检查无 `tz` 的 `datetime.now()`，已在下游配置样板验证，根仓库未启用。",
-            "scope_note_en": "Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs.",
-            "diagnostic_fixture": "fixtures/counterexamples/stage3_patterns.py",
-            "diagnostic_symbol": "naive_local_timestamp_bug"
+            "config_status": "configured",
+            "scope_note_zh": "Ruff 0.17.7 DTZ005 核对未传时区的 datetime.now() 调用。显式传入时区仍需确认是否符合 UTC 契约。",
+            "scope_note_en": "Ruff 0.17.7 DTZ005 Checks a bare datetime.now() call. Review an explicit time zone against the UTC contract.",
+            "diagnostic_fixture": "fixtures/violations/naive_time.py",
+            "diagnostic_symbol": "naive_local_timestamp_bug",
+            "diagnostic_location": "naive_now",
+            "expected_count": 1
           }
         ],
         "not_covered_zh": [
-          "Ruff `DTZ005`（`call-datetime-now-without-tzinfo`）已登记为候选规则（在下游配置样板实测），尚未在根仓库启用。",
           "静态工具无法判断某段 `time.time()` 减法是否被错误用于超时截止判断，也无法检查夏令时（DST）业务规则。"
         ],
         "not_covered_en": [
-          "Ruff `DTZ005` (`call-datetime-now-without-tzinfo`) is recorded as a candidate rule (verified in downstream configs) and not enabled in root `pyproject.toml`.",
           "Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects."
         ]
       },
@@ -2891,7 +2917,7 @@
         ],
         "violations": [
           {
-            "path": "fixtures/counterexamples/stage3_patterns.py",
+            "path": "fixtures/violations/naive_time.py",
             "symbol": "naive_local_timestamp_bug",
             "description_zh": "调用无时区参数的 `datetime.now()`，产生 naive 时间对象导致跨时区歧义。",
             "description_en": "Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps.",
@@ -2936,8 +2962,8 @@
         {
           "title": "Ruff Rule DTZ005 — call-datetime-now-without-tzinfo",
           "kind": "tool-docs",
-          "verified_date": "2026-12-16",
-          "note_zh": "核实 Ruff 0.17.7 中 `DTZ005` 候选规则的检测范围。",
+          "verified_date": "2026-12-26",
+          "note_zh": "核实 Ruff 0.17.7 中 `DTZ005` 规则的检测范围。",
           "url": "https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/"
         }
       ]
@@ -3427,18 +3453,18 @@
         "applicability_en": "Applies across Python 3.11–3.15 to HTTP/REST APIs handling conditional writes (`If-Match`), optimistic version conflicts, and idempotency keys."
       },
       "summary_en": "Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts.",
-      "verified_date": "2026-12-17",
+      "verified_date": "2026-12-26",
       "automation": {
         "coverage": "manual",
         "requires_human_review": true,
         "tools": [],
         "not_covered_zh": [
           "Ruff 与 mypy 无法判定 HTTP 路由是否按 RFC 9110 正确区分 `412 Precondition Failed` 与 `409 Conflict`，也无法验证请求/响应模型是否泄漏了内部 ORM 字段。",
-          "本仓库示例以纯标准库状态机验证 HTTP 决策语义，尚未在本仓库接入 FastAPI / Django 等第三方 Web 框架运行集成测试。"
+          "独立集成套件核对 FastAPI 与 Django 的指定场景，未覆盖生产鉴权、真实网络和异步 SQLAlchemy 会话。"
         ],
         "not_covered_en": [
           "Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.",
-          "Repository tests verify HTTP decision logic with stdlib models only and do not run FastAPI/Django integration suites."
+          "Separate FastAPI and Django integration checks exclude production authorization, network transport and asynchronous SQLAlchemy sessions."
         ]
       },
       "examples": {

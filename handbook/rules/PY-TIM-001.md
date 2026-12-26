@@ -17,28 +17,28 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有事件时间戳存储、跨服务时间传输、耗时测量与截止超时计算。"
 applicability_en = "Applies across Python 3.11–3.15 to all event timestamps, cross-service time serialization, elapsed measurements, and deadline budgets."
 summary_en = "Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time."
-verified_date = "2026-12-18"
+verified_date = "2026-12-26"
 
 [automation]
-coverage = "manual"
+coverage = "partial"
 requires_human_review = true
 not_covered_zh = [
-  "Ruff `DTZ005`（`call-datetime-now-without-tzinfo`）已登记为候选规则（在下游配置样板实测），尚未在根仓库启用。",
   "静态工具无法判断某段 `time.time()` 减法是否被错误用于超时截止判断，也无法检查夏令时（DST）业务规则。",
 ]
 not_covered_en = [
-  "Ruff `DTZ005` (`call-datetime-now-without-tzinfo`) is recorded as a candidate rule (verified in downstream configs) and not enabled in root `pyproject.toml`.",
   "Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects.",
 ]
 
 [[automation.tools]]
 tool = "ruff"
 codes = ["DTZ005"]
-config_status = "candidate"
-diagnostic_fixture = "fixtures/counterexamples/stage3_patterns.py"
+config_status = "configured"
+diagnostic_fixture = "fixtures/violations/naive_time.py"
 diagnostic_symbol = "naive_local_timestamp_bug"
-scope_note_zh = "Ruff 0.17.7 提供候选规则 `DTZ005`（及 `DTZ` 组）检查无 `tz` 的 `datetime.now()`，已在下游配置样板验证，根仓库未启用。"
-scope_note_en = "Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs."
+diagnostic_location = "naive_now"
+expected_count = 1
+scope_note_zh = "Ruff 0.17.7 DTZ005 核对未传时区的 datetime.now() 调用。显式传入时区仍需确认是否符合 UTC 契约。"
+scope_note_en = "Ruff 0.17.7 DTZ005 Checks a bare datetime.now() call. Review an explicit time zone against the UTC contract."
 
 [[examples.compliant]]
 path = "examples/patterns/time_and_money.py"
@@ -53,7 +53,7 @@ description_zh = "基于可注入的单调时钟（默认 `time.monotonic`）管
 description_en = "Tracks timeout budgets via injectable `time.monotonic`, immune to wall-clock NTP jumps."
 
 [[examples.violations]]
-path = "fixtures/counterexamples/stage3_patterns.py"
+path = "fixtures/violations/naive_time.py"
 symbol = "naive_local_timestamp_bug"
 description_zh = "调用无时区参数的 `datetime.now()`，产生 naive 时间对象导致跨时区歧义。"
 description_en = "Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps."
@@ -92,8 +92,8 @@ note_zh = "单调时钟保证不会倒退，专用于超时与时间间隔测量
 title = "Ruff Rule DTZ005 — call-datetime-now-without-tzinfo"
 url = "https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/"
 kind = "tool-docs"
-verified_date = "2026-12-16"
-note_zh = "核实 Ruff 0.17.7 中 `DTZ005` 候选规则的检测范围。"
+verified_date = "2026-12-26"
+note_zh = "核实 Ruff 0.17.7 中 `DTZ005` 规则的检测范围。"
 ```
 
 ---
@@ -114,9 +114,9 @@ note_zh = "核实 Ruff 0.17.7 中 `DTZ005` 候选规则的检测范围。"
 
 ## 违规反例
 
-源码位置：[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py)（函数 `naive_local_timestamp_bug` 与 `compute_remaining_with_wall_clock_bug`）：
+无时区调用见 [naive_local_timestamp_bug](../../fixtures/violations/naive_time.py)。墙钟预算误用见 [compute_remaining_with_wall_clock_bug](../../fixtures/counterexamples/stage3_patterns.py)。
 
-<!-- sync-code: fixtures/counterexamples/stage3_patterns.py#naive_local_timestamp_bug -->
+<!-- sync-code: fixtures/violations/naive_time.py#naive_local_timestamp_bug -->
 ```python
 def naive_local_timestamp_bug() -> datetime:
     """Counterexample for PY-TIM-001: returns timezone-naive ``datetime.now()``."""
@@ -206,7 +206,7 @@ class DeadlineBudget:
 
 ## 检查工具与覆盖边界
 
-- **工具映射**：`coverage = "manual"`，`requires_human_review = true`；Ruff `DTZ005` 登记为 `candidate` 并在 `configs/` 下游模板中实测。
+- 根仓库已启用 Ruff `DTZ005`，覆盖范围为 `partial`。核对未传时区的 datetime.now() 调用。显式传入时区仍需确认是否符合 UTC 契约。行为测试与人工评审仍须执行。
 
 ---
 
@@ -222,4 +222,4 @@ class DeadlineBudget:
 
 - [Python 3.15 Standard Library — datetime](https://docs.python.org/3.15/library/datetime.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — `time.monotonic`](https://docs.python.org/3.15/library/time.html#time.monotonic)（`python-stdlib-docs`，核验日期：`2026-12-17`）
-- [Ruff Rule DTZ005](https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/)（`tool-docs`，核验日期：`2026-12-16`）
+- [Ruff Rule DTZ005](https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/)（`tool-docs`，核验日期：`2026-12-26`）

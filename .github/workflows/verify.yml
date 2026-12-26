@@ -24,8 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.11.18", "3.14.11", "3.15.3"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11.18", "3.12.16", "3.13.18", "3.14.11", "3.14.11t", "3.15.3"]
 
     env:
       UV_PROJECT_ENVIRONMENT: target/ci-venv
@@ -43,7 +43,7 @@ jobs:
       - name: Install managed CPython ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }} --no-bin --no-registry
 
-      - name: Verify lockfile and sync isolated virtualenv (Linux)
+      - name: Verify lockfile and sync isolated virtualenv (Linux and macOS)
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -51,7 +51,7 @@ jobs:
           uv lock --check --python ${{ matrix.python-version }}
           uv sync --locked --python ${{ matrix.python-version }}
 
-      - name: Run read-only verification suite (Linux)
+      - name: Run read-only verification suite (Linux and macOS)
         if: runner.os != 'Windows'
         shell: bash
         run: |

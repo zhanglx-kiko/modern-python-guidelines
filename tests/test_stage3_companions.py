@@ -11,6 +11,7 @@ from pathlib import Path
 
 from examples.patterns.engineering_contracts import audit_library_pyproject_metadata
 from tools._common import REPO_ROOT, check_markdown_links, run_utf8_subprocess
+from tools._docs_check import EXPECTED_VERIFIED_PATCHES
 
 _LOCAL_MACHINE_PATH_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Python)\\|/Users/|/home/)")
 
@@ -312,8 +313,8 @@ def test_github_actions_workflow_structure_and_pinning() -> None:
     assert "astral-sh/setup-uv@v10.4.2" in text
     assert 'version: "0.13.15"' in text
     assert "actions/setup-node@v7" in text
-    for ver in ("3.11.18", "3.14.11", "3.15.3"):
-        assert f'"{ver}"' in text
+    assert "os: [ubuntu-latest, windows-latest, macos-latest]" in text
+    assert f"python-version: {json.dumps(EXPECTED_VERIFIED_PATCHES)}" in text
     assert "uv lock --check" in text
     assert "uv sync --locked" in text
     assert "-m tools.generate --check" in text

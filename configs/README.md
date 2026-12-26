@@ -19,7 +19,7 @@
 
 ## 与本规范仓库根 `pyproject.toml` 的差异说明
 
-本手册仓库根目录的 [`pyproject.toml`](../pyproject.toml) 刻意保持精简核心检查集（`E4`、`E7`、`E9`、`F`、`I`、`B006`），以稳定验证规范文档、教学正反例与门禁工具链本身；而在 [`new-project.pyproject.toml`](./new-project.pyproject.toml) 与 [`library.pyproject.toml`](./library.pyproject.toml) 中，额外启用了手册多条正式规则对应的 Ruff 静态规则：
+本手册仓库根目录的 [`pyproject.toml`](../pyproject.toml) 刻意保持精简核心检查集（`E4`、`E7`、`E9`、`F`、`I`、`B006`、`B023`、`B904`、`DTZ005`），以稳定验证规范文档、教学正反例与门禁工具链本身；而在 [`new-project.pyproject.toml`](./new-project.pyproject.toml) 与 [`library.pyproject.toml`](./library.pyproject.toml) 中，还启用了 `B008`、其余 `DTZ` 检查和部分安全检查。下表列出重叠项和额外项。
 
 | Ruff 规则代码 | 对应手册正式规则 | 说明 |
 | --- | --- | --- |

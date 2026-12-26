@@ -495,8 +495,8 @@ def test_p2_01_doc_contract_catches_exact_version_mixed_rows_counts_and_license(
     _write_lf(
         en2,
         en2.read_text(encoding="utf-8").replace(
-            "`CPython 3.11.18`, `CPython 3.14.11`",
-            "`CPython 3.11.18`, `CPython 3.12.10`, `CPython 3.14.11`",
+            "`CPython 3.11.18`, `CPython 3.12.16`",
+            "`CPython 3.11.18`, `CPython 3.12.10`, `CPython 3.12.16`",
             1,
         ),
     )
@@ -648,6 +648,7 @@ def _copy_full_repo_for_verify(dest: Path) -> Path:
         "configs",
         "ai",
         "skills",
+        "integrations",
         ".github",
     ):
         src = REPO_ROOT / rel_dir

@@ -6,7 +6,7 @@ from examples.patterns.core_patterns import (
     build_sku_dispatchers,
     build_sku_dispatchers_with_partial,
 )
-from fixtures.counterexamples.stage2_rule_gaps import (
+from fixtures.violations.late_binding import (
     build_sku_dispatchers_late_binding,
 )
 

@@ -18,6 +18,7 @@ import json
 import os
 import platform
 import sys
+import sysconfig
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -144,7 +145,14 @@ def _verify_interpreter(expected_python: str | None) -> StepOutcome:
     vi = sys.version_info
     actual_version = f"{vi.major}.{vi.minor}.{vi.micro}"
     impl = platform.python_implementation()
-    summary = f"{impl} {actual_version} ({vi.releaselevel}) @ {sys.executable}"
+    free_threaded = sysconfig.get_config_var("Py_GIL_DISABLED") == 1
+    if free_threaded:
+        actual_version += "t"
+    gil_enabled = getattr(sys, "_is_gil_enabled", lambda: True)()
+    summary = (
+        f"{impl} {actual_version} ({vi.releaselevel}) "
+        f"GIL={'on' if gil_enabled else 'off'} @ {sys.executable}"
+    )
 
     if impl != "CPython":
         return StepOutcome(
@@ -162,6 +170,13 @@ def _verify_interpreter(expected_python: str | None) -> StepOutcome:
                 f"Pre-release interpreter ({vi.releaselevel}) is not permitted "
                 "for final-release verification"
             ),
+        )
+    if free_threaded and gil_enabled is not False:
+        return StepOutcome(
+            name="interpreter-check",
+            passed=False,
+            summary=summary,
+            detail="Free-threaded verification requires a disabled GIL",
         )
     if expected_python is not None and actual_version != expected_python:
         return StepOutcome(
@@ -195,7 +210,7 @@ def _check_hygiene_and_links(repo_root: Path) -> StepOutcome:
             for p in sorted((repo_root / "handbook" / "rules").glob("*.md"))
         ),
     ]
-    for extra_root in ("configs", "ai", "skills"):
+    for extra_root in ("configs", "ai", "skills", "integrations"):
         extra_dir = repo_root / extra_root
         if extra_dir.is_dir():
             for md_path in sorted(extra_dir.rglob("*.md")):
@@ -286,10 +301,11 @@ def _run_ruff_check_readonly(repo_root: Path) -> StepOutcome:
             detail="\n".join(cfg_errors),
         )
 
-    expected_files = iter_python_files(repo_root, NORMAL_PYTHON_DIRS)
+    lint_dirs = (*NORMAL_PYTHON_DIRS, "integrations")
+    expected_files = iter_python_files(repo_root, lint_dirs)
     cov_errors, scanned_files = verify_ruff_file_coverage(
         repo_root,
-        NORMAL_PYTHON_DIRS,
+        lint_dirs,
         expected_files,
         python_exe=sys.executable,
         config_file=config_path,
@@ -306,7 +322,7 @@ def _run_ruff_check_readonly(repo_root: Path) -> StepOutcome:
             "--no-fix-only",
             "--config",
             str(config_path),
-            *NORMAL_PYTHON_DIRS,
+            *lint_dirs,
         ],
         repo_root,
         remove_env_keys=RUFF_ENV_STRIP_KEYS,
@@ -374,6 +390,7 @@ def _run_ruff_format_check(repo_root: Path) -> StepOutcome:
             "tools",
             "tests",
             "fixtures",
+            "integrations",
         ],
         repo_root,
         remove_env_keys=RUFF_ENV_STRIP_KEYS,
@@ -818,7 +835,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--expected-python",
         default=None,
-        help="Optional exact CPython version to assert (e.g. 3.11.18).",
+        help="Optional exact CPython version to assert (e.g. 3.11.18 or 3.14.11t).",
     )
     args = parser.parse_args(argv)
 

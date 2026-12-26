@@ -17,28 +17,28 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有在 `for`/`while` 循环或推导式中构造并在循环结束后（或异步/事件回调时机）延迟调用的闭包函数与 lambda。"
 applicability_en = "Applies across Python 3.11–3.15 to functions and lambdas constructed inside loops or comprehensions that are invoked after the iteration advances."
 summary_en = "Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters)."
-verified_date = "2026-12-16"
+verified_date = "2026-12-26"
 
 [automation]
-coverage = "manual"
+coverage = "partial"
 requires_human_review = true
 not_covered_zh = [
-  "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B023（已记录为候选规则），故当前通过行为测试与人工评审把关。",
-  "即便启用 Ruff B023，也无法自动区分“有意的共享状态延迟绑定”与“无意的循环变量误捕获”，且难以覆盖跨多层嵌套间接赋值的复杂闭包。",
+  "Ruff B023 无法自动区分“有意的共享状态延迟绑定”与“无意的循环变量误捕获”，且难以覆盖跨多层嵌套间接赋值的复杂闭包。",
 ]
 not_covered_en = [
-  "Ruff B023 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
-  "Even when Ruff B023 is enabled, static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments.",
+  "Static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments.",
 ]
 
 [[automation.tools]]
 tool = "ruff"
 codes = ["B023"]
-config_status = "candidate"
-diagnostic_fixture = "fixtures/counterexamples/stage2_rule_gaps.py"
+config_status = "configured"
+diagnostic_fixture = "fixtures/violations/late_binding.py"
 diagnostic_symbol = "build_sku_dispatchers_late_binding"
-scope_note_zh = "Ruff 0.17.7 提供候选规则 B023（function-uses-loop-variable），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。"
-scope_note_en = "Ruff 0.17.7 provides candidate rule B023 (`function-uses-loop-variable`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion."
+diagnostic_location = "loop_capture"
+expected_count = 1
+scope_note_zh = "Ruff 0.17.7 B023 检查回调体内直接引用的循环变量，验收到具体的变量读取位置。"
+scope_note_en = "Ruff 0.17.7 B023 Checks the use of the loop variable inside the deferred callback."
 
 [[examples.compliant]]
 path = "examples/patterns/core_patterns.py"
@@ -60,7 +60,7 @@ description_zh = "展示使用标准库 `functools.partial` 绑定顶层函数�
 description_en = "Demonstrates the equivalent `functools.partial` binding approach for top-level functions."
 
 [[examples.violations]]
-path = "fixtures/counterexamples/stage2_rule_gaps.py"
+path = "fixtures/violations/late_binding.py"
 symbol = "build_sku_dispatchers_late_binding"
 description_zh = "在 `for sku in skus:` 内定义直接引用自由变量 `sku` 的闭包，延迟调用时所有回调都只读到最后一个 SKU。"
 description_en = "Defines a closure referencing the loop variable `sku` directly inside `for sku in skus:`, causing all deferred callbacks to observe only the last SKU."
@@ -98,8 +98,8 @@ note_zh = "官方标准库偏函数文档，适用于将具名函数的部分参
 title = "Ruff Rule B023 — function-uses-loop-variable"
 url = "https://docs.astral.sh/ruff/rules/function-uses-loop-variable/"
 kind = "tool-docs"
-verified_date = "2026-12-16"
-note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B023`) 核实该候选规则覆盖范围与建议方案。"
+verified_date = "2026-12-26"
+note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B023`) 核实该规则覆盖范围与建议方案。"
 
 [[sources]]
 title = "Lingxiao Edition Engineering Decision — Prefer Factory Functions or partial Over Default-Arg Signature Leaks"
@@ -133,9 +133,9 @@ note_zh = "凌霄版工程决策：对外或带严格静态签名的延迟回调
 
 ## 违规反例
 
-源码位置：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py)（函数 `build_sku_dispatchers_late_binding`）。传入 `["A001", "B002", "C003"]` 生成 3 个回调后依次传入箱数 `1, 2, 3`，结果全部错误输出 `"C003:1"`、`"C003:2"`、`"C003:3"`。
+源码位置：[`fixtures/violations/late_binding.py`](../../fixtures/violations/late_binding.py)（函数 `build_sku_dispatchers_late_binding`）。传入 `["A001", "B002", "C003"]` 生成 3 个回调后依次传入箱数 `1, 2, 3`，结果全部错误输出 `"C003:1"`、`"C003:2"`、`"C003:3"`。
 
-<!-- sync-code: fixtures/counterexamples/stage2_rule_gaps.py#build_sku_dispatchers_late_binding -->
+<!-- sync-code: fixtures/violations/late_binding.py#build_sku_dispatchers_late_binding -->
 ```python
 def build_sku_dispatchers_late_binding(
     skus: Iterable[str],
@@ -198,8 +198,8 @@ def build_sku_dispatchers(skus: Iterable[str]) -> list[Callable[[int], str]]:
 
 ## 检查工具与覆盖边界
 
-- **工具映射**：当前仓库处于 `coverage = "manual"`（`requires_human_review = true`）；Ruff `B023`（`function-uses-loop-variable`）已在元数据中登记为 **`candidate`** 候选检查项，尚未写入当前基线 `pyproject.toml`。
-- **覆盖边界**：即便后续项目开启 Ruff `B023`，仍需人工评审识别正当例外，并依靠至少包含 2 个以上元素的多输入延迟调用行为测试锁定正确性。
+- 根仓库已启用 Ruff `B023`，覆盖范围为 `partial`。检查回调体内直接引用的循环变量，验收到具体的变量读取位置。行为测试与人工评审仍须执行。
+- **覆盖边界**：仍需人工评审识别正当例外，并依靠至少包含 2 个以上元素的多输入延迟调用行为测试锁定正确性。
 
 ---
 
@@ -213,5 +213,5 @@ def build_sku_dispatchers(skus: Iterable[str]) -> list[Callable[[int], str]]:
 
 - [Python 3.15 FAQ — Late binding closures in loops](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — functools.partial](https://docs.python.org/3.15/library/functools.html#functools.partial)（`python-stdlib-docs`，核验日期：`2026-12-16`）
-- [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/)（`tool-docs`，核验日期：`2026-12-16`）
+- [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/)（`tool-docs`，核验日期：`2026-12-26`）
 - 凌霄版工厂函数与偏函数优先决策：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py)（`lingxiao-decision`，核验日期：`2026-12-16`）

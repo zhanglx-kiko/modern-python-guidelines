@@ -29,7 +29,7 @@ target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "B006"]
+select = ["E4", "E7", "E9", "F", "I", "B006", "B023", "B904", "DTZ005"]
 
 [tool.ruff.format]
 quote-style = "double"

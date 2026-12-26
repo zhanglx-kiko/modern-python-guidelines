@@ -15,7 +15,7 @@
 2. **用于 AI 编码与审查**。从[五分钟接入](./ai/README.md)开始，按工具选一份常驻模板，保留项目约束。按任务查同版 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 或中文正式规则，核对例外并运行项目测试。
 3. **验证示例或选择工程配置**。先用本页的隔离环境运行[补货单](./examples/replenishment/importer.py)。下游项目可单独选用[配置模板](./configs/README.md)，阅读无需安装工具。
 
-维护本仓库请读[贡献指南](./CONTRIBUTING.md)。下列验收命令用于本仓库，CI 在 Windows 与 Ubuntu 检查 Python，在 Ubuntu 构建文档站。
+维护本仓库请读[贡献指南](./CONTRIBUTING.md)。下列验收命令用于本仓库，CI 在 Windows、Ubuntu 与 macOS 检查 Python，在 Ubuntu 构建文档站。
 
 ---
 
@@ -52,16 +52,16 @@
 | [PY-CON-001](./handbook/rules/PY-CON-001.md) | 【强制】 | 第13章 | Python 3.11–3.15 | 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证 | 行为测试 + 人工评审 |
 | [PY-DBT-001](./handbook/rules/PY-DBT-001.md) | 【强制】 | 第16章 | Python 3.11–3.15 | 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态 | 行为测试 + 人工评审 |
 | [PY-DBT-002](./handbook/rules/PY-DBT-002.md) | 【强制】 | 第16章 | Python 3.11–3.15 | 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认 | 行为测试 + 人工评审 |
-| [PY-EXC-001](./handbook/rules/PY-EXC-001.md) | 【强制】 | 第9章 | Python 3.11–3.15 | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 | ruff `B904`（candidate） + 行为测试 + 人工评审 |
+| [PY-EXC-001](./handbook/rules/PY-EXC-001.md) | 【强制】 | 第9章 | Python 3.11–3.15 | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 | ruff `B904`（configured） + 行为测试 + 人工评审 |
 | [PY-EXC-002](./handbook/rules/PY-EXC-002.md) | 【强制】 | 第9章 | Python 3.11–3.15 | 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号 | ruff `E722`（configured） + 行为测试 + 人工评审 |
 | [PY-FIO-001](./handbook/rules/PY-FIO-001.md) | 【强制】 | 第11章 | Python 3.11–3.15 | 文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误 | ruff `PLW1514`（candidate） + 行为测试 + 人工评审 |
 | [PY-FUN-001](./handbook/rules/PY-FUN-001.md) | 【强制】 | 第5章 | Python 3.11–3.15 | 避免默认参数导致意外共享可变状态 | ruff `B006`（configured） + 行为测试 + 人工评审 |
-| [PY-FUN-002](./handbook/rules/PY-FUN-002.md) | 【强制】 | 第5章 | Python 3.11–3.15 | 循环内构建延迟执行的闭包时必须显式捕获当次迭代值 | ruff `B023`（candidate） + 行为测试 + 人工评审 |
+| [PY-FUN-002](./handbook/rules/PY-FUN-002.md) | 【强制】 | 第5章 | Python 3.11–3.15 | 循环内构建延迟执行的闭包时必须显式捕获当次迭代值 | ruff `B023`（configured） + 行为测试 + 人工评审 |
 | [PY-ITR-001](./handbook/rules/PY-ITR-001.md) | 【强制】 | 第4章 | Python 3.11–3.15 | 一次性迭代器不得在未明确物化或重放契约下被重复消费 | 行为测试 + 人工评审 |
 | [PY-LLM-001](./handbook/rules/PY-LLM-001.md) | 【强制】 | 第23章 | Python 3.11–3.15 | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 | 行为测试 + 人工评审 |
 | [PY-MEM-001](./handbook/rules/PY-MEM-001.md) | 【参考】 | 第22章 | Python 3.11–3.15 | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 | 行为测试 + 人工评审 |
 | [PY-MOD-001](./handbook/rules/PY-MOD-001.md) | 【强制】 | 第2章 | Python 3.11–3.15 | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 | 行为测试 + 人工评审 |
-| [PY-MOD-002](./handbook/rules/PY-MOD-002.md) | 【强制】 | 第2章 | Python 3.11–3.15 | 生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界 | 行为测试 + 人工评审 |
+| [PY-MOD-002](./handbook/rules/PY-MOD-002.md) | 【强制】 | 第2章 | Python 3.11–3.15 | 生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界 | ruff `F403`（configured） + 行为测试 + 人工评审 |
 | [PY-NAM-001](./handbook/rules/PY-NAM-001.md) | 【推荐】 | 第1章 | Python 3.11–3.15 | 对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数 | 行为测试 + 人工评审 |
 | [PY-NET-001](./handbook/rules/PY-NET-001.md) | 【强制】 | 第15章 | Python 3.11–3.15 | 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试 | 行为测试 + 人工评审 |
 | [PY-NUM-001](./handbook/rules/PY-NUM-001.md) | 【强制】 | 第12章 | Python 3.11–3.15 | 金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略 | 行为测试 + 人工评审 |
@@ -70,7 +70,7 @@
 | [PY-PKG-001](./handbook/rules/PY-PKG-001.md) | 【推荐】 | 第18章 | Python 3.11–3.15 | 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖 | 行为测试 + 人工评审 |
 | [PY-RES-001](./handbook/rules/PY-RES-001.md) | 【强制】 | 第10章 | Python 3.11–3.15 | 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源 | 行为测试 + 人工评审 |
 | [PY-SEC-001](./handbook/rules/PY-SEC-001.md) | 【强制】 | 第20章 | Python 3.11–3.15 | 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值 | 行为测试 + 人工评审 |
-| [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | 【强制】 | 第12章 | Python 3.11–3.15 | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 | ruff `DTZ005`（candidate） + 行为测试 + 人工评审 |
+| [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | 【强制】 | 第12章 | Python 3.11–3.15 | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 | ruff `DTZ005`（configured） + 行为测试 + 人工评审 |
 | [PY-TST-001](./handbook/rules/PY-TST-001.md) | 【强制】 | 第19章 | Python 3.11–3.15 | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 | 行为测试 + 人工评审 |
 | [PY-TYP-001](./handbook/rules/PY-TYP-001.md) | 【强制】 | 第7章 | Python 3.11–3.15 | 已知类型的调用应满足声明的参数契约 | mypy `arg-type`（configured） + 行为测试 + 人工评审 |
 | [PY-TYP-002](./handbook/rules/PY-TYP-002.md) | 【推荐】 | 第7章 | Python 3.11–3.15 | 未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散 | 行为测试 + 人工评审 |
@@ -82,14 +82,14 @@
 
 ## Python 版本规划与实际验证范围
 
-截至 `2026-12-16`（详细官方生命周期与凌霄版工程定位见 [handbook/version-policy.md](./handbook/version-policy.md)）：
+截至 `2026-12-26`（详细官方生命周期与凌霄版工程定位见 [handbook/version-policy.md](./handbook/version-policy.md)）：
 
 | 维度 | 约定与实测状态 |
 | --- | --- |
 | 通用源码最低兼容版本 | `Python 3.11`（静态检查目标 `py311` / `3.11`） |
 | 规划支持定位（凌霄版工程决策，Python 官方无 LTS 制度） | `3.11` 最低存量维护；`3.12`、`3.13` 存量维护；`3.14` 主力生产基线；`3.15` 新版本正式能力；`3.16` 开发版本观察 |
-| 当前实测验证解释器 | `CPython 3.11.18`、`CPython 3.14.11`、`CPython 3.15.3`（均为 `final` 正式版） |
-| 当前未实际验证范围 | `Python 3.12`、`Python 3.13`（未实测，严禁根据相邻版本结果推断其已通过） |
+| 当前实测验证解释器 | `CPython 3.11.18`、`CPython 3.12.16`、`CPython 3.13.18`、`CPython 3.14.11`、`CPython 3.14.11t`、`CPython 3.15.3`（Windows，均为 `final`，`t` 表示自由线程构建且 GIL 关闭） |
+| 当前未实际验证范围 | `Python 3.16` 开发版未实测。其他系统按同一提交的 CI 结果逐项确认 |
 
 ---
 
@@ -102,7 +102,7 @@
 | 工具 | 锁定 / 最低版本要求 | 说明 |
 | --- | --- | --- |
 | `uv` | `>=0.13.15` | 正式包含 CPython `3.11.18`、`3.14.11`、`3.15.3` 下载清单；早期版本如 `0.12.14` 仅含 `3.15.0rc2` |
-| `ruff` | `0.17.7` | Linter（`E4`、`E7`、`E9`、`F`、`I`、`B006`）与 Ruff Formatter（`line-length = 88`） |
+| `ruff` | `0.17.7` | Linter（`E4`、`E7`、`E9`、`F`、`I`、`B006`、`B023`、`B904`、`DTZ005`）与 Ruff Formatter（`line-length = 88`） |
 | `mypy` | `2.4.1` | 静态类型检查（`python_version = "3.11"`、`strict = true`、`show_error_codes = true`、`warn_unreachable = true`） |
 | `pytest` | `9.2.0` | 行为与工具回归测试 |
 
@@ -140,7 +140,7 @@ uv sync --locked --python 3.14.11
 
 - **外层 `uv` vs 内层 Python 验收**：外层 `uv lock --check` 与 `uv sync --locked` 负责锁文件与依赖环境复现；内层 `tools.verify` 与 `tools.check_diagnostics` 属于只读验收包装入口，不修改 `uv.lock`、不安装依赖、不自动修复源码、不重写派生文件。
 - **`tools.verify` 执行顺序与统一预检范围**：
-  1. 先依次运行纯 Python 只读检查：步骤 1 `interpreter-check`、步骤 2 `text-hygiene-and-links`（覆盖 24 章、正式规则、根文档与 `configs/`/`ai/`/`skills/`/`site/README.md` 的离线本地链接与锚点）、步骤 3 `generate-check`（生成物与 Skill 引用切片只读漂移检查）；
+  1. 先依次运行纯 Python 只读检查：步骤 1 `interpreter-check`、步骤 2 `text-hygiene-and-links`（覆盖 24 章、正式规则、根文档与 `configs/`/`ai/`/`skills/`/`integrations/`/`site/README.md` 的离线本地链接与锚点）、步骤 3 `generate-check`（生成物与 Skill 引用切片只读漂移检查）；
   2. 在启动任何外部工具或测试子进程前，执行覆盖 Ruff、mypy 与 pytest 的统一只读预检（配置白名单、子目录 Ruff 配置层级、外部工具覆盖变量）；若任一项不合规，则统一阻断步骤 4–8（`ruff-check`、`ruff-format-check`、`mypy-check`、`fixture-diagnostics`、`pytest`），确保不启动可能覆盖正式文件的工具与测试进程；
   3. 最后运行步骤 9 `replenishment-cli-and-docs`（补货单 CLI 实测与中英文文档结构化契约、`LICENSE` SHA-256 校验）。
 - **`tools.check_diagnostics` 独立职责范围**：仅负责 Ruff、mypy 及其子目录配置层级、Ruff/mypy 外部环境变量（`RUFF_OUTPUT_FILE`、`RUFF_OUTPUT_FORMAT`、`RUFF_CACHE_DIR`、`MYPY_CACHE_DIR`）与全量 `fixtures/` 精确诊断验收，**不承担** pytest 完整配置审计职责（后者由 `tools.verify` / `run_audited_pytest` 负责）。
@@ -154,8 +154,8 @@ uv sync --locked --python 3.14.11
 
 ```bash
 <venv-python> -m tools.generate --check
-<venv-python> -m ruff check --no-fix --no-fix-only --config pyproject.toml examples tools tests
-<venv-python> -m ruff format --check --config pyproject.toml examples tools tests fixtures
+<venv-python> -m ruff check --no-fix --no-fix-only --config pyproject.toml examples tools tests integrations
+<venv-python> -m ruff format --check --config pyproject.toml examples tools tests fixtures integrations
 <venv-python> -m mypy --config-file pyproject.toml examples tools tests
 <venv-python> -m tools.check_diagnostics
 <venv-python> -m pytest
@@ -210,21 +210,25 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
 
 - **唯一事实源驱动**：`tools.check_diagnostics` 直接消费 `handbook/rules/*.md` 的已配置规则映射，并对全量 `fixtures/` 执行 Ruff 与 mypy 扫描，拒绝未登记的额外诊断。
 - **静态违规夹具（`fixtures/violations/`）**：
-  - `mutable_default.py` → Ruff `B006`（业务规则 `PY-FUN-001`）；
-  - `none_comparison.py` → Ruff `E711`（业务规则 `PY-OBJ-002`）；
-  - `bare_except.py` → Ruff `E722`（业务规则 `PY-EXC-002`）；
-  - `wrong_argument.py` → mypy `arg-type`（业务规则 `PY-TYP-001`，属于 mypy 默认检查能力）；
+  - `mutable_default.py` → Ruff `B006`（业务规则 `PY-FUN-001`）
+  - `none_comparison.py` → Ruff `E711`（业务规则 `PY-OBJ-002`）
+  - `bare_except.py` → Ruff `E722`（业务规则 `PY-EXC-002`）
+  - `late_binding.py` → Ruff `B023`（业务规则 `PY-FUN-002`）
+  - `exception_chain.py` → Ruff `B904`（业务规则 `PY-EXC-001`，分别核对两个位置）
+  - `naive_time.py` → Ruff `DTZ005`（业务规则 `PY-TIM-001`）
+  - `star_import.py` → Ruff `F403`（业务规则 `PY-MOD-002`）
+  - `wrong_argument.py` → mypy `arg-type`（业务规则 `PY-TYP-001`，属于 mypy 默认检查能力）
   - `untyped_function.py` → mypy `no-untyped-def`（独立纯配置探针 `CONFIG-MYPY-STRICT`，确认 `disallow_untyped_defs` 生效，不单独代表 `strict = true` 全部 13 项开关）。
-- **运行期语义反例（`fixtures/counterexamples/`）**：`runtime_validation_gaps.py`、`stage2_rule_gaps.py` 与 `stage3_patterns.py` 在当前根基线 Ruff 与严格 mypy 下均为零静态诊断，由 `pytest` 证明其运行期缺陷（如 `json.loads` `Any` 逃逸、`isinstance(True, int)`、`items or []`、浅拷贝污染、迭代器耗尽、闭包延迟绑定、异常链丢失/泄漏敏感配置原值、吞掉 `CancelledError`、SQLite 活动事务内开启外键失效、无锁并发超卖、非幂等盲目重试、Web `412`/`409` 混淆及 LLM 输出未守恒/越权写入）。
-- **诚实边界声明**：根仓库中 Ruff 与 mypy 仅对 `PY-FUN-001`、`PY-OBJ-002`、`PY-EXC-002` 与 `PY-TYP-001` 提供**局部覆盖**；其余正式规则（含在下游 [`configs/new-project.pyproject.toml`](./configs/new-project.pyproject.toml) 中进一步启用 `B008`/`B023`/`B904`/`DTZ`/`S301`/`S602` 的候选映射）在根仓库均属 `manual` 覆盖，必须依靠自动化行为测试与人工评审闭环把关。
+- **运行期语义反例（`fixtures/counterexamples/`）**：`runtime_validation_gaps.py`、`stage2_rule_gaps.py` 与 `stage3_patterns.py` 在当前根基线 Ruff 与严格 mypy 下均为零静态诊断，由 `pytest` 证明其运行期缺陷（如 `json.loads` `Any` 逃逸、`isinstance(True, int)`、`items or []`、浅拷贝污染、迭代器耗尽、泄漏敏感配置原值、吞掉 `CancelledError`、SQLite 活动事务内开启外键失效、无锁并发超卖、非幂等盲目重试、Web `412`/`409` 混淆及 LLM 输出未守恒/越权写入）。
+- 根仓对 8 条规则提供局部静态检查，另外 25 条依靠行为测试和人工评审。各条边界见规则索引。[下游新项目模板](./configs/new-project.pyproject.toml)另启用 `B008`、`S301`、`S602` 等检查。
 
 ---
 
 ## 验证边界与发布授权
 
-- 尚未实测 `Python 3.12`、`Python 3.13`、自由线程 `CPython 3.14t` 和 macOS。
+- 本地结果限 Windows。macOS 与 Ubuntu 的当前候选结果需单独核验，[查看各平台运行记录](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)。
 - 可在本地构建[静态文档站](./site/README.md)。[Pages 工作流](./.github/workflows/pages.yml)仅支持手动触发，线上地址以通过验收的部署结果为准。
-- 第 21 章中的 FastAPI / Django / Pydantic / SQLAlchemy 专项基于官方文档核验，尚未在本仓库建立外部框架与 MySQL/PostgreSQL 集成测试；
+- [独立集成套件](./integrations/README.md)覆盖 FastAPI、Pydantic、Django、SQLAlchemy 及 MySQL、PostgreSQL 的指定场景。根验证命令不运行这些集成测试。
 - 定版、创建标签、发布 GitHub Release 和部署站点须分别取得授权。发布状态与时间以 [GitHub Release](https://github.com/zhanglx-kiko/modern-python-guidelines/releases) 记录为准。
 
 ---

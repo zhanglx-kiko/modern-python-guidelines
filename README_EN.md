@@ -15,7 +15,7 @@ Follow a replenishment order from input validation to recovery. Each formal rule
 2. **Code, refactor or review with AI**. Follow the [five-minute setup](./ai/README.md), merge one template with your project constraints, then check exceptions in the matching [Agent Skill](./skills/modern-python-guidelines/SKILL.md) or Chinese rule and run project tests.
 3. **Run the [importer](./examples/replenishment/importer.py)** in the isolated environment below or choose [optional project settings](./configs/README.md). Reading requires no installation.
 
-For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification commands below target this repository. CI checks Python on Windows and Ubuntu and builds the site on Ubuntu.
+For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification commands below target this repository. CI checks Python on Windows, Ubuntu and macOS and builds the site on Ubuntu.
 
 ---
 
@@ -52,16 +52,16 @@ All formal rules are authored under `handbook/rules/*.md` as the single source o
 | [PY-CON-001](./handbook/rules/PY-CON-001.md) | Mandatory | Ch. 13 | Python 3.11–3.15 | Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety | Behavioral tests + review |
 | [PY-DBT-001](./handbook/rules/PY-DBT-001.md) | Mandatory | Ch. 16 | Python 3.11–3.15 | Ensure Multi-Step Database Writes Roll Back Completely on Failure and Verify Final Persisted State | Behavioral tests + review |
 | [PY-DBT-002](./handbook/rules/PY-DBT-002.md) | Mandatory | Ch. 16 | Python 3.11–3.15 | Enforce Uniqueness and Idempotency via Database Constraints and Verify SQLite `PRAGMA foreign_keys` Outside Active Transactions | Behavioral tests + review |
-| [PY-EXC-001](./handbook/rules/PY-EXC-001.md) | Mandatory | Ch. 9 | Python 3.11–3.15 | Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors | ruff `B904` (candidate) + behavioral tests + review |
+| [PY-EXC-001](./handbook/rules/PY-EXC-001.md) | Mandatory | Ch. 9 | Python 3.11–3.15 | Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors | ruff `B904` (configured) + behavioral tests + review |
 | [PY-EXC-002](./handbook/rules/PY-EXC-002.md) | Mandatory | Ch. 9 | Python 3.11–3.15 | Forbid Bare `except:` Clauses and Silent Suppression of Business Errors or Control Signals | ruff `E722` (configured) + behavioral tests + review |
 | [PY-FIO-001](./handbook/rules/PY-FIO-001.md) | Mandatory | Ch. 11 | Python 3.11–3.15 | Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors="ignore"` | ruff `PLW1514` (candidate) + behavioral tests + review |
 | [PY-FUN-001](./handbook/rules/PY-FUN-001.md) | Mandatory | Ch. 5 | Python 3.11–3.15 | Avoid Accidental Shared Mutable State via Default Parameter Values | ruff `B006` (configured) + behavioral tests + review |
-| [PY-FUN-002](./handbook/rules/PY-FUN-002.md) | Mandatory | Ch. 5 | Python 3.11–3.15 | Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops | ruff `B023` (candidate) + behavioral tests + review |
+| [PY-FUN-002](./handbook/rules/PY-FUN-002.md) | Mandatory | Ch. 5 | Python 3.11–3.15 | Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops | ruff `B023` (configured) + behavioral tests + review |
 | [PY-ITR-001](./handbook/rules/PY-ITR-001.md) | Mandatory | Ch. 4 | Python 3.11–3.15 | Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay | Behavioral tests + review |
 | [PY-LLM-001](./handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | Python 3.11–3.15 | Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions | Behavioral tests + review |
 | [PY-MEM-001](./handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | Python 3.11–3.15 | Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly | Behavioral tests + review |
 | [PY-MOD-001](./handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Avoid Uncontrolled External Side Effects at Module Import Time | Behavioral tests + review |
-| [PY-MOD-002](./handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports | Behavioral tests + review |
+| [PY-MOD-002](./handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports | ruff `F403` (configured) + behavioral tests + review |
 | [PY-NAM-001](./handbook/rules/PY-NAM-001.md) | Recommended | Ch. 1 | Python 3.11–3.15 | Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs | Behavioral tests + review |
 | [PY-NET-001](./handbook/rules/PY-NET-001.md) | Mandatory | Ch. 15 | Python 3.11–3.15 | Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome | Behavioral tests + review |
 | [PY-NUM-001](./handbook/rules/PY-NUM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use `Decimal` or Integer Minor Units with Explicit Contract Rounding for Money and Tax Calculations | Behavioral tests + review |
@@ -70,7 +70,7 @@ All formal rules are authored under `handbook/rules/*.md` as the single source o
 | [PY-PKG-001](./handbook/rules/PY-PKG-001.md) | Recommended | Ch. 18 | Python 3.11–3.15 | Lock Reproducible Environments for Apps; Avoid Arbitrary `requires-python` Caps or Hard-Pinned Deps in Public Libraries | Behavioral tests + review |
 | [PY-RES-001](./handbook/rules/PY-RES-001.md) | Mandatory | Ch. 10 | Python 3.11–3.15 | Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles | Behavioral tests + review |
 | [PY-SEC-001](./handbook/rules/PY-SEC-001.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Fail Fast on Startup Config Validation Without Leaking Raw Values in Errors, Logs, or Default Tracebacks | Behavioral tests + review |
-| [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts | ruff `DTZ005` (candidate) + behavioral tests + review |
+| [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts | ruff `DTZ005` (configured) + behavioral tests + review |
 | [PY-TST-001](./handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | Python 3.11–3.15 | Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing | Behavioral tests + review |
 | [PY-TYP-001](./handbook/rules/PY-TYP-001.md) | Mandatory | Ch. 7 | Python 3.11–3.15 | Calls with Statically Known Types Must Satisfy Declared Parameter Contracts | mypy `arg-type` (configured) + behavioral tests + review |
 | [PY-TYP-002](./handbook/rules/PY-TYP-002.md) | Recommended | Ch. 7 | Python 3.11–3.15 | Annotate Unknown External Payloads as `object` and Narrow Explicitly Instead of Spreading `Any` | Behavioral tests + review |
@@ -82,14 +82,14 @@ All formal rules are authored under `handbook/rules/*.md` as the single source o
 
 ## Python Version Policy & Verified Scope
 
-Verified as of `2026-12-16` (see [handbook/version-policy.md](./handbook/version-policy.md) for official CPython lifecycle dates and engineering decisions):
+Verified as of `2026-12-26` (see [handbook/version-policy.md](./handbook/version-policy.md) for official CPython lifecycle dates and engineering decisions):
 
 | Dimension | Policy & Verified Status |
 | --- | --- |
 | Minimum generic source floor | `Python 3.11` (static targets `py311` / `3.11`) |
 | Lingxiao baseline positioning (engineering decision; CPython has no official LTS) | `3.11` min legacy maintenance; `3.12`, `3.13` legacy maintenance; `3.14` primary production baseline; `3.15` latest formal capabilities; `3.16` development watch |
-| Verified Interpreters | `CPython 3.11.18`, `CPython 3.14.11`, `CPython 3.15.3` (all `final` releases) |
-| Not Verified in Current Matrix | `Python 3.12`, `Python 3.13` (not tested; never infer passing status from adjacent versions) |
+| Verified Interpreters | `CPython 3.11.18`, `CPython 3.12.16`, `CPython 3.13.18`, `CPython 3.14.11`, `CPython 3.14.11t`, `CPython 3.15.3` (Windows, all `final`, `t` denotes the free-threaded build with the GIL disabled) |
+| Not Verified in Current Matrix | `Python 3.16` development builds are not tested. Check CI for each additional OS at the same commit. |
 
 ---
 
@@ -102,7 +102,7 @@ This repository is a non-publishing verification project (`[tool.uv] package = f
 | Tool | Pinned / Minimum Version | Purpose |
 | --- | --- | --- |
 | `uv` | `>=0.13.15` | Includes managed CPython `3.11.18`, `3.14.11`, and `3.15.3` builds (older releases such as `0.12.14` only list `3.15.0rc2`) |
-| `ruff` | `0.17.7` | Linter (`E4`, `E7`, `E9`, `F`, `I`, `B006`) and Ruff Formatter (`line-length = 88`) |
+| `ruff` | `0.17.7` | Linter (`E4`, `E7`, `E9`, `F`, `I`, `B006`, `B023`, `B904`, `DTZ005`) and Ruff Formatter (`line-length = 88`) |
 | `mypy` | `2.4.1` | Static type checking (`python_version = "3.11"`, `strict = true`, `show_error_codes = true`, `warn_unreachable = true`) |
 | `pytest` | `9.2.0` | Behavioral and tooling regression tests |
 
@@ -140,7 +140,7 @@ Run all commands from the **repository root**, separating **read-only verificati
 
 - **Outer `uv` vs Inner Python Verification**: Outer `uv lock --check` and `uv sync --locked` verify lockfile and dependency reproducibility; inner wrapper entrypoints (`tools.verify`, `tools.check_diagnostics`) remain strictly read-only with respect to repository files—never modifying `uv.lock`, installing packages, autofixing source code, or rewriting generated files.
 - **`tools.verify` Execution Order & Unified Pre-Flight Scope**:
-  1. Steps 1–3 run pure-Python read-only checks in order: `interpreter-check`, `text-hygiene-and-links` (covering all 24 chapters, formal rules, root docs, and `configs/`/`ai/`/`skills/`/`site/README.md` offline), and `generate-check` (read-only derived artifact and Skill reference drift check);
+  1. Steps 1–3 run pure-Python read-only checks in order: `interpreter-check`, `text-hygiene-and-links` (covering all 24 chapters, formal rules, root docs, and `configs/`/`ai/`/`skills/`/`integrations/`/`site/README.md` offline), and `generate-check` (read-only derived artifact and Skill reference drift check);
   2. Before starting any tool or test subprocess, a unified pre-flight gate validates Ruff, mypy, and pytest configs, Ruff config hierarchy, and external tool override variables. Any violation blocks all of steps 4–8 (`ruff-check`, `ruff-format-check`, `mypy-check`, `fixture-diagnostics`, `pytest`) before any subprocess can overwrite formal files;
   3. Step 9 (`replenishment-cli-and-docs`) runs the live replenishment CLI and verifies bilingual structured documentation contracts plus canonical `LICENSE` integrity.
 - **Standalone `tools.check_diagnostics` Scope**: Independently validates Ruff and mypy configs, Ruff config hierarchy, Ruff/mypy override environment variables (`RUFF_OUTPUT_FILE`, `RUFF_OUTPUT_FORMAT`, `RUFF_CACHE_DIR`, `MYPY_CACHE_DIR`), and exact full-`fixtures/` diagnostics. It does **not** assume full pytest config auditing responsibility (handled by `tools.verify` / `run_audited_pytest`).
@@ -154,8 +154,8 @@ Run all commands from the **repository root**, separating **read-only verificati
 
 ```bash
 <venv-python> -m tools.generate --check
-<venv-python> -m ruff check --no-fix --no-fix-only --config pyproject.toml examples tools tests
-<venv-python> -m ruff format --check --config pyproject.toml examples tools tests fixtures
+<venv-python> -m ruff check --no-fix --no-fix-only --config pyproject.toml examples tools tests integrations
+<venv-python> -m ruff format --check --config pyproject.toml examples tools tests fixtures integrations
 <venv-python> -m mypy --config-file pyproject.toml examples tools tests
 <venv-python> -m tools.check_diagnostics
 <venv-python> -m pytest
@@ -210,21 +210,25 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
 
 - **Single Source of Truth**: `tools.check_diagnostics` derives business diagnostic expectations directly from `handbook/rules/*.md` and scans all of `fixtures/` with Ruff and mypy so unregistered violations never slip through.
 - **Static violation fixtures (`fixtures/violations/`)**:
-  - `mutable_default.py` -> Ruff `B006` (`PY-FUN-001`);
-  - `none_comparison.py` -> Ruff `E711` (`PY-OBJ-002`);
-  - `bare_except.py` -> Ruff `E722` (`PY-EXC-002`);
-  - `wrong_argument.py` -> mypy `arg-type` (`PY-TYP-001`; default mypy check);
-  - `untyped_function.py` -> mypy `no-untyped-def` (standalone configuration probe `CONFIG-MYPY-STRICT` verifying `disallow_untyped_defs`, distinct from handbook rules and not sole proof of every flag under `strict = true`).
-- **Runtime semantic counterexamples (`fixtures/counterexamples/`)**: `runtime_validation_gaps.py`, `stage2_rule_gaps.py`, and `stage3_patterns.py` produce zero diagnostics under baseline root Ruff and strict mypy, while `pytest` proves their runtime flaws (JSON `Any` escape, `isinstance(True, int)`, `items or []`, shallow nested copy pollution, iterator exhaustion, loop closure late binding, missing exception `__cause__` / secret leaks via exception chains, swallowed `CancelledError`, SQLite `PRAGMA foreign_keys` no-op inside active transactions, unlocked counter overselling, blind non-idempotent retries, Web `412`/`409` conflation, and unvalidated LLM candidate writes).
-- **Honest Coverage Statement**: Root Ruff and mypy provide **partial coverage** for `PY-FUN-001`, `PY-OBJ-002`, `PY-EXC-002`, and `PY-TYP-001`; the other formal rules (including candidate rules enabled in downstream [`configs/new-project.pyproject.toml`](./configs/new-project.pyproject.toml) such as `B008`/`B023`/`B904`/`DTZ`/`S301`/`S602`) are `manual` in root verification and require behavioral tests plus code review.
+  - `mutable_default.py` → Ruff `B006` (`PY-FUN-001`)
+  - `none_comparison.py` → Ruff `E711` (`PY-OBJ-002`)
+  - `bare_except.py` → Ruff `E722` (`PY-EXC-002`)
+  - `late_binding.py` → Ruff `B023` (`PY-FUN-002`)
+  - `exception_chain.py` → Ruff `B904` (`PY-EXC-001`) at two distinct locations
+  - `naive_time.py` → Ruff `DTZ005` (`PY-TIM-001`)
+  - `star_import.py` → Ruff `F403` (`PY-MOD-002`)
+  - `wrong_argument.py` → mypy `arg-type` (`PY-TYP-001`; default mypy check)
+  - `untyped_function.py` → mypy `no-untyped-def` (standalone configuration probe `CONFIG-MYPY-STRICT` verifying `disallow_untyped_defs`, distinct from handbook rules and not sole proof of every flag under `strict = true`).
+- **Runtime semantic counterexamples (`fixtures/counterexamples/`)**: `runtime_validation_gaps.py`, `stage2_rule_gaps.py`, and `stage3_patterns.py` produce zero diagnostics under baseline root Ruff and strict mypy, while `pytest` proves their runtime flaws (JSON `Any` escape, `isinstance(True, int)`, `items or []`, shallow nested copy pollution, iterator exhaustion, secret leaks via exception chains, swallowed `CancelledError`, SQLite `PRAGMA foreign_keys` no-op inside active transactions, unlocked counter overselling, blind non-idempotent retries, Web `412`/`409` conflation, and unvalidated LLM candidate writes).
+- Eight rules have partial static coverage. The other 25 rely on behavioral tests and review. See the rule index for the precise boundaries. The [downstream template](./configs/new-project.pyproject.toml) adds checks such as `B008`, `S301` and `S602`.
 
 ---
 
 ## Verification Limits and Release Approvals
 
-- Testing has yet to cover `Python 3.12`, `Python 3.13`, free-threaded `CPython 3.14t` and macOS.
+- Local results cover Windows. Check [workflow runs](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) for the same revision on macOS and Ubuntu.
 - You can build the [documentation site](./site/README.md) locally. The [Pages workflow](./.github/workflows/pages.yml) runs only on manual dispatch. Use the URL from a verified deployment.
-- Chapter 21 framework sections (FastAPI, Django, Pydantic, SQLAlchemy) are documentation-verified guides without live external framework or MySQL/PostgreSQL integration tests in this repository;
+- The [separate integration suite](./integrations/README.md) exercises FastAPI, Pydantic, Django, SQLAlchemy, MySQL and PostgreSQL. Run it independently of the root verification command.
 - Version selection, tagging, publication and deployment each require separate approval. Check [GitHub Releases](https://github.com/zhanglx-kiko/modern-python-guidelines/releases) for publication status and dates.
 
 ---

@@ -1,7 +1,7 @@
 # 第12章 时间、数值与精度
 
 > **本章关联正式规则**：
-> - [PY-TIM-001 持久化与跨服务时刻必须使用带时区 UTC 且超时预算必须使用单调时钟](../rules/PY-TIM-001.md)（【强制】，已配套可执行正反例与自动化行为测试；Ruff `DTZ005` 为候选检查项，已在下游配置模板提供）
+> - [PY-TIM-001 持久化与跨服务时刻必须使用带时区 UTC 且超时预算必须使用单调时钟](../rules/PY-TIM-001.md)（【强制】，已配套可执行正反例与自动化行为测试；Ruff `DTZ005` 已启用并核对诊断位置）
 > - [PY-NUM-001 金额与精确十进制结算必须使用 Decimal 或整数最小单位并显式约定舍入策略](../rules/PY-NUM-001.md)（【强制】，已配套可执行正反例与自动化行为测试）
 
 ## 1. 本章解决什么工程问题
@@ -103,7 +103,7 @@ same_lines = (Decimal("10.01"), Decimal("10.01"), Decimal("10.01"))
 
 | 检查项 | 自动化工具能力 | 不能覆盖的盲区（需测试与人工评审） |
 | --- | --- | --- |
-| `datetime.now()` 缺 `tz` 参数（[PY-TIM-001](../rules/PY-TIM-001.md)） | Ruff `DTZ` / `DTZ005`（根仓记为候选，已在 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 启用）可捕获部分裸调用 | 业务时区选型、DST 边界正确性、单调时钟 vs 墙钟误用 |
+| `datetime.now()` 缺 `tz` 参数（[PY-TIM-001](../rules/PY-TIM-001.md)） | Ruff `DTZ` / `DTZ005`（根仓启用 `DTZ005`，已在 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 启用）可捕获部分裸调用 | 业务时区选型、DST 边界正确性、单调时钟 vs 墙钟误用 |
 | `float` 混入金额计算、舍入口径是否符合财务合同（[PY-NUM-001](../rules/PY-NUM-001.md)） | mypy 可阻止 `float` 直接传给 `Decimal` 参数 | 内部仍可能用 `Decimal(float_val)` 注入误差；财务合同口径必须靠边界测试与评审核对 |
 
 ---

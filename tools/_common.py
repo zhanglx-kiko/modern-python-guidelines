@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
@@ -628,6 +628,107 @@ def find_bare_except_spans(
             f"No bare except handler found inside {func_name!r} in {py_file}"
         )
     return tuple(spans)
+
+
+def _own_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """Visit one lexical scope. A nested declaration belongs here, its body does not."""
+    for child in ast.iter_child_nodes(node):
+        yield child
+        if not isinstance(
+            child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+        ):
+            yield from _own_nodes(child)
+
+
+def _fixture_nodes(tree: ast.Module, symbol: str, location: str) -> Iterator[ast.AST]:
+    """Recognize the deliberately narrow shapes in the diagnostic fixtures."""
+    if location == "star_import":
+        for stmt in tree.body:
+            if (
+                isinstance(stmt, ast.ImportFrom)
+                and stmt.level == 0
+                and stmt.module == symbol
+                and any(alias.name == "*" for alias in stmt.names)
+            ):
+                yield stmt
+        return
+    owner = _find_ast_symbol(tree, symbol)
+    if not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        raise KeyError(f"Unknown fixture function {symbol!r}")
+    for node in _own_nodes(owner):
+        if location == "naive_now" and isinstance(node, ast.Call):
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "now"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "datetime"
+                and not node.args
+                and not node.keywords
+            ):
+                yield node
+        elif location == "raise_without_from" and isinstance(node, ast.ExceptHandler):
+            for stmt in node.body:
+                if (
+                    isinstance(stmt, ast.Raise)
+                    and isinstance(stmt.exc, ast.Call)
+                    and stmt.cause is None
+                ):
+                    yield stmt
+        elif location == "loop_capture" and isinstance(node, ast.For):
+            if not isinstance(node.target, ast.Name):
+                continue
+            name = node.target.id
+            for callback in node.body:
+                if not isinstance(callback, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                args = callback.args
+                if any(
+                    arg and arg.arg == name
+                    for arg in (
+                        *args.posonlyargs,
+                        *args.args,
+                        *args.kwonlyargs,
+                        args.vararg,
+                        args.kwarg,
+                    )
+                ):
+                    continue
+                body = [
+                    n
+                    for stmt in callback.body
+                    if not isinstance(
+                        stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                    )
+                    for n in (stmt, *_own_nodes(stmt))
+                ]
+                if any(
+                    isinstance(n, ast.Name)
+                    and n.id == name
+                    and isinstance(n.ctx, ast.Store)
+                    for n in body
+                ):
+                    continue
+                for ref in body:
+                    if (
+                        isinstance(ref, ast.Name)
+                        and ref.id == name
+                        and isinstance(ref.ctx, ast.Load)
+                    ):
+                        yield ref
+
+
+def find_fixture_spans(
+    path: Path, symbol: str, location: str
+) -> tuple[DiagnosticSpan, ...]:
+    text = read_utf8_text(path)
+    lines = text.splitlines()
+    tree = ast.parse(text, filename=str(path))
+    spans = tuple(
+        _node_to_span(n, lines) for n in _fixture_nodes(tree, symbol, location)
+    )
+    if not spans:
+        raise KeyError(f"No {location} found for {symbol!r} in {path}")
+    return spans
 
 
 def iter_python_files(root: Path, rel_dirs: Sequence[str]) -> list[str]:

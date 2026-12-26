@@ -71,13 +71,20 @@ const ruleSidebarItems = rulesDoc.rules.map((r) => ({
 }));
 
 export default defineConfig({
+  // The build runs from the repository root. Keep VitePress's Markdown root
+  // confined to the generated site sources so repository docs are not parsed
+  // as pages with a different link base.
+  root: path.resolve(__dirname, '..'),
   srcDir: './.src-generated',
   outDir: '../target/site-dist',
   cacheDir: '../target/site-cache',
   title: '现代 Python 开发手册（凌霄版）',
   description:
     `面向 Python 3.11–3.15 的现代工程规范体系，含 24 章中文手册、正式规则、工程配置与 AI 编码指南（${version}）`,
-  head: [['meta', { name: 'handbook-version', content: version }]],
+  head: [
+    ['meta', { name: 'handbook-version', content: version }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }]
+  ],
   base,
   cleanUrls: true,
   lastUpdated: false,
@@ -139,6 +146,7 @@ export default defineConfig({
               items: [
                 { text: '接入总览', link: '/adoption/' },
                 { text: '下游配置模板（configs/）', link: '/adoption/configs' },
+                { text: '框架与数据库验证', link: '/adoption/integrations' },
                 { text: '下游 AI 指引模板（ai/）', link: '/adoption/ai' },
                 { text: '开发与审核任务模板', link: '/adoption/tasks' },
                 { text: 'AI 离线评测', link: '/adoption/evaluation' },

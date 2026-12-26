@@ -67,7 +67,7 @@
 
 1. **Pydantic v2 默认处于 Lax（宽松）模式**：默认会尝试将 `"123"` 转为 `int`、把 `"true"`/`1`/`0` 转为 `bool`，且在宽松模式下 `bool` 也可能被隐式转为 `int`；若业务契约要求严格 JSON 类型（拒绝 `"3"` 和 `true` 充当整数），必须显式开启 `ConfigDict(strict=True)`、字段级 `Field(strict=True)` / `StrictInt` / `StrictBool`，或调用 `model_validate(data, strict=True)`。
 2. **框架校验不等于全部业务不变量**：跨字段业务规则、唯一性约束、外部状态合法性与错误码契约仍需由领域校验逻辑和自动化边界测试明确承担。
-3. **本仓库说明**：本阶段未将 Pydantic 加入根项目依赖，上述框架模式基于官方文档核验并作架构边界指导，未在本仓库执行 Pydantic 集成实测。
+3. [独立集成验证](../../integrations/README.md)通过 FastAPI 入口运行 Pydantic 严格校验。布尔值、浮点数、数字字符串、越界值或额外字段都应返回 422，订单和明细保持不变。根环境不安装 Pydantic。
 
 ---
 

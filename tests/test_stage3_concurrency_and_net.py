@@ -6,8 +6,11 @@ Covers PY-CON-001 (B3), PY-ASY-002 (A3), and PY-NET-001.
 from __future__ import annotations
 
 import asyncio
+import sys
+import sysconfig
 import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -37,9 +40,12 @@ def test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overs
     unsafe = UnsafeBoundedInventoryCounter(max_boxes=5)
     barrier = threading.Barrier(2)
     unsafe_results: list[bool] = []
+    report_lock = threading.Lock()
 
     def _unsafe_worker() -> None:
-        unsafe_results.append(unsafe.try_reserve_interleaved(4, barrier))
+        accepted = unsafe.try_reserve_interleaved(4, barrier)
+        with report_lock:
+            unsafe_results.append(accepted)
 
     t1 = threading.Thread(target=_unsafe_worker)
     t2 = threading.Thread(target=_unsafe_worker)
@@ -76,6 +82,30 @@ def test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overs
     assert not s1.is_alive() and not s2.is_alive()
     assert sorted(safe_results) == [False, True]
     assert safe.snapshot() == 4
+
+
+def test_py_con_001_contended_reservations_match_independent_receipts() -> None:
+    """Eight concurrent callers compete for fewer slots than requested."""
+    workers, attempts, capacity = 8, 1000, 4001
+    counter = BoundedInventoryCounter(capacity)
+    start = threading.Barrier(workers, timeout=10)
+    free_threaded = sysconfig.get_config_var("Py_GIL_DISABLED") == 1
+
+    def reserve() -> int:
+        start.wait()
+        if free_threaded:
+            assert getattr(sys, "_is_gil_enabled", lambda: True)() is False
+        successes = sum(counter.try_reserve(1) for _ in range(attempts))
+        if free_threaded:
+            assert getattr(sys, "_is_gil_enabled", lambda: True)() is False
+        return successes
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        receipts = [pool.submit(reserve) for _ in range(workers)]
+        assert sum(result.result(timeout=20) for result in receipts) == capacity
+    assert counter.snapshot() == capacity
+    assert not counter.try_reserve(1)
+    assert counter.snapshot() == capacity
 
 
 def test_py_asy_002_bounded_worker_queue_limits_both_concurrency_and_task_count() -> (
@@ -156,7 +186,8 @@ def test_py_asy_002_cancel_or_fault_drains_pool() -> None:
                     queue_maxsize=1,
                 )
             assert asyncio.all_tasks() == before
-        for action in ("outer", "consumer", "fault"):
+
+        async def exercise(action: str) -> None:
             ready = asyncio.Event()
             gate = asyncio.Event()
             active: list[asyncio.Task[object]] = []
@@ -195,6 +226,9 @@ def test_py_asy_002_cancel_or_fault_drains_pool() -> None:
                 assert batch.cancelled()
             assert finished == {"0", "1"}
             assert asyncio.all_tasks() == before
+
+        for action in ("outer", "consumer", "fault"):
+            await exercise(action)
 
     async def guarded() -> None:
         await asyncio.wait_for(scenario(), timeout=5)

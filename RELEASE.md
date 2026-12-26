@@ -7,7 +7,7 @@
 1. 维护者先按[根目录维护规则](./AGENTS.md)确认定版授权。冻结候选前复核两个工作流的权限和触发条件。提交、推送、创建标签、创建草稿、上传、发布、配置 Pages 和部署分别授权。
 2. 按[贡献指南](./CONTRIBUTING.md)只在版本文件中指定手册版本 `X.Y.Z`，将本次变更归入对应版本的历史条目，保留后续开发用的 `Unreleased` 栏。只填已确认日期。验证工程 `0.0.0` 及其第一轮描述、站点私有包 `0.0.0-unreleased`、[Python 适用范围](./handbook/version-policy.md)各有独立含义。
 3. 运行两次 `python -m tools.generate`，第二次不得改变任何文件。审查全部差异、许可、敏感信息与例外，特别核对中英文入口、规则速查、Skill、站点版本和隐藏模板。经批准提交后，在干净的候选检出目录记录 `git rev-parse HEAD` 的完整值，确认 `git status --porcelain --untracked-files=all` 无输出。后续任何源码变化都要重新确定候选及受影响的验证。
-4. 用 uv 0.13.15 为 3.11.18、3.14.11、3.15.3 分别设置新的 `UV_PROJECT_ENVIRONMENT`。在仓库根目录对每个目标执行下列命令，将 `<版本>` 替换为完整补丁版本，`python` 指向刚同步的虚拟环境。除混合样本预期退出 2 外均应退出 0。
+4. 用 uv 0.13.15 为 3.11.18、3.12.16、3.13.18、3.14.11、3.14.11t、3.15.3 分别设置新的 `UV_PROJECT_ENVIRONMENT`。在仓库根目录对每个目标执行下列命令，将 `<版本>` 替换为完整补丁版本，`python` 指向刚同步的虚拟环境。除混合样本预期退出 2 外均应退出 0。
 
 ```bash
 uv lock --check --python <版本>
@@ -18,7 +18,9 @@ python -m tools.verify --expected-python <版本>
 python -m examples.replenishment examples/data/mixed.jsonl
 ```
 
-混合样本按输入顺序应为 A001 补 6、invalid_boxes、C003 补 4、invalid_boxes、invalid_boxes。Windows 另跑 `python -m tools.check_windows_runner`。按[站点指南](./site/README.md)在项目子路径构建、检查并预览。经授权推送后，核对[只读工作流](./.github/workflows/verify.yml)同一提交上的六个解释器与平台组合及一项站点构建全部成功。记录运行地址与实际结果，其他提交的成功记录不能代替。
+混合样本按输入顺序应为 A001 补 6、invalid_boxes、C003 补 4、invalid_boxes、invalid_boxes。Windows 另跑 `python -m tools.check_windows_runner`。按[站点指南](./site/README.md)在项目子路径构建、检查并预览。经授权推送后，核对[只读工作流](./.github/workflows/verify.yml)同一提交上的三个平台的 18 个解释器组合及一项站点构建全部成功。记录运行地址与实际结果，其他提交的成功记录不能代替。
+
+当框架适配、事务、约束、驱动或相关章节变更时，按[集成验证](./integrations/README.md)单独运行受影响的套件。记录运行环境、数据库实际版本与隔离级别、失败对照和清理结果。更改 AI 材料时按[离线评测](./ai/evaluation.md)重做独立答题并核对声明支持的客户端。证据与候选摘要绑定，变更后仅重做受影响的检查。
 
 ## 发布物与说明
 
@@ -38,7 +40,7 @@ python -m tools.package_ai check target/kit-b
 ## GitHub Pages 手动发布
 
 1. [Publish verified handbook](./.github/workflows/pages.yml) 仅接受手动触发，构建作业只读仓库，只有部署作业获得 Pages 和身份令牌的写权限。Verify Repository 保持只读。管理员获准后在 Settings → Pages 选择 GitHub Actions，配置 `github-pages` 环境仅允许受保护的 `main`，并要求仓库所有者人工审批。确认审批机制生效和目标仓库无误后再操作。
-2. 公开 Release 并完成发布物下载复验后，检查候选仍是 `main` 的头提交、七项验证成功、正式标签指向相同提交。获准后在 `main` 手动运行 Publish verified handbook，输入已审完整 SHA。核对构建、检查、上传均针对该提交的 `target/site-dist`，跳过的作业不能算通过。重跑或批准部署前重新核对分支头、标签和验证结果。仅批准同次运行的部署作业，它直接消费已验产物。不得用 PR、推送或标签事件自动部署。
+2. 公开 Release 并完成发布物下载复验后，检查候选仍是 `main` 的头提交、19 项验证成功、正式标签指向相同提交。获准后在 `main` 手动运行 Publish verified handbook，输入已审完整 SHA。核对构建、检查、上传均针对该提交的 `target/site-dist`，跳过的作业不能算通过。重跑或批准部署前重新核对分支头、标签和验证结果。仅批准同次运行的部署作业，它直接消费已验产物。不得用 PR、推送或标签事件自动部署。
 3. 以部署作业返回的 `page_url` 为准。默认项目路径应为 `/modern-python-guidelines/`。用无登录会话核对中英文首页、AI 接入、规则目录、`rules/PY-FUN-001` 深链及刷新、CSS 和脚本、双语搜索与来源标签。核对版本及实际响应，成功后才把实测地址列为公开入口。
 
 ## 停止与恢复

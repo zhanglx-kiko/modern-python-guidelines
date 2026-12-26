@@ -2,7 +2,7 @@
 
 > **本章关联正式规则**：
 > - [PY-FUN-001 避免默认参数导致意外共享可变状态](../rules/PY-FUN-001.md)（【强制】，Ruff `B006` 局部覆盖 + 行为测试）
-> - [PY-FUN-002 循环内构建延迟执行的闭包时必须显式捕获当次迭代值](../rules/PY-FUN-002.md)（【强制】，行为测试 + 人工评审；Ruff `B023` 为候选检查项）
+> - [PY-FUN-002 循环内构建延迟执行的闭包时必须显式捕获当次迭代值](../rules/PY-FUN-002.md)（【强制】，行为测试 + 人工评审；Ruff `B023` 已启用并核对诊断位置）
 
 ## 1. 本章解决什么工程问题
 
@@ -78,7 +78,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 
 ### 4.2 案例二：批量创建补货回调全部读取最后一个 SKU（`PY-FUN-002`）
 
-- 反例源码 [`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `build_sku_dispatchers_late_binding` 在 `for sku in skus:` 内定义 `def dispatch(boxes: int) -> str:` 并直接引用自由变量 `sku`。当传入 `["A001", "B002", "C003"]` 后依次触发 3 个回调，结果全部输出 `"C003:..."`；
+- 反例源码 [`fixtures/violations/late_binding.py`](../../fixtures/violations/late_binding.py) 中的 `build_sku_dispatchers_late_binding` 在 `for sku in skus:` 内定义 `def dispatch(boxes: int) -> str:` 并直接引用自由变量 `sku`。当传入 `["A001", "B002", "C003"]` 后依次触发 3 个回调，结果全部输出 `"C003:..."`；
 - 合规源码 [`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 中的 `make_sku_dispatcher` 与 `build_sku_dispatchers` 通过独立工厂函数在每次迭代中绑定当次 `sku`，使每个回调在任意延迟时刻调用都稳定绑定各自 SKU；
 - 自动化测试 [`tests/test_rule_py_fun_002.py`](../../tests/test_rule_py_fun_002.py) 对比验证了延迟绑定错误、工厂函数方案与 `functools.partial` 方案的真实运行结果。
 
@@ -89,7 +89,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 | 规则 / 检查主题 | 当前仓库配置状态 | 自动化盲区（需测试与人工评审） |
 | --- | --- | --- |
 | [PY-FUN-001](../rules/PY-FUN-001.md) 可变默认参数 | **已配置** Ruff `B006`（局部覆盖） | 不可变注解参数（`Sequence[int] = []`）、模块级变量默认、`items or []` 身份丢失 |
-| [PY-FUN-002](../rules/PY-FUN-002.md) 闭包延迟绑定 | **人工 + 行为测试**；Ruff `B023` 在根仓为**候选**，已在下游新项目配置模板 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 中提供 | 即使启用 `B023`，仍无法完整判断跨多层嵌套的动态赋值、有意延迟绑定例外或对象属性变动 |
+| [PY-FUN-002](../rules/PY-FUN-002.md) 闭包延迟绑定 | **人工 + 行为测试**；Ruff `B023` 已在根仓启用，已在下游新项目配置模板 [`configs/new-project.pyproject.toml`](../../configs/new-project.pyproject.toml) 中提供 | 即使启用 `B023`，仍无法完整判断跨多层嵌套的动态赋值、有意延迟绑定例外或对象属性变动 |
 | `datetime.now()` 默认参数、装饰器签名丢失 | Ruff `B008`（未启用）/ mypy `ParamSpec` 部分辅助 | 业务语义契约与上下文所有权必须靠测试与评审 |
 
 ---

@@ -132,9 +132,10 @@ def test_version_propagation_and_individual_drift(tmp_path: Path) -> None:
 
 def test_site_rejects_stale_version_and_wrong_asset_prefix() -> None:
     base = "/modern-python-guidelines/"
-    assets = {base + "style.css", base + "app.js"}
+    assets = {base + "style.css", base + "app.js", base + "favicon.svg"}
     html = (
         '<meta name="handbook-version" content="97.0.42">'
+        f'<link rel="icon" href="{base}favicon.svg">'
         f'<link rel="preload stylesheet" href="{base}style.css">'
         f'<script src="{base}app.js"></script>'
         '<span class="text">Lingxiao Edition (97.0.42)</span>'

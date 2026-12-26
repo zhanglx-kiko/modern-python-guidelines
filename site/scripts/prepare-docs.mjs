@@ -13,6 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(siteDir, '..');
 const outDir = path.join(siteDir, '.src-generated');
+const faviconSource = path.join(siteDir, '.vitepress', 'public', 'favicon.svg');
 const repository = 'https://github.com/zhanglx-kiko/modern-python-guidelines';
 const rulesJson = JSON.parse(readUtf8(path.join(repoRoot, 'generated', 'rules.json')));
 const version = rulesJson.handbook_version;
@@ -71,6 +72,8 @@ function rewriteLinksForSite(markdown, sourceRelPosix) {
         return `${prefix}/en/rules${hash}${suffix}`;
       if (resolved === 'configs/README.md')
         return `${prefix}/adoption/configs${hash}${suffix}`;
+      if (resolved === 'integrations/README.md')
+        return `${prefix}/adoption/integrations${hash}${suffix}`;
       if (resolved === 'ai/tasks.md') return `${prefix}/adoption/tasks${hash}${suffix}`;
       if (resolved === 'ai/evaluation.md') return `${prefix}/adoption/evaluation${hash}${suffix}`;
       if (resolved === 'ai/README.md')
@@ -227,7 +230,9 @@ function main() {
     }
   }
 
+  const favicon = readUtf8(faviconSource);
   fs.rmSync(outDir, { recursive: true, force: true });
+  writeUtf8(path.join(outDir, 'public', 'favicon.svg'), favicon);
   for (const { file, raw, rel, chRules } of chapters.values()) {
     const group = chRules.map((r) => `[${r.id}](/rules/${r.id})`).join(' · ');
     writeUtf8(
@@ -299,6 +304,7 @@ function main() {
   // 5. Adoption pages derived from configs/, ai/, skills/
   const adoptionMap = [
     ['configs/README.md', 'adoption/configs.md'],
+    ['integrations/README.md', 'adoption/integrations.md'],
     ['ai/README.md', 'adoption/ai.md'],
     ['ai/tasks.md', 'adoption/tasks.md'],
     ['ai/evaluation.md', 'adoption/evaluation.md'],
@@ -326,7 +332,8 @@ function main() {
       '| `configs/` | 新项目、公共库、存量渐进接入三类 `pyproject.toml` 与 `.editorconfig` 模板 | [查看下游配置模板](/adoption/configs) |',
       '| `ai/` | 下游业务仓库专用 `AGENTS.md`、`CLAUDE.md`、Cursor `.mdc` 与 Copilot 指引 | [查看下游 AI 模板](/adoption/ai) |',
       '| `skills/modern-python-guidelines/` | 可直接复用的渐进式披露 Agent Skill（引用切片自动派生） | [查看 Agent Skill](/adoption/skill) |',
-      '| `.github/workflows/verify.yml` | 在 Ubuntu 和 Windows 上验证代码与手册，在 Ubuntu 上构建并校验文档站 | [查看版本与验证状态](/versioning) |',
+      '| `integrations/` | 单独验证 Web 框架、事务与数据库并发行为 | [复现集成验证](/adoption/integrations) |',
+      '| `.github/workflows/verify.yml` | 面向 Ubuntu、Windows、macOS 验证代码与手册，在 Ubuntu 上构建并校验文档站 | [查看版本与验证状态](/versioning) |',
       ''
     ].join('\n')
   );
@@ -355,11 +362,11 @@ function main() {
       '',
       '## 验证范围',
       '',
-      '| 维度 | 已实际验证 | 明确未验证范围 |',
+      '| 维度 | 验证目标与证据 | 适用边界 |',
       '| --- | --- | --- |',
-      '| Python 解释器（Windows） | `CPython 3.11.18`、`3.14.11`、`3.15.3`（均为 `final`），默认编码 + 显式 UTF-8 | `Python 3.12`、`3.13`、自由线程 `3.14t`、`3.16` 开发版 |',
-      '| 操作系统与远端 CI | 本地 Windows。按提交查看 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 的 Windows、Ubuntu 记录，工作区改动需另验 | macOS |',
-      '| 第三方 Web 框架 | 第 21 章的文档对照 | FastAPI / Django / Pydantic / SQLAlchemy 集成实测 |',
+      '| CPython | 目标为 `3.11.18`、`3.12.16`、`3.13.18`、`3.14.11`、`3.15.3` 正式版及自由线程构建 `3.14.11t`。见 [Python 版本政策](/guide/version-policy) | `3.16` 开发版仅跟踪 |',
+      '| 操作系统与远端 CI | 本地在 Windows 验证。按提交查看 [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml) 的 Windows、Ubuntu 和 macOS 作业 | 本地未实测 macOS。矩阵配置不证明作业已通过 |',
+      '| Web 框架与数据库 | [独立集成验证](/adoption/integrations)覆盖 Django、FastAPI、Pydantic、SQLAlchemy、MySQL 与 PostgreSQL 的指定场景 | 生产鉴权、网络传输、异步 SQLAlchemy 会话和其他隔离级别需另验 |',
       '',
       '## 发布前检查清单',
       '',
@@ -410,7 +417,9 @@ function main() {
       '  - title: Single Source of Truth',
       '    details: All formal rules live in handbook/rules/*.md and deterministically generate rules.json, rules.en.md, Skill references, and this docs site.',
       '  - title: Honest Verification Boundaries',
-      '    details: Tested on CPython 3.11.18, 3.14.11, and 3.15.3 (final) under default and UTF-8 modes on Windows; untested minors (3.12/3.13) and framework integrations are labeled explicitly.',
+      '    details: The matrix targets CPython 3.11–3.15 and a free-threaded 3.14 build. Check results by platform and revision. Framework and database tests run separately.',
+      '    link: /versioning',
+      '    linkText: View verification scope',
       '  - title: Ready-to-Adopt Engineering Kits',
       '    details: Ships downstream pyproject.toml templates, AI templates (AGENTS.md, CLAUDE.md, Cursor, Copilot), and an Agent Skill.',
       '---',

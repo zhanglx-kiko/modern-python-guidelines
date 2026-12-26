@@ -17,7 +17,7 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 研发仓库中所有参与编码、重构、文档更新与验收报告的 AI Coding Agent 协同工作流。"
 applicability_en = "Applies across Python 3.11–3.15 to AI coding agents participating in authoring, refactoring, documentation, and verification reporting."
 summary_en = "Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately."
-verified_date = "2026-12-16"
+verified_date = "2026-12-26"
 
 [automation]
 coverage = "manual"
@@ -52,6 +52,13 @@ symbol = "test_metadata_and_report_recognize_only_supported_evidence"
 description_zh = "版本下限、依赖标记与命令记录的判定边界。"
 
 [[sources]]
+title = "Python 3.12 Standard Library — itertools.batched"
+url = "https://docs.python.org/3.12/library/itertools.html#itertools.batched"
+kind = "python-stdlib-docs"
+verified_date = "2026-12-26"
+note_zh = "核对新增版本，并在 CPython 3.11.18、3.12.16 上分别核验可用性。"
+
+[[sources]]
 title = "PEP 20 — The Zen of Python"
 url = "https://peps.python.org/pep-0020/"
 kind = "pep"
@@ -74,6 +81,9 @@ note_zh = "凌霄版 AI 协同核心约定：先读真实配置、支持范围�
 
 1. **修改前核查（Step-0）**：先读取目标仓库的 `pyproject.toml`、锁文件与现有未提交改动，确认源码最低目标 Python 版本、检查器配置与授权边界，不盲猜版本、不覆盖他人工作、不越权执行 Git/发布/全局安装操作；
 2. **诚实证据交付**：交付结论必须绑定真实运行的命令、精确 CPython 正式版本号与实际测试统计；**严禁**根据相邻版本通过推断未测次版本（如由 3.11 与 3.14 推断 3.12/3.13 通过），也不得以预发布版（RC/Beta/Alpha）、静态检查通过或本地模拟冒充完整正式验收。
+
+
+例如，`itertools.batched` 在 Python 3.12 新增，3.11 没有这个 API。对仍支持 3.11 的项目，可用 `itertools.islice` 在同一迭代器上逐批取值，并在最低版本实际测试空输入、整批和尾批。仅执行 `pytest --collect-only` 无法证明用例通过。
 
 ---
 
@@ -195,6 +205,8 @@ def build_verification_evidence_summary(
 ---
 
 ## 权威来源
+
+- [Python 3.12 标准库 itertools.batched](https://docs.python.org/3.12/library/itertools.html#itertools.batched)（2026-12-26 核验）
 
 - [PEP 20 — The Zen of Python](https://peps.python.org/pep-0020/)（`pep`，Active，核验日期：`2026-12-16`）
 - 凌霄版 AI Agent 前置核查原则：[`handbook/conventions.md`](../conventions.md)（`lingxiao-decision`，核验日期：`2026-12-16`）

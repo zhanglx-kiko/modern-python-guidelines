@@ -402,11 +402,11 @@ def _readme_index(path: Path, rules: Sequence[RuleSpec]) -> str:
     for name, body in tables.items():
         marker = f"<!-- derived: {name} -->"
         pattern = rf"(?m)^({marker}\n\| [^\n]+\n\| --- [^\n]+\n)(?:\| [^\n]*\n)*(?=<!-- /derived -->$)"
-        text, count = re.subn(
-            pattern, lambda match: match[1] + "\n".join(body) + "\n", text
-        )
-        if count != 1:
+        matches = list(re.finditer(pattern, text))
+        if len(matches) != 1:
             raise RuleValidationError(f"{path.name}: expected one marked {name} table")
+        match = matches[0]
+        text = text[: match.end(1)] + "\n".join(body) + "\n" + text[match.end() :]
     return text
 
 

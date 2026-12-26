@@ -15,7 +15,7 @@
 | `PY-RES-001` | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
 | `PY-FIO-001` | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
 | `PY-NUM-001` | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
-| `PY-TIM-001` | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
+| `PY-TIM-001` | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
 | `PY-CON-001` | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
 | `PY-ASY-001` | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
 | `PY-ASY-002` | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
@@ -122,7 +122,7 @@
 - **English Title**: Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第12章 时间、数值与精度
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有事件时间戳存储、跨服务时间传输、耗时测量与截止超时计算。
-- **Coverage**: `manual` | **Human Review Required**: `True`
+- **Coverage**: `partial` | **Human Review Required**: `True`
 
 **Rule Summary**: Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.
 
@@ -135,16 +135,15 @@
 1. **纯日历概念允许使用 `datetime.date` 或明确标注的 naive 本地时刻模板**：例如出生日期 `date(1995, 5, 1)` 或“各门店当地时间 09:00 开门”，但不得与绝对 UTC 时间戳混算；涉及具体自然日切账须通过 `zoneinfo.ZoneInfo` 明确业务时区（注意 Windows 默认不含系统 tzdata，需按需安装官方 `tzdata` 包）。
 
 **Tool Support**:
-- `ruff` (`DTZ005`, `candidate`): Ruff 0.17.7 provides candidate rule `DTZ005` (and the `DTZ` family) to flag naive `datetime.now()`, validated in downstream configs.
+- `ruff` (`DTZ005`, `configured`): Ruff 0.17.7 DTZ005 Checks a bare datetime.now() call. Review an explicit time zone against the UTC contract.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Ruff `DTZ005` (`call-datetime-now-without-tzinfo`) is recorded as a candidate rule (verified in downstream configs) and not enabled in root `pyproject.toml`.
 - Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/time_and_money.py#utc_now` — Returns timezone-aware UTC timestamps via `datetime.now(UTC)`.
 - Compliant: `examples/patterns/time_and_money.py#DeadlineBudget` — Tracks timeout budgets via injectable `time.monotonic`, immune to wall-clock NTP jumps.
-- Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#naive_local_timestamp_bug` — Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps.
+- Counterexample / Violation: `fixtures/violations/naive_time.py#naive_local_timestamp_bug` — Calls naive `datetime.now()` without `tz=UTC`, creating ambiguous timestamps.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#compute_remaining_with_wall_clock_bug` — Computes remaining timeout from wall-clock seconds, causing backward clock jumps to inflate deadlines.
 - Test: `tests/test_stage3_resources_time_money.py#test_py_tim_001_utc_aware_datetime_and_monotonic_deadline_budget`
 - Test: `tests/test_stage3_resources_time_money.py#test_nonfinite_timing_and_tax_parameters`
@@ -172,12 +171,13 @@
 
 **Blind Spots (Must Check Manually / In Tests)**:
 - Neither Ruff nor mypy can detect race conditions, insufficient lock granularity around compound invariants, lock-order deadlocks, or free-threaded C extension issues.
-- This repository's verified matrix tests standard GIL CPython (3.11.18, 3.14.11, 3.15.3); dedicated free-threaded (`3.14t`) stress testing is not executed here.
+- The eight-worker test compares receipts with capacity. It does not establish compatibility of native extensions or production throughput.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/concurrency_and_net.py#BoundedInventoryCounter` — Wraps both cap validation and increment inside one `threading.Lock` critical section to uphold `max_boxes`.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#UnsafeBoundedInventoryCounter` — Unlocked check-then-act counter whose cap breach and lost update are deterministically reproduced via `threading.Barrier`.
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots`
+- Test: `tests/test_stage3_concurrency_and_net.py#test_py_con_001_contended_reservations_match_independent_receipts`
 
 ### PY-ASY-001: 异步任务被取消时必须完成必要资源清理并允许取消向上传播
 

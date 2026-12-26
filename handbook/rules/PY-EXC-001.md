@@ -17,28 +17,28 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下所有在 `except` 处理器内将底层异常转换为领域异常或公共接口异常的边界模块。"
 applicability_en = "Applies across Python 3.11–3.15 at every exception boundary translating low-level exceptions into domain or public API exceptions inside `except` blocks."
 summary_en = "When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`."
-verified_date = "2026-12-18"
+verified_date = "2026-12-26"
 
 [automation]
-coverage = "manual"
+coverage = "partial"
 requires_human_review = true
 not_covered_zh = [
-  "当前仓库 pyproject.toml 基础 Ruff 规则集尚未启用 B904（已记录为候选规则），故当前通过行为测试与人工评审把关。",
-  "即便启用 Ruff B904，静态工具只能检测语法上是否缺少 `from` 子句，无法判断业务边界应选 `from exc` 还是脱敏用的 `from None`，也无法验证领域异常携带的上下文是否准确且无凭据泄漏。",
+  "静态工具只能检测语法上是否缺少 `from` 子句，无法判断业务边界应选 `from exc` 还是脱敏用的 `from None`，也无法验证领域异常携带的上下文是否准确且无凭据泄漏。",
 ]
 not_covered_en = [
-  "Ruff B904 is recorded as a candidate rule and is not enabled in the current repository baseline pyproject.toml; enforcement currently relies on behavioral tests and code review.",
-  "Even with Ruff B904 enabled, static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free.",
+  "Static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free.",
 ]
 
 [[automation.tools]]
 tool = "ruff"
 codes = ["B904"]
-config_status = "candidate"
-diagnostic_fixture = "fixtures/counterexamples/stage2_rule_gaps.py"
+config_status = "configured"
+diagnostic_fixture = "fixtures/violations/exception_chain.py"
 diagnostic_symbol = "parse_order_payload_loses_cause"
-scope_note_zh = "Ruff 0.17.7 提供候选规则 B904（raise-without-from-inside-except），当前仓库未在 pyproject.toml 中启用，后续扩展静态规则集时可评估纳入。"
-scope_note_en = "Ruff 0.17.7 provides candidate rule B904 (`raise-without-from-inside-except`); it is not yet enabled in pyproject.toml and remains a candidate for future static gate expansion."
+diagnostic_location = "raise_without_from"
+expected_count = 2
+scope_note_zh = "Ruff 0.17.7 B904 分别核对两个异常处理器中未写 from 的异常转换，排除普通业务分支。"
+scope_note_en = "Ruff 0.17.7 B904 Checks each translation without an explicit cause in the two exception handlers."
 
 [[examples.compliant]]
 path = "examples/patterns/core_patterns.py"
@@ -47,7 +47,7 @@ description_zh = "在 `except` 中将底层 `json.JSONDecodeError` 与 `ValueErr
 description_en = "Translates `json.JSONDecodeError` and `ValueError` into `ReplenishmentParseError` via `raise ... from exc`, preserving explicit `__cause__`."
 
 [[examples.violations]]
-path = "fixtures/counterexamples/stage2_rule_gaps.py"
+path = "fixtures/violations/exception_chain.py"
 symbol = "parse_order_payload_loses_cause"
 description_zh = "在 `except` 块内直接 `raise ReplenishmentParseError(...)` 而省略 `from exc`，导致领域异常的 `__cause__` 为 `None`。"
 description_en = "Raises `ReplenishmentParseError(...)` inside `except` without `from exc`, leaving `__cause__` as `None`."
@@ -111,8 +111,8 @@ note_zh = "Final，3.3。通过 __suppress_context__ 控制默认展示，保留
 title = "Ruff Rule B904 — raise-without-from-inside-except"
 url = "https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/"
 kind = "tool-docs"
-verified_date = "2026-12-16"
-note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实候选静态检查覆盖范围。"
+verified_date = "2026-12-26"
+note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实静态检查覆盖范围。"
 ```
 
 ---
@@ -137,9 +137,9 @@ note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实候选静态检查覆
 
 ## 违规反例
 
-源码位置：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py)（函数 `parse_order_payload_loses_cause`）。捕获 `JSONDecodeError` 和 `ValueError` 后直接抛出 `ReplenishmentParseError` 而未写 `from exc`，消费者检查 `err.__cause__` 得到 `None`。
+源码位置：[`fixtures/violations/exception_chain.py`](../../fixtures/violations/exception_chain.py)（函数 `parse_order_payload_loses_cause`）。捕获 `JSONDecodeError` 和 `ValueError` 后直接抛出 `ReplenishmentParseError` 而未写 `from exc`，消费者检查 `err.__cause__` 得到 `None`。
 
-<!-- sync-code: fixtures/counterexamples/stage2_rule_gaps.py#parse_order_payload_loses_cause -->
+<!-- sync-code: fixtures/violations/exception_chain.py#parse_order_payload_loses_cause -->
 ```python
 def parse_order_payload_loses_cause(line_number: int, raw_json: str) -> tuple[str, int]:
     """Counterexample for PY-EXC-001: omits ``from exc`` when raising domain error.
@@ -213,8 +213,8 @@ def parse_order_payload_strict(line_number: int, raw_json: str) -> tuple[str, in
 
 ## 检查工具与覆盖边界
 
-- **工具映射**：当前仓库处于 `coverage = "manual"`（`requires_human_review = true`）；Ruff `B904`（`raise-without-from-inside-except`）已登记为 **`candidate`** 候选规则，尚未启用在当前 `pyproject.toml` 中。
-- **覆盖边界**：即便开启 `B904`，业务边界该保留 `from exc` 还是安全阻断 `from None`、领域异常错误属性是否准确无泄密，仍必须通过单元测试与 Code Review 验证。
+- 根仓库已启用 Ruff `B904`，覆盖范围为 `partial`。分别核对两个异常处理器中未写 from 的异常转换，排除普通业务分支。行为测试与人工评审仍须执行。
+- **覆盖边界**：业务边界该保留 `from exc` 还是安全阻断 `from None`、领域异常错误属性是否准确无泄密，仍必须通过单元测试与 Code Review 验证。
 
 ---
 
@@ -228,4 +228,4 @@ def parse_order_payload_strict(line_number: int, raw_json: str) -> tuple[str, in
 
 - [Python 3.15 Language Reference — The `raise` statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement)（`python-language-reference`，核验日期：`2026-12-16`）
 - [PEP 409](https://peps.python.org/pep-0409/) 与替代其实现的 [PEP 415](https://peps.python.org/pep-0415/)（`pep`，均为 Final，Python 3.3，2026-12-18 核验）。
-- [Ruff Rule B904 — raise-without-from-inside-except](https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/)（`tool-docs`，核验日期：`2026-12-16`）
+- [Ruff Rule B904 — raise-without-from-inside-except](https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/)（`tool-docs`，核验日期：`2026-12-26`）

@@ -36,7 +36,7 @@
 1. **连接/会话按“单次业务单元或单次请求”创建并确定关闭**：不要把单个裸连接或 ORM `Session` 作为模块级全局对象跨请求或跨线程共享。
 2. **显式区分“关闭连接”与“结束事务”**：
    - 标准库 `sqlite3`：`with contextlib.closing(sqlite3.connect(...)) as conn:` 确保关闭连接，再在内部管理明确事务边界；
-   - SQLAlchemy 2.0（参考 [SQLAlchemy 2.0 Session Basics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)，2026-12-16 核验，本仓库未执行 SQLAlchemy 集成实测）：推荐使用 `with Session(engine) as session, session.begin():` 或 `with SessionLocal.begin() as session:` 明确框定事务与关闭边界；异步场景使用 `AsyncSession` + `async with session.begin():`，并注意 `expire_on_commit=False` 与禁止跨协程并发复用同一个 `AsyncSession`。
+   - SQLAlchemy 2.0（参考 [SQLAlchemy 2.0 Session Basics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)，2026-12-16 核验，同步会话见[独立集成验证](../../integrations/README.md)，异步会话需另验）：推荐使用 `with Session(engine) as session, session.begin():` 或 `with SessionLocal.begin() as session:` 明确框定事务与关闭边界；异步场景使用 `AsyncSession` + `async with session.begin():`，并注意 `expire_on_commit=False` 与禁止跨协程并发复用同一个 `AsyncSession`。
 
 ### 3.2 事务边界、原子写入与失败回滚（关联 `PY-DBT-001`）
 
@@ -114,7 +114,7 @@
 - [Python 3.11 Standard Library — sqlite3](https://docs.python.org/3.11/library/sqlite3.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [SQLite Documentation — PRAGMA `foreign_keys`](https://www.sqlite.org/pragma.html#pragma_foreign_keys) 与 [SQLite Foreign Key Support](https://www.sqlite.org/foreignkeys.html)（`tool-docs`，明确规定事务内修改 `foreign_keys` 为无操作，核验日期：`2026-12-16`）
 - [PEP 249 — Python Database API Specification v2.0](https://peps.python.org/pep-0249/)（`pep`，Final，核验日期：`2026-12-16`）
-- [SQLAlchemy 2.0 Documentation — Session Basics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)（`tool-docs`，框架文档核验，本仓库未执行 SQLAlchemy 集成实测，核验日期：`2026-12-16`）
+- [SQLAlchemy 2.0 Documentation — Session Basics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)（`tool-docs`，框架文档核验，同步会话见[独立集成验证](../../integrations/README.md)，异步会话需另验，核验日期：`2026-12-16`）
 
 ---
 

@@ -10,7 +10,7 @@ from examples.patterns.core_patterns import (
     ReplenishmentParseError,
     parse_order_payload_strict,
 )
-from fixtures.counterexamples.stage2_rule_gaps import parse_order_payload_loses_cause
+from fixtures.violations.exception_chain import parse_order_payload_loses_cause
 
 
 def test_compliant_parse_order_payload_succeeds_for_valid_input() -> None:

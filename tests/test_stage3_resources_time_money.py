@@ -30,11 +30,11 @@ from fixtures.counterexamples.stage3_patterns import (
     calculate_tax_with_float_bug,
     compute_remaining_with_wall_clock_bug,
     count_lines_closes_borrowed_stream,
-    naive_local_timestamp_bug,
     parse_boxes_swallowing_all_exceptions,
     read_utf8_ignoring_errors_bug,
 )
 from fixtures.violations.bare_except import parse_boxes_bare_except_violation
+from fixtures.violations.naive_time import naive_local_timestamp_bug
 
 
 def test_py_exc_002_narrow_except_propagates_control_signals() -> None:
@@ -163,7 +163,7 @@ def test_py_num_001_decimal_rounding_policies_and_float_rejection() -> None:
 
 
 def test_nonfinite_timing_and_tax_parameters() -> None:
-    for value in ("NaN", "Infinity", "-Infinity"):
+    def exercise(value: str) -> None:
         bad = float(value)
         with pytest.raises(ValueError):
             DeadlineBudget.start(bad, clock=lambda: 0)
@@ -182,3 +182,6 @@ def test_nonfinite_timing_and_tax_parameters() -> None:
                 with pytest.raises(ValueError):
                     tax([], Decimal("0.1"), quantum=quantum)
             assert tax([Decimal(1)], Decimal("-0.07")) == Decimal("-0.07")
+
+    for value in ("NaN", "Infinity", "-Infinity"):
+        exercise(value)

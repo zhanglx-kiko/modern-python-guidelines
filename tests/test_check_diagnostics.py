@@ -16,6 +16,7 @@ from tools._common import (
     DiagnosticSpan,
     extract_symbol_source,
     find_call_argument_spans_in_function,
+    find_fixture_spans,
     find_mutable_default_lines,
     find_mutable_default_spans,
     run_utf8_subprocess,
@@ -1201,3 +1202,90 @@ def test_r4_env_overrides_rejected_by_diagnostics_and_stripped_in_subprocess(
         assert findings[0].code == "B006"
         assert hashlib.sha256(lock_path.read_bytes()).hexdigest() == lock_before
         assert not (tmp_path / "forbidden_cache").exists()
+
+
+def test_ruff_distinct_sites_require_complete_locations(tmp_path: Path) -> None:
+    code = (
+        "def translate():\n"
+        "    try: parse()\n"
+        "    except TypeError: raise Error('一')\n"
+        "    except ValueError: raise Error('二')\n"
+        "    except OSError: raise Error() from None\n"
+        "    raise Error()\n"
+    )
+    path = tmp_path / "sample.py"
+    _write_lf(path, code)
+    spans = find_fixture_spans(path, "translate", "raise_without_from")
+    assert [s.start_line for s in spans] == [3, 4]
+    expected = ExpectedDiagnostic(
+        owner_id="sample",
+        kind="handbook-rule",
+        tool="ruff",
+        rel_path="sample.py",
+        code="B904",
+        location="raise_without_from",
+        expected_spans=spans,
+        symbol="translate",
+        expected_count=2,
+    )
+    first: dict[str, object] = {
+        "filename": str(path),
+        "code": "B904",
+        "message": "cause",
+        "location": {"row": 3, "column": 23},
+        "end_location": {"row": 3, "column": 39},
+    }
+    second: dict[str, object] = {
+        **first,
+        "location": {"row": 4, "column": 24},
+        "end_location": {"row": 4, "column": 40},
+    }
+
+    def issues(*reports: dict[str, object]) -> list[str]:
+        return evaluate_ruff_report(1, json.dumps(reports), "", [expected], tmp_path)[0]
+
+    assert not issues(second, first)
+    assert issues(first, first)
+    assert issues(second, second)
+    assert issues(first, {**second, "end_location": None})
+    assert issues(first, {**second, "end_location": {"row": 4, "column": 42}})
+
+
+def test_fixture_diagnostics_respect_lexical_scope_and_import_source(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "scope.py"
+    _write_lf(
+        path,
+        """from math import *
+
+def owner(items):
+    for sku in items:
+        def fixed(sku=sku):
+            return sku
+
+        def deferred():
+            return f"门店{sku}"
+
+    def inner():
+        try: return datetime.now()
+        except Exception: raise Error()
+
+    return datetime.now(UTC)
+""",
+    )
+    spans = find_fixture_spans(path, "owner", "loop_capture")
+    assert [(s.start_line, s.ruff_start_col, s.ruff_end_col) for s in spans] == [
+        (9, 25, 28)
+    ]
+    assert [s.start_line for s in find_fixture_spans(path, "math", "star_import")] == [
+        1
+    ]
+    for owner, location in (
+        ("other", "star_import"),
+        ("owner", "naive_now"),
+        ("owner", "raise_without_from"),
+        ("inner", "naive_now"),
+    ):
+        with pytest.raises(KeyError):
+            find_fixture_spans(path, owner, location)

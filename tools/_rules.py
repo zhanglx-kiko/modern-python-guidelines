@@ -20,6 +20,7 @@ from tools._common import (
     extract_symbol_source,
     find_bare_except_spans,
     find_call_argument_spans_in_function,
+    find_fixture_spans,
     find_function_def_spans,
     find_mutable_default_spans,
     find_none_comparison_spans,
@@ -54,10 +55,24 @@ VALID_CONFIG_STATUSES: frozenset[str] = frozenset(
 )
 SUPPORTED_DIAGNOSTIC_TOOLS: frozenset[str] = frozenset({"ruff", "mypy"})
 VALID_DIAGNOSTIC_LOCATIONS: frozenset[str] = frozenset(
-    {"def_header", "default_value", "call", "none_comparison", "bare_except"}
+    {
+        "def_header",
+        "default_value",
+        "call",
+        "none_comparison",
+        "bare_except",
+        "loop_capture",
+        "naive_now",
+        "raise_without_from",
+        "star_import",
+    }
 )
 # Generic tool+code to allowed AST diagnostic location constraints (never keyed by rule ID).
 DIAGNOSTIC_LOCATION_BY_CODE: dict[tuple[str, str], frozenset[str]] = {
+    ("ruff", "B023"): frozenset({"loop_capture"}),
+    ("ruff", "B904"): frozenset({"raise_without_from"}),
+    ("ruff", "DTZ005"): frozenset({"naive_now"}),
+    ("ruff", "F403"): frozenset({"star_import"}),
     ("ruff", "B006"): frozenset({"default_value"}),
     ("ruff", "E711"): frozenset({"none_comparison"}),
     ("ruff", "E722"): frozenset({"bare_except"}),
@@ -538,6 +553,7 @@ def _verify_code_reference(
     ctx: str,
     *,
     allowed_prefixes: tuple[str, ...],
+    location: str | None = None,
 ) -> Path:
     try:
         target = ensure_repo_relative_path(rel_path, repo_root, ctx)
@@ -551,7 +567,10 @@ def _verify_code_reference(
     if not target.is_file():
         raise RuleValidationError(f"{ctx}: referenced file does not exist: {rel_path}")
     try:
-        extract_symbol_source(target, symbol)
+        if location == "star_import":
+            find_fixture_spans(target, symbol, location)
+        else:
+            extract_symbol_source(target, symbol)
     except (KeyError, ValueError, SyntaxError) as exc:
         raise RuleValidationError(
             f"{ctx}: referenced symbol {symbol!r} invalid in {rel_path}: {exc}"
@@ -741,14 +760,15 @@ def _validate_tool_mapping(
             )
         diag_fixture = _require_non_empty_str(t_item, "diagnostic_fixture", t_ctx)
         diag_symbol = _require_non_empty_str(t_item, "diagnostic_symbol", t_ctx)
+        diag_location = _require_non_empty_str(t_item, "diagnostic_location", t_ctx)
         target_path = _verify_code_reference(
             repo_root,
             diag_fixture,
             diag_symbol,
             t_ctx,
             allowed_prefixes=("fixtures/violations/",),
+            location=diag_location,
         )
-        diag_location = _require_non_empty_str(t_item, "diagnostic_location", t_ctx)
         if diag_location not in VALID_DIAGNOSTIC_LOCATIONS:
             raise RuleValidationError(
                 f"{t_ctx}: invalid diagnostic_location {diag_location!r}; "
@@ -789,6 +809,11 @@ def _validate_tool_mapping(
             try:
                 find_bare_except_spans(target_path, diag_symbol)
             except KeyError as exc:
+                raise RuleValidationError(f"{t_ctx}: {exc}") from exc
+        elif diag_location != "star_import":
+            try:
+                find_fixture_spans(target_path, diag_symbol, diag_location)
+            except (KeyError, ValueError) as exc:
                 raise RuleValidationError(f"{t_ctx}: {exc}") from exc
 
         raw_count = t_item.get("expected_count")

@@ -1,7 +1,7 @@
 """Stage 3 runtime and design counterexamples passing baseline Ruff and strict mypy.
 
 Each function or class here illustrates a real failure mode or inappropriate
-engineering choice that baseline Ruff (E4/E7/E9/F/I/B006) and strict mypy cannot
+engineering choice that baseline Ruff and strict mypy cannot
 reject on their own, paired with dedicated behavioral tests.
 """
 
@@ -11,7 +11,6 @@ import asyncio
 import math
 import threading
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from datetime import datetime
 from pathlib import Path
 from typing import TextIO
 
@@ -112,11 +111,6 @@ def compute_remaining_with_wall_clock_bug(
     """Counterexample for PY-TIM-001: wall-clock jumps distort remaining timeout."""
     deadline = start_wall_seconds + timeout_seconds
     return deadline - current_wall_seconds
-
-
-def naive_local_timestamp_bug() -> datetime:
-    """Counterexample for PY-TIM-001: returns timezone-naive ``datetime.now()``."""
-    return datetime.now()
 
 
 def calculate_tax_with_float_bug(

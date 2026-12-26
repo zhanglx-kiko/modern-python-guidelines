@@ -17,18 +17,18 @@ max_target_python = "3.15"
 applicability_zh = "适用于 Python 3.11 至 3.15 下常规带 GIL CPython 与自由线程构建（3.13+ 实验 / 3.14+ 官方支持）的所有多线程共享可变状态。"
 applicability_en = "Applies across Python 3.11–3.15 on both standard GIL CPython and free-threaded builds whenever multiple threads share mutable business state."
 summary_en = "Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`)."
-verified_date = "2026-12-16"
+verified_date = "2026-12-26"
 
 [automation]
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
   "Ruff 与 mypy 无法检测竞态条件、锁粒度是否覆盖完整业务不变量、锁顺序死锁或自由线程 C 扩展兼容性。",
-  "本仓库实测环境为常规带 GIL 的 CPython 3.11.18 / 3.14.11 / 3.15.3，自由线程构建（如 3.14t）尚未执行专项压测。",
+  "八线程库存竞争只验证样板的容量和回执守恒，无法证明第三方扩展兼容性或生产负载下的吞吐量。",
 ]
 not_covered_en = [
   "Neither Ruff nor mypy can detect race conditions, insufficient lock granularity around compound invariants, lock-order deadlocks, or free-threaded C extension issues.",
-  "This repository's verified matrix tests standard GIL CPython (3.11.18, 3.14.11, 3.15.3); dedicated free-threaded (`3.14t`) stress testing is not executed here.",
+  "The eight-worker test compares receipts with capacity. It does not establish compatibility of native extensions or production throughput.",
 ]
 
 [[examples.compliant]]
@@ -47,6 +47,11 @@ description_en = "Unlocked check-then-act counter whose cap breach and lost upda
 path = "tests/test_stage3_concurrency_and_net.py"
 symbol = "test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots"
 description_zh = "使用 `threading.Barrier` 确定性验证无锁反例超卖并丢更新，而加锁正例严格只放行一次且最终值准确。"
+
+[[tests]]
+path = "tests/test_stage3_concurrency_and_net.py"
+symbol = "test_py_con_001_contended_reservations_match_independent_receipts"
+description_zh = "八线程竞争 4001 个名额，核对 8000 次请求的成功数与最终库存，并在自由线程构建中检查 GIL。"
 
 [[sources]]
 title = "Python 3.15 Standard Library — threading (Lock Objects)"
@@ -160,6 +165,8 @@ class BoundedInventoryCounter:
 ---
 
 ## 对应自动化测试
+
+- [八线程库存竞争](../../tests/test_stage3_concurrency_and_net.py)在每个工作线程检查自由线程运行状态，并将成功回执总数与最终预留量分别对照容量。
 
 - [`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py)（`test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots`）：确定性验证并发上限不变量与无锁超卖对照。
 
