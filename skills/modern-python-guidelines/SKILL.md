@@ -7,7 +7,7 @@ license: Apache-2.0
 # Modern Python Guidelines (Lingxiao Edition) — Agent Skill
 
 <!-- handbook-version -->
-**Handbook version** `1.0.0`
+**Handbook version** `1.1.0`
 
 Check the version of the materials you use. For a development snapshot, also match the source revision and file hashes against the original package manifest. Report missing provenance or mixed versions before relying on a rule.
 

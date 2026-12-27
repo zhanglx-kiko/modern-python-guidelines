@@ -2,7 +2,7 @@
 
 <!-- Generated automatically by `python -m tools.generate`. Do not edit manually. -->
 
-- **Status**: `1.0.0`
+- **Status**: `1.1.0`
 - **License**: [Apache License 2.0](../LICENSE)
 - **Single Source of Truth**: Chinese rule specifications under [`handbook/rules/`](../handbook/rules/) (see [handbook/README.md](../handbook/README.md))
 - **Structured Dictionary**: [`generated/rules.json`](./rules.json)

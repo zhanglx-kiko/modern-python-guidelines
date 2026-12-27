@@ -3,7 +3,7 @@
 **简体中文** · [English](./README_EN.md)
 
 <!-- handbook-version -->
-**手册版本** `1.0.0`
+**手册版本** `1.1.0`
 
 [变更记录](./CHANGELOG.md) · [发布与校验](./RELEASE.md) · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 

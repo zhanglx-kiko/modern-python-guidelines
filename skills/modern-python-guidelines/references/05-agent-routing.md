@@ -2,7 +2,7 @@
 
 <!-- Generated automatically by `python -m tools.generate`. Do not edit manually. -->
 
-- **Handbook version** `1.0.0`
+- **Handbook version** `1.1.0`
 Use this card when `route.py` is unavailable or execution is prohibited.
 - **Merge order**: baseline rules, matched profile focus rules, then trigger-term matches.
 - **Priority order**: P1, P2, P3, then stable rule ID order.
