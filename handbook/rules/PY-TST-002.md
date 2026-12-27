@@ -35,11 +35,23 @@ symbol = "fresh_cart"
 description_zh = "fresh_cart 每次返回新列表，每个测试拿到的是自己那份状态，改了不影响别人。"
 description_en = "fresh_cart returns a new list each call, so every test owns its state and cannot pollute others."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "isolated_env"
+description_zh = "环境变量在测试内设置并恢复，不污染后面的测试。"
+description_en = "Set an env var for one test and restore it after."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "shared_cart_unsafe"
 description_zh = "shared_cart_unsafe 返回模块级共享列表，上一个测试往里塞的东西下一个测试还看得见。"
 description_en = "shared_cart_unsafe returns a module-level shared list, so leftovers from one test leak into the next."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "set_env_unsafe"
+description_zh = "改了环境变量不恢复，后面的测试跟着遭殃。"
+description_en = "Counterexample for PY-TST-002: env change leaks into later tests."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,15 @@ def shared_cart_unsafe() -> list[str]:
     return SHARED_CART
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#set_env_unsafe -->
+```python
+def set_env_unsafe(name: str, value: str) -> None:
+    """Counterexample for PY-TST-002: env change leaks into later tests."""
+    import os
+
+    os.environ[name] = value
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +123,23 @@ def shared_cart_unsafe() -> list[str]:
 def fresh_cart() -> list[str]:
     """Return independent state per test. Ref: PY-TST-002."""
     return []
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#isolated_env -->
+```python
+@contextlib.contextmanager
+def isolated_env(name: str, value: str) -> Iterator[None]:
+    """Set an env var for one test and restore it after. Ref: PY-TST-002."""
+    sentinel = object()
+    previous: object = os.environ.get(name, sentinel)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if previous is sentinel:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = str(previous)
 ```
 
 ---

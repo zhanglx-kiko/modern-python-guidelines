@@ -35,16 +35,34 @@ symbol = "ClientPoolConfig"
 description_zh = "ClientPoolConfig 把 max_connections 显式定为正数上限，池大小不再是没人管的默认值。"
 description_en = "ClientPoolConfig makes max_connections an explicit positive bound instead of an unmanaged default."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "SharedHttpClient"
+description_zh = "客户端按服务单例复用、池满按策略报错、关停显式关闭。"
+description_en = "One client reused for the application's life."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "PoolExhaustedError"
+description_zh = "池满是明确的异常，不是无限排队。"
+description_en = "Pool is full and the configured policy is to error."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "pool_config_unbounded_unsafe"
 description_zh = "pool_config_unbounded_unsafe 池上限留空等于无界，下游一慢连接数就堆到失控。"
 description_en = "pool_config_unbounded_unsafe leaves the pool bound unset — effectively unbounded, so a slow downstream piles up connections."
 
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "new_client_per_request_unsafe"
+description_zh = "每请求新建客户端，每次全套握手。"
+description_en = "Counterexample for PY-NET-002: fresh client (and handshake) per call."
+
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_net_002_pool_limits"
-description_zh = "默认配置有明确正数上限，反例的上限是 None 即无界。"
+description_zh = "默认配置有明确正数上限与连接/读取超时、池满策略；共享客户端复用、池满报错、关停后拒绝使用，反例每请求新建且上限无界。"
 
 [[sources]]
 title = "凌霄版工程约定"
@@ -91,6 +109,13 @@ def pool_config_unbounded_unsafe() -> dict[str, int | None]:
     return {"max_connections": None}  # None = no bound in httpx-style limits
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#new_client_per_request_unsafe -->
+```python
+def new_client_per_request_unsafe() -> dict[str, object]:
+    """Counterexample for PY-NET-002: fresh client (and handshake) per call."""
+    return {"max_connections": None, "closed": False}
+```
+
 ---
 
 ## 合规正例
@@ -100,12 +125,96 @@ def pool_config_unbounded_unsafe() -> dict[str, int | None]:
 <!-- sync-code: examples/patterns/extended_rules.py#ClientPoolConfig -->
 ```python
 class ClientPoolConfig:
-    """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
+    """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002.
 
-    def __init__(self, max_connections: int = 50) -> None:
+    Pool bound, connect/read timeouts and the pool-full behaviour are
+    all stated up front instead of inherited from library defaults.
+    """
+
+    def __init__(
+        self,
+        max_connections: int = 50,
+        *,
+        connect_timeout: float = 5.0,
+        read_timeout: float = 30.0,
+        pool_full: Literal["wait", "error"] = "error",
+    ) -> None:
         if type(max_connections) is not int or max_connections <= 0:
             raise ValueError("max_connections must be a positive explicit bound")
+        for name, value in (
+            ("connect_timeout", connect_timeout),
+            ("read_timeout", read_timeout),
+        ):
+            if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be a positive finite number")
+        if pool_full not in ("wait", "error"):
+            raise ValueError("pool_full must be 'wait' or 'error'")
         self.max_connections = max_connections
+        self.connect_timeout = connect_timeout
+        self.read_timeout = read_timeout
+        self.pool_full = pool_full
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#SharedHttpClient -->
+```python
+class SharedHttpClient:
+    """One client reused for the application's life. Ref: PY-NET-002.
+
+    Stands in for an httpx/requests client: constructed once with an
+    explicit :class:`ClientPoolConfig`, reused per request (no new
+    handshake each time), and closed explicitly at shutdown. A full
+    pool follows the configured policy instead of queueing forever
+    behind the caller's back.
+    """
+
+    def __init__(self, config: ClientPoolConfig | None = None) -> None:
+        self.config = config or ClientPoolConfig()
+        self._in_use = 0
+        self._closed = False
+        self.requests_served = 0
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def acquire(self) -> None:
+        if self._closed:
+            raise ValueError("client is closed")
+        if self._in_use >= self.config.max_connections:
+            raise PoolExhaustedError(
+                f"pool full at {self.config.max_connections} connections"
+            )
+        self._in_use += 1
+
+    def release(self) -> None:
+        if self._in_use <= 0:
+            raise ValueError("release without acquire")
+        self._in_use -= 1
+        self.requests_served += 1
+
+    @property
+    def in_use(self) -> int:
+        return self._in_use
+
+    def close(self) -> None:
+        self._closed = True
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#PoolExhaustedError -->
+```python
+class PoolExhaustedError(RuntimeError):
+    """Pool is full and the configured policy is to error. Ref: PY-NET-002."""
 ```
 
 ---
@@ -125,7 +234,7 @@ class ClientPoolConfig:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_net_002_pool_limits`：默认配置有明确正数上限，反例的上限是 None 即无界。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_net_002_pool_limits`：默认配置有明确正数上限与连接/读取超时、池满策略；共享客户端复用、池满报错、关停后拒绝使用，反例每请求新建且上限无界。
 
 ---
 

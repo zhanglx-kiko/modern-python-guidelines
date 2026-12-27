@@ -68,7 +68,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#log_order_done` — log_order_done keeps the message as 'order completed' and puts order_id/duration_ms in extra fields for search and aggregation.
+- Compliant: `examples/patterns/extended_rules.py#bind_request_id` — Attach a correlation id once, not per log line.
+- Compliant: `examples/patterns/extended_rules.py#log_order_template` — Template + lazy args, not a pre-built string.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_order_done_unsafe` — log_order_done_unsafe pre-formats the order id into the string — wasted work when disabled, and only full-text search afterwards.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_prefixed_unsafe` — Counterexample for PY-LOG-001: hand-written prefix, pre-built string.
 - Test: `tests/test_extended_rules.py#test_py_log_001_template_keeps_fields`
 
 ### PY-LOG-002: 异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志
@@ -103,7 +106,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#mask_secret` — mask_secret keeps only the length (*** plus length) — enough to locate, with no fragment of the original in the log.
+- Compliant: `examples/patterns/extended_rules.py#log_failure_once` — Log at the handling boundary, with stack, secret masked.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#describe_secret_unsafe` — describe_secret_unsafe formats the raw token into the string; once logged, the secret is copied to everyone with log access.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_failure_unsafe` — Counterexample for PY-LOG-002: no stack, secret in plain text.
 - Test: `tests/test_extended_rules.py#test_py_log_002_masking_hides_secret`
 
 ### PY-LOG-003: 按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭
@@ -138,6 +143,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#level_for_outcome` — level_for_outcome grades by actionability: ERROR only when a human must act, WARNING when auto-recovered, INFO for normal milestones.
+- Compliant: `examples/patterns/extended_rules.py#diagnostic_level` — DEBUG only when explicitly switched on.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#level_for_outcome_unsafe` — level_for_outcome_unsafe returns ERROR for everything, so alerts drown in noise until nobody looks.
 - Test: `tests/test_extended_rules.py#test_py_log_003_levels_by_actionability`
 
@@ -408,7 +414,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#make_bounded_queue` — make_bounded_queue requires a positive maxsize and rejects 0-as-unbounded, so producers feel backpressure.
+- Compliant: `examples/patterns/extended_rules.py#BoundedWorkQueue` — Bounded queue with a stated full/close policy.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#make_unbounded_queue_unsafe` — make_unbounded_queue_unsafe uses the default unbounded queue; under overload work piles up until slow becomes OOM.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#DroppingQueueUnsafe` — Counterexample for PY-CON-002: shutdown drops accepted work.
 - Test: `tests/test_extended_rules.py#test_py_con_002_bounded_queue`
 
 ### PY-ASY-001: 异步任务被取消时必须完成必要资源清理并允许取消向上传播
@@ -521,7 +529,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#fetch_with_deadline` — fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched.
+- Compliant: `examples/patterns/extended_rules.py#nested_deadline_budget` — Inner budgets must fit inside the outer one.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_no_deadline_unsafe` — fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#inner_budget_unsafe` — Counterexample for PY-ASY-003: each inner gets the whole budget.
 - Test: `tests/test_extended_rules.py#test_py_asy_003_timeout_distinguished`
 
 ### PY-NET-001: 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试
@@ -595,7 +605,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#ClientPoolConfig` — ClientPoolConfig makes max_connections an explicit positive bound instead of an unmanaged default.
+- Compliant: `examples/patterns/extended_rules.py#SharedHttpClient` — One client reused for the application's life.
+- Compliant: `examples/patterns/extended_rules.py#PoolExhaustedError` — Pool is full and the configured policy is to error.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#pool_config_unbounded_unsafe` — pool_config_unbounded_unsafe leaves the pool bound unset — effectively unbounded, so a slow downstream piles up connections.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#new_client_per_request_unsafe` — Counterexample for PY-NET-002: fresh client (and handshake) per call.
 - Test: `tests/test_extended_rules.py#test_py_net_002_pool_limits`
 
 ### PY-DBT-001: 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态
@@ -740,7 +753,9 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#fetch_names_batched` — fetch_names_batched fetches all names for a batch of ids in one IN query, then assembles a dict in memory.
+- Compliant: `examples/patterns/extended_rules.py#recent_users` — Only needed columns, stable order, bounded rows.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_names_n_plus_1_unsafe` — fetch_names_n_plus_1_unsafe queries once per id in a loop, so round trips and latency grow linearly with the batch.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#recent_users_unsafe` — Counterexample for PY-DBT-003: SELECT * with no order and no bound.
 - Test: `tests/test_extended_rules.py#test_py_dbt_003_batched_fetch`
 
 ### PY-DBT-004: 数据库迁移应可回滚或向前修复，结构变更走 expand-contract
@@ -775,7 +790,9 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#migration_plan` — migration_plan splits a rename into add column, backfill with dual-write, switch reads, then drop the old column, with a failure stop point.
+- Compliant: `examples/patterns/extended_rules.py#apply_migration_steps` — Idempotent migration runner with a version record.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#migration_plan_unsafe` — migration_plan_unsafe renames in place in the same release as new code, so old instances break during rolling deploy.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#rerun_migration_unsafe` — Counterexample for PY-DBT-004: every step re-runs, record or not.
 - Test: `tests/test_extended_rules.py#test_py_dbt_004_expand_contract_order`
 
 ### PY-DBT-005: 缓存应有失效策略与容量上限，防穿透、击穿与雪崩
@@ -810,5 +827,7 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#ttl_with_jitter` — ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound.
+- Compliant: `examples/patterns/extended_rules.py#BoundedTtlCache` — Capacity-bounded cache with negative caching.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#ttl_fixed_unsafe` — ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#UnboundedCacheUnsafe` — Counterexample for PY-DBT-005: no expiry, no capacity, no negative TTL.
 - Test: `tests/test_extended_rules.py#test_py_dbt_005_ttl_jitter_spreads_expiry`

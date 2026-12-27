@@ -653,9 +653,9 @@ def _check_replenishment_cli_and_docs(repo_root: Path) -> StepOutcome:
 
     if res.decode_error:
         errors.append(f"CLI UTF-8 decode error: {res.decode_error}")
-    if res.returncode != 2:
+    if res.returncode != 3:
         errors.append(
-            f"CLI mixed.jsonl expected exit 2, got {res.returncode} "
+            f"CLI mixed.jsonl expected exit 3, got {res.returncode} "
             f"(stderr={res.stderr.strip()!r})"
         )
     else:
@@ -711,7 +711,7 @@ def _check_replenishment_cli_and_docs(repo_root: Path) -> StepOutcome:
         name="replenishment-cli-and-docs",
         passed=True,
         summary=(
-            "mixed.jsonl exit=2 (succeeded=2, failed=3); "
+            "mixed.jsonl exit=3 (succeeded=2, failed=3); "
             "LICENSE SHA-256, pyproject.toml, README.md, README_EN.md & "
             "version-policy.md exact contracts verified"
         ),

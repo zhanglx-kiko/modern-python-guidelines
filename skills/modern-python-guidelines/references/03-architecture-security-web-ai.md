@@ -87,7 +87,7 @@
 **【推荐】** CLI 应分离 stdout 与 stderr 并用退出码表达结果类别。
 
 1. 正常结果（尤其机器可读输出）写 stdout，进度、警告、错误写 stderr，保证管道消费不被污染。
-2. 退出码分工：0 成功；用法/参数错误与运行失败用不同非零码（如 2 与 1），并在 `--help` 或文档写明。
+2. 退出码分工与第 17 章统一表一致：0 成功、2 用法/参数错误、1 运行失败、3 批处理部分记录失败，并在 `--help` 或文档写明。没有部分成功语义的工具可只用 0/1/2，但部分失败不得占用 2。
 3. 批处理部分失败时逐项报告到 stderr，最终退出码反映是否全成功，不因单项失败丢弃已完成结果（除非契约要求全有全无）。
 
 **适用边界与例外**
@@ -103,7 +103,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#cli_exit_code` — cli_exit_code splits outcomes into 0 success, 1 runtime failure, 2 usage error, so callers know what to do next.
+- Compliant: `examples/patterns/extended_rules.py#emit_batch_results` — Results to stdout, per-item failures to stderr.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#cli_exit_code_unsafe` — cli_exit_code_unsafe always returns 0, so scripts believe everything succeeded and failures vanish.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#emit_batch_results_unsafe` — Counterexample for PY-CLI-001: failures mixed into stdout, exit 0.
 - Test: `tests/test_extended_rules.py#test_py_cli_001_exit_code_classes`
 
 ### PY-CLI-002: CLI 参数应在入口快速校验并给出可行动的用法提示
@@ -138,7 +140,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#parse_positive_int` — parse_positive_int plugs into argparse as a type callable, rejecting zero and negatives at entry with a clear expectation.
+- Compliant: `examples/patterns/extended_rules.py#build_cli_parser` — Entry-point validation declared, not hand-rolled.
+- Compliant: `examples/patterns/extended_rules.py#plan_dangerous_action` — Preview by default; execute only on explicit confirm.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_positive_int_unsafe` — parse_positive_int_unsafe only calls int(), letting 0 and negatives through to fail later inside the logic.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#plan_dangerous_action_unsafe` — Counterexample for PY-CLI-002: overwrites without asking anyone.
 - Test: `tests/test_extended_rules.py#test_py_cli_002_argument_validation`
 
 ### PY-PKG-001: 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖
@@ -207,7 +212,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#optional_feature_hint` — optional_feature_hint gives an actionable install hint when an optional dependency is missing instead of a bare ImportError.
+- Compliant: `examples/patterns/extended_rules.py#load_optional_feature` — Import an optional dependency or explain how to get it.
+- Compliant: `examples/patterns/extended_rules.py#parse_config_with_stdlib` — Standard library first: JSON needs no third-party parser.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#optional_feature_hint_unsafe` — optional_feature_hint_unsafe returns just 'error' — users learn neither what is missing nor what to install.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#import_optional_unsafe` — Counterexample for PY-PKG-002: bare import, cryptic failure.
 - Test: `tests/test_extended_rules.py#test_py_pkg_002_optional_dependency_hint`
 
 ### PY-TST-001: 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过
@@ -278,7 +286,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#fresh_cart` — fresh_cart returns a new list each call, so every test owns its state and cannot pollute others.
+- Compliant: `examples/patterns/extended_rules.py#isolated_env` — Set an env var for one test and restore it after.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#shared_cart_unsafe` — shared_cart_unsafe returns a module-level shared list, so leftovers from one test leak into the next.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#set_env_unsafe` — Counterexample for PY-TST-002: env change leaks into later tests.
 - Test: `tests/test_extended_rules.py#test_py_tst_002_independent_state`
 
 ### PY-TST-003: 边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例
@@ -419,7 +429,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#find_user_name` — find_user_name binds user_id through a ? placeholder, so quotes in the input are compared as plain text.
+- Compliant: `examples/patterns/extended_rules.py#sorted_users` — Sort by a whitelisted identifier; values stay bound.
+- Compliant: `examples/patterns/extended_rules.py#search_users` — Dynamic condition: fixed skeleton, value still bound.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#find_user_name_unsafe` — find_user_name_unsafe interpolates user_id with an f-string, letting input like ' OR '1'='1 change the statement's meaning.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#sorted_users_unsafe` — Counterexample for PY-SEC-002: external input becomes an identifier.
 - Test: `tests/test_extended_rules.py#test_py_sec_002_parameterized_query_blocks_injection`
 
 ### PY-SEC-003: 子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串
@@ -454,7 +467,11 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#build_echo_argv` — build_echo_argv returns an argv list where the message stays one argument; semicolons and pipes are never re-parsed by a shell.
+- Compliant: `examples/patterns/extended_rules.py#argv_for_tool` — Allowlisted tool + ``--`` before external input.
+- Compliant: `examples/patterns/extended_rules.py#run_echo_safely` — Run a subprocess with timeout, captured output, minimal env.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#build_echo_command_unsafe` — build_echo_command_unsafe formats the message into an echo command string, turning input into part of the command.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#argv_for_tool_unsafe` — Counterexample for PY-SEC-003: any tool, value read as options.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#argv_with_secret_unsafe` — Counterexample for PY-SEC-003: secret visible in the process list.
 - Test: `tests/test_extended_rules.py#test_py_sec_003_argv_keeps_input_as_data`
 
 ### PY-SEC-004: 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入
@@ -489,7 +506,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#parse_settings_json` — parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code.
+- Compliant: `examples/patterns/extended_rules.py#validate_settings_fields` — Check parsed settings against the contract.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_settings_pickle_unsafe` — parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#settings_fields_unchecked_unsafe` — Counterexample for PY-SEC-004: parsed JSON trusted as-is.
 - Test: `tests/test_extended_rules.py#test_py_sec_004_json_parsing_rejects_code_payload`
 
 ### PY-SEC-005: 外部路径必须规范化后校验仍在允许根目录内，防路径穿越
@@ -667,7 +686,11 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#error_envelope` — error_envelope returns only code, a safe message, and request_id; internals stay in server logs, linked by the correlation id.
+- Compliant: `examples/patterns/extended_rules.py#http_error` — Status code for the class, ``code`` for the detail.
+- Compliant: `examples/patterns/extended_rules.py#validation_error_response` — Per-field validation errors the client can point at.
+- Compliant: `examples/patterns/extended_rules.py#unknown_error_response` — Unknown failures get one generic 500 body.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#error_envelope_unsafe` — error_envelope_unsafe echoes the exception type and text to the client, exposing details like internal addresses.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#http_error_unsafe` — Counterexample for PY-WEB-003: invented status, internal text leaked.
 - Test: `tests/test_extended_rules.py#test_py_web_003_error_envelope_is_safe`
 
 ### PY-WEB-004: 接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本
@@ -702,7 +725,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#serialize_user_v1` — serialize_user_v1 keeps id and name while adding display_name, so old and new clients both work.
+- Compliant: `examples/patterns/extended_rules.py#bind_user_update` — Whitelist binding: unknown fields ignored, never assigned.
+- Compliant: `examples/patterns/extended_rules.py#read_user_response` — Client side: ignore response fields it does not know.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#serialize_user_unsafe` — serialize_user_unsafe renames id to user_id, breaking old clients on the spot — a breaking change inside one version.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#bind_user_update_unsafe` — Counterexample for PY-WEB-004: whole body assigned, is_admin included.
 - Test: `tests/test_extended_rules.py#test_py_web_004_additive_fields_keep_compatibility`
 
 ### PY-MEM-001: 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期
@@ -773,7 +799,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#time_call` — time_call runs the callable repeatedly with perf_counter and keeps the best time, giving comparable before/after numbers.
+- Compliant: `examples/patterns/extended_rules.py#compare_before_after` — Same input, same result, then compare timings.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#sum_squares_slow_unsafe` — sum_squares_slow_unsafe is an unmeasured quadratic loop — optimizing by feel easily targets the wrong place.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#claim_speedup_unsafe` — Counterexample for PY-PER-001: speedup claimed, nothing measured.
 - Test: `tests/test_extended_rules.py#test_py_per_001_measurement_harness`
 
 ### PY-PER-002: 批量操作应合并往返：批量写、预取与连接复用优先于逐条调用
@@ -808,7 +836,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#insert_users_batched` — insert_users_batched writes a batch of users with one executemany, collapsing N round trips into one.
+- Compliant: `examples/patterns/extended_rules.py#insert_users_chunked` — Batch writes in capped chunks; returns chunk count.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#insert_users_one_by_one_unsafe` — insert_users_one_by_one_unsafe executes row by row in a loop, stacking round-trip latency as rows grow.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#insert_users_unbounded_batch_unsafe` — Counterexample for PY-PER-002: one giant batch, no chunk cap.
 - Test: `tests/test_extended_rules.py#test_py_per_002_batched_insert`
 
 ### PY-LLM-001: 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认
@@ -881,7 +911,10 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#PromptVersion` — PromptVersion freezes prompt, model name, temperature, and version in one immutable object, so changes go through review.
+- Compliant: `examples/patterns/extended_rules.py#prompt_eval_gate` — A prompt/model change ships only if evals hold up.
+- Compliant: `examples/patterns/extended_rules.py#prompt_request_log_fields` — What each request records so it can be traced.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#prompt_config_unsafe` — prompt_config_unsafe keeps the prompt in a loose dict with model 'latest', so a provider update silently changes production behavior.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#promote_prompt_unsafe` — Counterexample for PY-LLM-002: ships without looking at evals.
 - Test: `tests/test_extended_rules.py#test_py_llm_002_prompt_versioning`
 
 ### PY-AGT-001: AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界

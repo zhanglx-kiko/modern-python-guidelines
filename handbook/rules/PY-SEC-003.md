@@ -35,16 +35,40 @@ symbol = "build_echo_argv"
 description_zh = "build_echo_argv 返回参数列表，message 始终是独立的一个参数，里面的分号管道不会被 shell 重新解析。"
 description_en = "build_echo_argv returns an argv list where the message stays one argument; semicolons and pipes are never re-parsed by a shell."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "argv_for_tool"
+description_zh = "可执行文件走白名单，外部值前面加 -- 分隔，防选项注入。"
+description_en = "Allowlisted tool + ``--`` before external input."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "run_echo_safely"
+description_zh = "固定可执行文件、shell=False、设超时、捕获输出、环境只传必需项。"
+description_en = "Run a subprocess with timeout, captured output, minimal env."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "build_echo_command_unsafe"
 description_zh = "build_echo_command_unsafe 把 message 拼进 echo 命令字符串，交给 shell 后输入就变成了命令的一部分。"
 description_en = "build_echo_command_unsafe formats the message into an echo command string, turning input into part of the command."
 
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "argv_for_tool_unsafe"
+description_zh = "工具名由外部决定，值不加分隔会被当选项。"
+description_en = "Counterexample for PY-SEC-003: any tool, value read as options."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "argv_with_secret_unsafe"
+description_zh = "秘密放进命令行参数，进程列表里看得见。"
+description_en = "Counterexample for PY-SEC-003: secret visible in the process list."
+
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_003_argv_keeps_input_as_data"
-description_zh = "把带分号和空格的载荷当参数传进去，子进程原样打印它，证明输入没被 shell 执行。"
+description_zh = "带分号的载荷当参数原样打印、没被 shell 执行；另核对工具白名单、-- 防选项注入、超时与最小环境，反例把秘密放进 argv。"
 
 [[sources]]
 title = "Python Standard Library — subprocess (Security Considerations)"
@@ -91,6 +115,20 @@ def build_echo_command_unsafe(message: str) -> str:
     return f"echo {message}"
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#argv_for_tool_unsafe -->
+```python
+def argv_for_tool_unsafe(tool_from_user: str, user_value: str) -> list[str]:
+    """Counterexample for PY-SEC-003: any tool, value read as options."""
+    return [tool_from_user, user_value]
+```
+
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#argv_with_secret_unsafe -->
+```python
+def argv_with_secret_unsafe(token: str) -> list[str]:
+    """Counterexample for PY-SEC-003: secret visible in the process list."""
+    return ["report-tool", "--token", token]
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +140,43 @@ def build_echo_command_unsafe(message: str) -> str:
 def build_echo_argv(message: str) -> list[str]:
     """Build an argv list; the message stays one data argument. Ref: PY-SEC-003."""
     return [sys.executable, "-c", "import sys; print(sys.argv[1])", message]
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#argv_for_tool -->
+```python
+def argv_for_tool(tool: str, user_value: str) -> list[str]:
+    """Allowlisted tool + ``--`` before external input. Ref: PY-SEC-003.
+
+    Without the separator a value like ``--force`` would be read as an
+    option of the tool, not as the data it is.
+    """
+    if tool not in _ALLOWED_TOOLS:
+        raise ValueError(f"tool not in allowlist: {tool!r}")
+    return [tool, "--", user_value]
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#run_echo_safely -->
+```python
+def run_echo_safely(message: str, *, timeout: float = 5.0) -> str:
+    """Run a subprocess with timeout, captured output, minimal env.
+
+    Ref: PY-SEC-003. No shell, the executable is fixed, the message is
+    one argv entry, and only PATH is inherited -- secrets stay out of
+    both argv (visible in the process list) and the child environment.
+    """
+    if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    env = {"PATH": os.environ.get("PATH", "")}
+    done = subprocess.run(
+        build_echo_argv(message),
+        shell=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=env,
+        check=True,
+    )
+    return done.stdout.strip()
 ```
 
 ---
@@ -121,7 +196,7 @@ def build_echo_argv(message: str) -> list[str]:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_003_argv_keeps_input_as_data`：把带分号和空格的载荷当参数传进去，子进程原样打印它，证明输入没被 shell 执行。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_003_argv_keeps_input_as_data`：带分号的载荷当参数原样打印、没被 shell 执行；另核对工具白名单、-- 防选项注入、超时与最小环境，反例把秘密放进 argv。
 
 ---
 

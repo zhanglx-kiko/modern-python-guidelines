@@ -60,7 +60,7 @@ description_zh = "覆盖空迭代器与纯空白迭代器输入边界。"
 
 [[sources]]
 title = "Python 3.15 Standard Library — Built-in Types (Iterator Types)"
-url = "https://docs.python.org/3.15/library/stdtypes.html#iterator-types"
+url = "https://docs.python.org/3.15/builtins/stdtypes.html#iterator-types"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "官方规范明确迭代器协议 `__iter__()` 返回自身，且耗尽后再次迭代保持空而不抛异常。"
@@ -180,6 +180,6 @@ def count_and_collect_valid_skus(
 
 ## 权威来源
 
-- [Python 3.15 Standard Library — Iterator Types](https://docs.python.org/3.15/library/stdtypes.html#iterator-types)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Iterator Types](https://docs.python.org/3.15/builtins/stdtypes.html#iterator-types)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.11 Standard Library — collections.abc](https://docs.python.org/3.11/library/collections.abc.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - 凌霄版流式单次遍历工程决策：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py)（`lingxiao-decision`，核验日期：`2026-12-16`）

@@ -35,11 +35,23 @@ symbol = "can_checkout"
 description_zh = "can_checkout 读起来就是判断句，is_active 一眼知道是布尔，item_count 也标明了是计数。"
 description_en = "can_checkout reads as a predicate, is_active is obviously boolean, and item_count says it is a count."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "index_users_by_id"
+description_zh = "集合复数、字典带键值提示 name_by_id。"
+description_en = "Plural collection in, ``name_by_id`` mapping out."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "checkout_flag_unsafe"
 description_zh = "checkout_flag_unsafe 用 not_disabled 这种否定命名，条件里再取反就成了双重否定，谁看谁愣。"
 description_en = "checkout_flag_unsafe uses the negated not_disabled; negating it again in a condition makes a double negative nobody parses at a glance."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "get_user_unsafe"
+description_zh = "名字叫 get 却在改入参，查询带副作用误导调用方。"
+description_en = "Counterexample for PY-NAM-002: a 'get' that mutates its input."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,13 @@ def checkout_flag_unsafe(*, not_disabled: bool, items: int) -> bool:
     return not_disabled and items > 0
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#get_user_unsafe -->
+```python
+def get_user_unsafe(users: dict[str, str], user_id: str) -> str:
+    """Counterexample for PY-NAM-002: a 'get' that mutates its input."""
+    return users.setdefault(user_id, "unknown")
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +121,14 @@ def checkout_flag_unsafe(*, not_disabled: bool, items: int) -> bool:
 def can_checkout(*, is_active: bool, item_count: int) -> bool:
     """Predicate-style boolean naming. Ref: PY-NAM-002."""
     return is_active and item_count > 0
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#index_users_by_id -->
+```python
+def index_users_by_id(users: Sequence[tuple[str, str]]) -> dict[str, str]:
+    """Plural collection in, ``name_by_id`` mapping out. Ref: PY-NAM-002."""
+    name_by_id = {user_id: name for user_id, name in users}
+    return name_by_id
 ```
 
 ---

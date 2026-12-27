@@ -35,11 +35,29 @@ symbol = "PromptVersion"
 description_zh = "PromptVersion 把提示词、模型名、温度和版本号冻在一个不可变对象里，变更走代码评审。"
 description_en = "PromptVersion freezes prompt, model name, temperature, and version in one immutable object, so changes go through review."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "prompt_eval_gate"
+description_zh = "改提示词或换模型先过固定评测集再上线。"
+description_en = "A prompt/model change ships only if evals hold up."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "prompt_request_log_fields"
+description_zh = "线上请求记录提示词与模型版本，出问题能回溯。"
+description_en = "What each request records so it can be traced."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "prompt_config_unsafe"
 description_zh = "prompt_config_unsafe 提示词散在字典里、模型写 latest，供应商一更新就不知道线上跑的是哪版。"
 description_en = "prompt_config_unsafe keeps the prompt in a loose dict with model 'latest', so a provider update silently changes production behavior."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "promote_prompt_unsafe"
+description_zh = "不看评测直接上线。"
+description_en = "Counterexample for PY-LLM-002: ships without looking at evals."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +109,13 @@ def prompt_config_unsafe() -> dict[str, str]:
     return {"prompt": "summarize this", "model": "latest"}
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#promote_prompt_unsafe -->
+```python
+def promote_prompt_unsafe(candidate_passed: int, total: int) -> bool:
+    """Counterexample for PY-LLM-002: ships without looking at evals."""
+    return True
+```
+
 ---
 
 ## 合规正例
@@ -101,13 +126,51 @@ def prompt_config_unsafe() -> dict[str, str]:
 ```python
 @dataclass(frozen=True)
 class PromptVersion:
-    """Versioned prompt + model config. Ref: PY-LLM-002."""
+    """Versioned prompt + model config. Ref: PY-LLM-002.
+
+    ``model="latest"`` is rejected: it names whatever the provider
+    serves today, so a past request could never be traced back.
+    """
 
     name: str
     version: int
     prompt: str
     model: str
     temperature: float
+
+    def __post_init__(self) -> None:
+        if type(self.version) is not int or self.version < 1:
+            raise ValueError("version must be a positive int")
+        if not self.prompt.strip():
+            raise ValueError("prompt must not be blank")
+        if not self.model.strip() or self.model == "latest":
+            raise ValueError("model must name a pinned model, not 'latest'")
+        if not math.isfinite(self.temperature) or self.temperature < 0:
+            raise ValueError("temperature must be a finite, non-negative number")
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#prompt_eval_gate -->
+```python
+def prompt_eval_gate(
+    *, candidate_passed: int, total: int, baseline_rate: float
+) -> bool:
+    """A prompt/model change ships only if evals hold up. Ref: PY-LLM-002."""
+    if type(total) is not int or total <= 0:
+        raise ValueError("total must be a positive int")
+    if not 0 <= candidate_passed <= total:
+        raise ValueError("candidate_passed must be within 0..total")
+    return candidate_passed / total >= baseline_rate
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#prompt_request_log_fields -->
+```python
+def prompt_request_log_fields(config: PromptVersion) -> dict[str, object]:
+    """What each request records so it can be traced. Ref: PY-LLM-002."""
+    return {
+        "prompt_name": config.name,
+        "prompt_version": config.version,
+        "model": config.model,
+    }
 ```
 
 ---

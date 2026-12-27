@@ -35,11 +35,23 @@ symbol = "shared_status_label"
 description_zh = "shared_status_label 是无回头依赖的叶子模块式小函数，两边都 import 它，谁也不用等谁。"
 description_en = "shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "OrderService"
+description_zh = "行为靠注入的 Protocol 倒置依赖，不在内部构造具体类。"
+description_en = "Dependency inverted: the notifier is injected."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "status_label_local_import_unsafe"
 description_zh = "status_label_local_import_unsafe 结果和正例一模一样，只是把 import 藏进函数里躲循环，依赖关系从模块图上消失了。"
 description_en = "status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "OrderServiceHardwiredUnsafe"
+description_zh = "具体依赖写死在内部，换实现只能改源码。"
+description_en = "Counterexample for PY-MOD-003: concrete dependency built inside."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -100,6 +112,19 @@ def status_label_local_import_unsafe(status: str) -> str:
     return shared_status_label(status)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#OrderServiceHardwiredUnsafe -->
+```python
+class OrderServiceHardwiredUnsafe:
+    """Counterexample for PY-MOD-003: concrete dependency built inside."""
+
+    def __init__(self) -> None:
+        self._notifier = _HardwiredNotifierUnsafe()
+
+    def place_order(self, order_id: str) -> str:
+        self._notifier.notify(f"order {order_id} placed")
+        return order_id
+```
+
 ---
 
 ## 合规正例
@@ -111,6 +136,23 @@ def status_label_local_import_unsafe(status: str) -> str:
 def shared_status_label(status: str) -> str:
     """Leaf-module style helper with no imports back. Ref: PY-MOD-003."""
     return {"open": "待处理", "done": "已完成"}.get(status, status)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#OrderService -->
+```python
+class OrderService:
+    """Dependency inverted: the notifier is injected. Ref: PY-MOD-003.
+
+    The service neither imports nor constructs a concrete notifier, so
+    no import cycle can form through it.
+    """
+
+    def __init__(self, notifier: Notifier) -> None:
+        self._notifier = notifier
+
+    def place_order(self, order_id: str) -> str:
+        self._notifier.notify(f"order {order_id} placed")
+        return order_id
 ```
 
 ---

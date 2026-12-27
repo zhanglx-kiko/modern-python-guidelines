@@ -157,7 +157,7 @@ def test_p2_02_deeply_nested_unknown_field_contract_and_recursion_error_paths(
     - No uniform cross-interpreter JSON depth limit is imposed by this sample.
     - If the interpreter's JSON parser rejects deep nesting with RecursionError
       (observed on CPython 3.11 for 2500-level nesting), line 1 is isolated as
-      ``invalid_json`` and line 2 succeeds (CLI exit 2).
+      ``invalid_json`` and line 2 succeeds (CLI exit 3).
     - If the interpreter's JSON parser succeeds (observed on CPython 3.14 / 3.15),
       unknown extra fields are ignored and both lines succeed (CLI exit 0).
     """
@@ -193,7 +193,7 @@ def test_p2_02_deeply_nested_unknown_field_contract_and_recursion_error_paths(
         assert [(e.line_number, e.code) for e in report.errors] == [
             (1, ImportErrorCode.INVALID_JSON)
         ]
-        assert cli_res.returncode == 2
+        assert cli_res.returncode == 3
         assert cli_payload["succeeded_count"] == 1
         assert cli_payload["failed_count"] == 1
     else:
@@ -332,7 +332,7 @@ def test_p2_01_cli_and_importer_enforce_one_million_boxes_upper_bound_contract(
         REPO_ROOT,
     )
     assert cli_res.decode_error is None
-    assert cli_res.returncode == 2
+    assert cli_res.returncode == 3
     payload: object = json.loads(cli_res.stdout)
     assert isinstance(payload, dict)
     assert payload["succeeded_count"] == 3
@@ -358,7 +358,7 @@ def test_cli_exit_codes_unicode_and_error_cases(tmp_path: Path) -> None:
         REPO_ROOT,
     )
     assert mixed_res.decode_error is None
-    assert mixed_res.returncode == 2
+    assert mixed_res.returncode == 3
     mixed_payload: object = json.loads(mixed_res.stdout)
     assert isinstance(mixed_payload, dict)
     assert mixed_payload["succeeded_count"] == 2
@@ -424,9 +424,9 @@ def test_cli_exit_codes_unicode_and_error_cases(tmp_path: Path) -> None:
     assert bad_utf8_res.returncode == 1
     assert "failed to read input file" in bad_utf8_res.stderr
 
-    # Exit 1: missing CLI argument
+    # Exit 2: missing CLI argument (usage error)
     no_arg_res = run_utf8_subprocess(
         [sys.executable, "-m", "examples.replenishment"],
         REPO_ROOT,
     )
-    assert no_arg_res.returncode == 1
+    assert no_arg_res.returncode == 2

@@ -50,7 +50,7 @@ description_zh = "使用虚构敏感标记验证外层消息、标准格式化�
 
 [[sources]]
 title = "Python 3.15 Standard Library — Built-in Exceptions (`__suppress_context__` & Exception context)"
-url = "https://docs.python.org/3.15/library/exceptions.html#exception-context"
+url = "https://docs.python.org/3.15/builtins/exceptions.html#exception-context"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "官方说明 `raise ... from None` 设置 `__suppress_context__ = True` 抑制默认回溯展示，但不清除 `__context__` 引用。"
@@ -193,6 +193,6 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
 
 ## 权威来源
 
-- [Python 3.15 Standard Library — Exception context](https://docs.python.org/3.15/library/exceptions.html#exception-context)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Exception context](https://docs.python.org/3.15/builtins/exceptions.html#exception-context)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — `dataclasses.field`](https://docs.python.org/3.15/library/dataclasses.html#dataclasses.field)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - 凌霄版配置脱敏工程决策：[`examples/patterns/security_and_web.py`](../../examples/patterns/security_and_web.py)（`lingxiao-decision`，核验日期：`2026-12-16`）

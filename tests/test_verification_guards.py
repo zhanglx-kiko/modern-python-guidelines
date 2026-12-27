@@ -543,13 +543,13 @@ def test_p2_01_doc_contract_catches_exact_version_mixed_rows_counts_and_license(
         "LICENSE" in e and ("SHA-256" in e or "truncated" in e) for e in errs_trunc
     )
 
-    # 7. Change README_EN.md exit code 2 -> 9
+    # 7. Change README_EN.md exit code 3 -> 9
     r_exit = _copy_docs_repo(tmp_path / "bad_exit")
     en7 = r_exit / "README_EN.md"
     _write_lf(
         en7,
         en7.read_text(encoding="utf-8").replace(
-            "| `2` | Import completed", "| `9` | Import completed", 1
+            "| `3` | Import completed", "| `9` | Import completed", 1
         ),
     )
     assert any("CLI exit-code table codes" in e for e in verify_docs_contracts(r_exit))

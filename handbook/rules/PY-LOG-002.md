@@ -35,11 +35,23 @@ symbol = "mask_secret"
 description_zh = "mask_secret 只留长度信息（*** 加长度），定位够用，日志里搜不到原值任何一段。"
 description_en = "mask_secret keeps only the length (*** plus length) — enough to locate, with no fragment of the original in the log."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "log_failure_once"
+description_zh = "处理边界记一次，logger.exception 保留堆栈，秘密只记掩码。"
+description_en = "Log at the handling boundary, with stack, secret masked."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "describe_secret_unsafe"
 description_zh = "describe_secret_unsafe 把 token 原值拼进字符串，一旦进日志就等于把秘密抄给了所有能看日志的人。"
 description_en = "describe_secret_unsafe formats the raw token into the string; once logged, the secret is copied to everyone with log access."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "log_failure_unsafe"
+description_zh = "只记 str(exc) 丢堆栈，秘密还明文进了日志。"
+description_en = "Counterexample for PY-LOG-002: no stack, secret in plain text."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,13 @@ def describe_secret_unsafe(value: str) -> str:
     return f"token={value}"
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#log_failure_unsafe -->
+```python
+def log_failure_unsafe(logger: logging.Logger, exc: Exception, secret: str) -> None:
+    """Counterexample for PY-LOG-002: no stack, secret in plain text."""
+    logger.error("request failed: %s token=%s", exc, secret)
+```
+
 ---
 
 ## 合规正例
@@ -104,6 +123,17 @@ def mask_secret(value: str) -> str:
     if len(value) <= 4:
         return "***"
     return f"***({len(value)})"
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#log_failure_once -->
+```python
+def log_failure_once(logger: logging.Logger, exc: Exception, secret: str) -> None:
+    """Log at the handling boundary, with stack, secret masked.
+
+    Ref: PY-LOG-002. ``logger.exception`` keeps the traceback; only the
+    masked form of the secret is allowed anywhere near the record.
+    """
+    logger.exception("request failed token=%s", mask_secret(secret), exc_info=exc)
 ```
 
 ---

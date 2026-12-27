@@ -35,11 +35,23 @@ symbol = "migration_plan"
 description_zh = "migration_plan 把改名拆成加新列、回填双写、切读、确认后再删旧列，并写了失败时停在哪一步。"
 description_en = "migration_plan splits a rename into add column, backfill with dual-write, switch reads, then drop the old column, with a failure stop point."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "apply_migration_steps"
+description_zh = "迁移步骤有版本记录，已执行的跳过，重复跑不重复改。"
+description_en = "Idempotent migration runner with a version record."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "migration_plan_unsafe"
 description_zh = "migration_plan_unsafe 一步原地改名还和新代码同批上线，滚动发布期的旧实例必然报错。"
 description_en = "migration_plan_unsafe renames in place in the same release as new code, so old instances break during rolling deploy."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "rerun_migration_unsafe"
+description_zh = "不看记录全量重跑，已完成的步骤再改一遍。"
+description_en = "Counterexample for PY-DBT-004: every step re-runs, record or not."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,16 @@ def migration_plan_unsafe() -> list[str]:
     return ["rename column in place and deploy together"]
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#rerun_migration_unsafe -->
+```python
+def rerun_migration_unsafe(steps: list[str], run: object) -> list[str]:
+    """Counterexample for PY-DBT-004: every step re-runs, record or not."""
+    assert callable(run)
+    for step in steps:
+        run(step)
+    return list(steps)
+```
+
 ---
 
 ## 合规正例
@@ -108,6 +130,26 @@ def migration_plan() -> list[str]:
         "drop old column after verification",
         "if a step fails: stop, keep old column, forward-fix or roll back reads",
     ]
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#apply_migration_steps -->
+```python
+def apply_migration_steps(
+    steps: Sequence[str], applied: set[str], run: Callable[[str], None]
+) -> list[str]:
+    """Idempotent migration runner with a version record. Ref: PY-DBT-004.
+
+    Steps already recorded in ``applied`` are skipped, so re-running a
+    half-finished migration does not redo finished work.
+    """
+    done_now: list[str] = []
+    for step in steps:
+        if step in applied:
+            continue
+        run(step)
+        applied.add(step)
+        done_now.append(step)
+    return done_now
 ```
 
 ---

@@ -35,11 +35,23 @@ symbol = "time_call"
 description_zh = "time_call 用 perf_counter 多跑几次取最好成绩，给优化前后留一对可比的数字。"
 description_en = "time_call runs the callable repeatedly with perf_counter and keeps the best time, giving comparable before/after numbers."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "compare_before_after"
+description_zh = "改前改后同条件复测，先核对结果一致再比数字。"
+description_en = "Same input, same result, then compare timings."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "sum_squares_slow_unsafe"
 description_zh = "sum_squares_slow_unsafe 是个没人测过的平方级循环，凭感觉优化很容易改错地方。"
 description_en = "sum_squares_slow_unsafe is an unmeasured quadratic loop — optimizing by feel easily targets the wrong place."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "claim_speedup_unsafe"
+description_zh = "没测就宣称快十倍。"
+description_en = "Counterexample for PY-PER-001: speedup claimed, nothing measured."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -51,7 +63,7 @@ title = "Python Standard Library — profile / cProfile"
 url = "https://docs.python.org/3/library/profile.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "profile/cProfile 文档：先定位热点再动手，本条把测量、基线、复测串成闭环。"
+note_zh = "profile/cProfile 文档：先定位热点再动手，本条把测量、基线、复测串成一套。"
 [agent]
 priority = 2
 trigger_terms = ["第22章 数据工程、性能与内存", "PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "性能优化", "热点", "cProfile", "先测量", "哪里最耗时", "性能瓶颈", "先测再优化", "profiling", "耗时分析"]
@@ -95,6 +107,13 @@ def sum_squares_slow_unsafe(n: int) -> int:
     return total // max(n, 1)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#claim_speedup_unsafe -->
+```python
+def claim_speedup_unsafe() -> str:
+    """Counterexample for PY-PER-001: speedup claimed, nothing measured."""
+    return "now 10x faster"
+```
+
 ---
 
 ## 合规正例
@@ -114,6 +133,23 @@ def time_call(fn: Callable[[], int], *, repeat: int = 3) -> tuple[int, float]:
         result = fn()
         best = min(best, time.perf_counter() - start)
     return result, best
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#compare_before_after -->
+```python
+def compare_before_after(
+    before: Callable[[], int], after: Callable[[], int], *, repeat: int = 3
+) -> dict[str, float]:
+    """Same input, same result, then compare timings. Ref: PY-PER-001.
+
+    A faster version that returns something else is not an
+    optimization, so the result check comes before the numbers.
+    """
+    before_result, before_seconds = time_call(before, repeat=repeat)
+    after_result, after_seconds = time_call(after, repeat=repeat)
+    if before_result != after_result:
+        raise ValueError(f"result changed: before={before_result} after={after_result}")
+    return {"before_seconds": before_seconds, "after_seconds": after_seconds}
 ```
 
 ---

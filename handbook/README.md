@@ -82,7 +82,7 @@
 
 ## 跟一张补货单走完五个故障场景
 
-在仓库根目录按[隔离环境说明](../README.md)同步依赖，用对应虚拟环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期退出码为 2。完整回归用 `python -m tools.verify`。下面的案例复用同一业务语境，各有独立入口。CLI 只生成报告，后续数据库操作由测试显式调用。
+在仓库根目录按[隔离环境说明](../README.md)同步依赖，用对应虚拟环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期退出码为 3。完整回归用 `python -m tools.verify`。下面的案例复用同一业务语境，各有独立入口。CLI 只生成报告，后续数据库操作由测试显式调用。
 
 1. **五行中有三行失败，还能继续吗？** 第 1、3 行分别得到 6 件和 4 件。第 2、4、5 行的布尔值、字符串和零均被拒绝。[输入契约](./rules/PY-VAL-001.md)说明为什么类型提示不够。[分批导入](./rules/PY-MEM-001.md)在首行提交后中断，重读相同不可变批次，以批号和原行号去重。文件改版要换批次，不能拿新文件套用旧行号。
 2. **订单已提交，客户端没拿到回执。** 先查[重试条件](./rules/PY-NET-001.md)，再看[唯一约束和冲突](./rules/PY-DBT-002.md)。[离线网关测试](../tests/test_order_workflow.py)约定单店、单 SKU、键等于订单号。无重放保证时只发一次并查单，有保证时重放取得同一回执。回包丢失由桩模拟，落库和查单使用独立 SQLite 连接。

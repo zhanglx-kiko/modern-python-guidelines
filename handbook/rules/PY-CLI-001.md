@@ -32,8 +32,14 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "cli_exit_code"
-description_zh = "cli_exit_code 把结果分成三类：成功 0、运行失败 1、用法错误 2，调用方看码就知道下一步怎么办。"
+description_zh = "cli_exit_code 按第 17 章统一表分工：成功 0、用法错误 2、运行失败 1、部分记录失败 3，调用方看码就知道下一步怎么办。"
 description_en = "cli_exit_code splits outcomes into 0 success, 1 runtime failure, 2 usage error, so callers know what to do next."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "emit_batch_results"
+description_zh = "结果走 stdout、逐项失败走 stderr、部分失败退出码 3。"
+description_en = "Results to stdout, per-item failures to stderr."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
@@ -41,10 +47,16 @@ symbol = "cli_exit_code_unsafe"
 description_zh = "cli_exit_code_unsafe 永远返回 0，脚本以为全成功了，失败被悄悄吞掉。"
 description_en = "cli_exit_code_unsafe always returns 0, so scripts believe everything succeeded and failures vanish."
 
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "emit_batch_results_unsafe"
+description_zh = "失败混进 stdout 还返回 0，脚本无从判断。"
+description_en = "Counterexample for PY-CLI-001: failures mixed into stdout, exit 0."
+
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_cli_001_exit_code_classes"
-description_zh = "成功、部分失败、用法错误三种情况分别得到 0、1、2，反例三种情况全是 0。"
+description_zh = "成功、用法错误、运行失败、部分失败分别得到 0、2、1、3，反例全是 0；另有流分离用例核对结果走 stdout、逐项失败走 stderr。"
 
 [[sources]]
 title = "Python Standard Library — argparse"
@@ -68,7 +80,7 @@ human_decision_zh = ["退出码细分到几类、部分失败算成功还是失�
 **【推荐】** CLI 应分离 stdout 与 stderr 并用退出码表达结果类别。
 
 1. 正常结果（尤其机器可读输出）写 stdout，进度、警告、错误写 stderr，保证管道消费不被污染。
-2. 退出码分工：0 成功；用法/参数错误与运行失败用不同非零码（如 2 与 1），并在 `--help` 或文档写明。
+2. 退出码分工与第 17 章统一表一致：0 成功、2 用法/参数错误、1 运行失败、3 批处理部分记录失败，并在 `--help` 或文档写明。没有部分成功语义的工具可只用 0/1/2，但部分失败不得占用 2。
 3. 批处理部分失败时逐项报告到 stderr，最终退出码反映是否全成功，不因单项失败丢弃已完成结果（除非契约要求全有全无）。
 
 ---
@@ -91,6 +103,16 @@ def cli_exit_code_unsafe(*, usage_error: bool, failures: int) -> int:
     return 0
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#emit_batch_results_unsafe -->
+```python
+def emit_batch_results_unsafe(results: list[tuple[str, bool]], out: object) -> int:
+    """Counterexample for PY-CLI-001: failures mixed into stdout, exit 0."""
+    assert callable(out)
+    for name, ok in results:
+        out(f"{'ok' if ok else 'failed'} {name}")
+    return 0
+```
+
 ---
 
 ## 合规正例
@@ -99,11 +121,43 @@ def cli_exit_code_unsafe(*, usage_error: bool, failures: int) -> int:
 
 <!-- sync-code: examples/patterns/extended_rules.py#cli_exit_code -->
 ```python
-def cli_exit_code(*, usage_error: bool, failures: int) -> int:
-    """Map CLI outcome to an exit code. Ref: PY-CLI-001."""
+def cli_exit_code(
+    *, usage_error: bool, runtime_error: bool = False, failures: int = 0
+) -> int:
+    """Map CLI outcome to an exit code. Ref: PY-CLI-001.
+
+    Same table as handbook chapter 17: 0 success, 2 usage error,
+    1 runtime failure, 3 batch finished with some records rejected.
+    Partial failure must not reuse 2, or scripts cannot tell a bad
+    invocation apart from bad data.
+    """
     if usage_error:
         return 2
-    return 1 if failures else 0
+    if runtime_error:
+        return 1
+    return 3 if failures else 0
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#emit_batch_results -->
+```python
+def emit_batch_results(
+    results: Sequence[tuple[str, bool]],
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+) -> int:
+    """Results to stdout, per-item failures to stderr. Ref: PY-CLI-001.
+
+    Completed items are still reported when others fail; the exit code
+    (3 for partial failure) is what scripts branch on.
+    """
+    failures = 0
+    for name, ok in results:
+        if ok:
+            out(f"ok {name}")
+        else:
+            failures += 1
+            err(f"failed {name}")
+    return cli_exit_code(usage_error=False, failures=failures)
 ```
 
 ---
@@ -123,7 +177,7 @@ def cli_exit_code(*, usage_error: bool, failures: int) -> int:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cli_001_exit_code_classes`：成功、部分失败、用法错误三种情况分别得到 0、1、2，反例三种情况全是 0。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cli_001_exit_code_classes`：成功、用法错误、运行失败、部分失败分别得到 0、2、1、3，反例全是 0；另有流分离用例核对结果走 stdout、逐项失败走 stderr。
 
 ---
 

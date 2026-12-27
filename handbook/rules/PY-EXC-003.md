@@ -35,11 +35,35 @@ symbol = "DomainError"
 description_zh = "DomainError 作基类统一捕获，TransientError 用 retryable 和 code 标明可重试，程序靠字段判断不靠文案。"
 description_en = "DomainError is the catch-all base; TransientError marks itself retryable with a code, so callers branch on fields, not message text."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "PermanentError"
+description_zh = "永久失败单独成类，重试逻辑只对瞬时类生效。"
+description_en = "Retrying will not help (validation, permission)."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "should_retry"
+description_zh = "能不能重试看类型，不看文案。"
+description_en = "Retry decided by type, never by message text."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "domain_error_fields"
+description_zh = "边界转换读机器可读字段，不解析 prose。"
+description_en = "Boundary conversion reads fields, not prose."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "raise_bare_unsafe"
 description_zh = "raise_bare_unsafe 抛裸 RuntimeError 只带一句 something failed，调用方无从判断能不能重试。"
 description_en = "raise_bare_unsafe raises a bare RuntimeError saying 'something failed', leaving callers unable to decide on retries."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "should_retry_unsafe"
+description_zh = "靠文案里有没有 timeout 决定重试，文案一改就错。"
+description_en = "Counterexample for PY-EXC-003: retry decided by matching prose."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -48,7 +72,7 @@ description_zh = "TransientError 是 DomainError 子类且 retryable 为真、co
 
 [[sources]]
 title = "Python Standard Library — exceptions"
-url = "https://docs.python.org/3/library/exceptions.html"
+url = "https://docs.python.org/3/builtins/exceptions.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
 note_zh = "标准库异常层次的组织方式：基类统一捕获、子类区分语义，本条把这套搬到领域异常上。"
@@ -91,6 +115,13 @@ def raise_bare_unsafe() -> None:
     raise RuntimeError("something failed")
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#should_retry_unsafe -->
+```python
+def should_retry_unsafe(exc: Exception) -> bool:
+    """Counterexample for PY-EXC-003: retry decided by matching prose."""
+    return "timeout" in str(exc)
+```
+
 ---
 
 ## 合规正例
@@ -100,10 +131,41 @@ def raise_bare_unsafe() -> None:
 <!-- sync-code: examples/patterns/extended_rules.py#DomainError -->
 ```python
 class DomainError(Exception):
-    """Base for domain failures. Ref: PY-EXC-003."""
+    """Base for domain failures. Ref: PY-EXC-003.
+
+    Carries machine-readable fields (``code`` on the class,
+    ``entity_id`` per instance); the message is for humans.
+    """
 
     retryable = False
     code = "domain_error"
+
+    def __init__(self, message: str, *, entity_id: str | None = None) -> None:
+        super().__init__(message)
+        self.entity_id = entity_id
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#PermanentError -->
+```python
+class PermanentError(DomainError):
+    """Retrying will not help (validation, permission). Ref: PY-EXC-003."""
+
+    retryable = False
+    code = "permanent_error"
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#should_retry -->
+```python
+def should_retry(exc: Exception) -> bool:
+    """Retry decided by type, never by message text. Ref: PY-EXC-003."""
+    return isinstance(exc, DomainError) and exc.retryable
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#domain_error_fields -->
+```python
+def domain_error_fields(exc: DomainError) -> dict[str, object]:
+    """Boundary conversion reads fields, not prose. Ref: PY-EXC-003."""
+    return {"code": exc.code, "retryable": exc.retryable, "entity_id": exc.entity_id}
 ```
 
 ---
@@ -129,4 +191,4 @@ class DomainError(Exception):
 
 ## 权威来源
 
-- [Python Standard Library — exceptions](https://docs.python.org/3/library/exceptions.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Standard Library — exceptions](https://docs.python.org/3/builtins/exceptions.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）

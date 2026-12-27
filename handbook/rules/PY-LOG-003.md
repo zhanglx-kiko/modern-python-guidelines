@@ -35,6 +35,12 @@ symbol = "level_for_outcome"
 description_zh = "level_for_outcome 按可行动性分：要人处理才 ERROR、自动恢复了 WARNING、正常节点 INFO。"
 description_en = "level_for_outcome grades by actionability: ERROR only when a human must act, WARNING when auto-recovered, INFO for normal milestones."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "diagnostic_level"
+description_zh = "DEBUG 只在显式开启时用，默认 INFO。"
+description_en = "DEBUG only when explicitly switched on."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "level_for_outcome_unsafe"
@@ -106,6 +112,13 @@ def level_for_outcome(*, recovered: bool, needs_human: bool) -> int:
     if recovered:
         return logging.WARNING
     return logging.INFO
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#diagnostic_level -->
+```python
+def diagnostic_level(*, debug_enabled: bool) -> int:
+    """DEBUG only when explicitly switched on. Ref: PY-LOG-003."""
+    return logging.DEBUG if debug_enabled else logging.INFO
 ```
 
 ---

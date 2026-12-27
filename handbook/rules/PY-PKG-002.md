@@ -35,16 +35,34 @@ symbol = "optional_feature_hint"
 description_zh = "optional_feature_hint 在可选依赖缺失时给出能照着做的安装提示，而不是甩一个裸 ImportError。"
 description_en = "optional_feature_hint gives an actionable install hint when an optional dependency is missing instead of a bare ImportError."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "load_optional_feature"
+description_zh = "可选依赖缺失时给安装提示，核心功能不受拖累。"
+description_en = "Import an optional dependency or explain how to get it."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "parse_config_with_stdlib"
+description_zh = "标准库够用就不引第三方。"
+description_en = "Standard library first: JSON needs no third-party parser."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "optional_feature_hint_unsafe"
 description_zh = "optional_feature_hint_unsafe 只回一个 error，用户根本不知道缺什么、装什么。"
 description_en = "optional_feature_hint_unsafe returns just 'error' — users learn neither what is missing nor what to install."
 
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "import_optional_unsafe"
+description_zh = "裸导入，缺包时只有一句看不懂的报错。"
+description_en = "Counterexample for PY-PKG-002: bare import, cryptic failure."
+
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_pkg_002_optional_dependency_hint"
-description_zh = "提示里带 install 和模块名能照着装，反例只回 error 两个字。"
+description_zh = "可选依赖缺失时报错带 extras 安装命令、核心功能照常工作，标准库够用就不引第三方；反例裸导入只剩看不懂的报错。"
 
 [[sources]]
 title = "Python Packaging User Guide — dependency specifiers"
@@ -91,6 +109,15 @@ def optional_feature_hint_unsafe(module_name: str) -> str:
     return "error"
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#import_optional_unsafe -->
+```python
+def import_optional_unsafe(module_name: str) -> object:
+    """Counterexample for PY-PKG-002: bare import, cryptic failure."""
+    import importlib
+
+    return importlib.import_module(module_name)
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +129,37 @@ def optional_feature_hint_unsafe(module_name: str) -> str:
 def optional_feature_hint(module_name: str) -> str:
     """Actionable hint when an optional dependency is missing. Ref: PY-PKG-002."""
     return f"install the extra providing {module_name} to enable this feature"
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#load_optional_feature -->
+```python
+def load_optional_feature(module_name: str, extra: str) -> ModuleType:
+    """Import an optional dependency or explain how to get it.
+
+    Ref: PY-PKG-002. The core package keeps working without the extra;
+    only the feature that needs it fails, and it fails with the
+    install command instead of a bare ``ModuleNotFoundError``.
+    """
+    try:
+        return importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            f"this feature needs the {extra!r} extra: "
+            f"install it with `pip install 'app[{extra}]'`"
+        ) from exc
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#parse_config_with_stdlib -->
+```python
+def parse_config_with_stdlib(raw: str) -> dict[str, object]:
+    """Standard library first: JSON needs no third-party parser.
+
+    Ref: PY-PKG-002.
+    """
+    data: object = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("config must be a JSON object")
+    return data
 ```
 
 ---
@@ -121,7 +179,7 @@ def optional_feature_hint(module_name: str) -> str:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_pkg_002_optional_dependency_hint`：提示里带 install 和模块名能照着装，反例只回 error 两个字。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_pkg_002_optional_dependency_hint`：可选依赖缺失时报错带 extras 安装命令、核心功能照常工作，标准库够用就不引第三方；反例裸导入只剩看不懂的报错。
 
 ---
 

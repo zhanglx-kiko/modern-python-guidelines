@@ -111,7 +111,7 @@
 ## 7. 权威来源
 
 - [Python 3.15 Standard Library — json & typing.Protocol](https://docs.python.org/3.15/library/typing.html#typing.Protocol)（`python-stdlib-docs`，核验日期：`2026-12-16`）
-- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/)（安全实践参考：提示词注入、不安全输出处理与过度代理风险，核验日期：`2026-12-16`）
+- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/projects/top-10-for-large-language-model-applications)（安全实践参考：提示词注入、不安全输出处理与过度代理风险，核验日期：`2026-12-16`）
 - 凌霄版补货单校验边界参考：[`examples/replenishment/importer.py`](../../examples/replenishment/importer.py)（`lingxiao-decision`，核验日期：`2026-12-16`）
 
 ---

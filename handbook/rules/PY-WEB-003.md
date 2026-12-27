@@ -35,16 +35,40 @@ symbol = "error_envelope"
 description_zh = "error_envelope 只回 code、安全的 message 和 request_id，内部细节留在服务端日志里靠关联 ID 对照。"
 description_en = "error_envelope returns only code, a safe message, and request_id; internals stay in server logs, linked by the correlation id."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "http_error"
+description_zh = "状态码表大类、code 表细分，不发明私有状态码。"
+description_en = "Status code for the class, ``code`` for the detail."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "validation_error_response"
+description_zh = "校验错误逐字段返回位置与原因。"
+description_en = "Per-field validation errors the client can point at."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "unknown_error_response"
+description_zh = "未知异常统一 500 兜底文案，细节只进服务端日志。"
+description_en = "Unknown failures get one generic 500 body."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "error_envelope_unsafe"
 description_zh = "error_envelope_unsafe 把异常类型和原文直接回给客户端，内网地址之类的细节全暴露了。"
 description_en = "error_envelope_unsafe echoes the exception type and text to the client, exposing details like internal addresses."
 
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "http_error_unsafe"
+description_zh = "发明 599 状态码，还把内部异常原文带出去。"
+description_en = "Counterexample for PY-WEB-003: invented status, internal text leaked."
+
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_web_003_error_envelope_is_safe"
-description_zh = "结构化错误体里只有 code/message/request_id，反例则把内网 IP 带进了响应。"
+description_zh = "结构化错误体只有 code/message/request_id，状态码与业务码分工、校验错误逐字段、未知异常 500 兜底；反例发明 599 还带出内网 IP。"
 
 [[sources]]
 title = "凌霄版工程约定"
@@ -91,6 +115,13 @@ def error_envelope_unsafe(exc: Exception) -> dict[str, str]:
     return {"error": f"{type(exc).__name__}: {exc}"}
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#http_error_unsafe -->
+```python
+def http_error_unsafe(kind: str, exc: Exception) -> tuple[int, dict[str, str]]:
+    """Counterexample for PY-WEB-003: invented status, internal text leaked."""
+    return 599, {"error": f"{kind}: {exc}"}
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +133,51 @@ def error_envelope_unsafe(exc: Exception) -> dict[str, str]:
 def error_envelope(code: str, message: str, request_id: str) -> dict[str, str]:
     """Build a safe structured error body. Ref: PY-WEB-003."""
     return {"code": code, "message": message, "request_id": request_id}
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#http_error -->
+```python
+def http_error(kind: str, request_id: str) -> tuple[int, dict[str, str]]:
+    """Status code for the class, ``code`` for the detail. Ref: PY-WEB-003."""
+    status = _ERROR_STATUS.get(kind)
+    if status is None:
+        raise ValueError(f"unknown error kind: {kind!r}")
+    messages = {
+        400: "请求不合法",
+        401: "未登录",
+        403: "无权访问",
+        404: "资源不存在",
+        409: "状态冲突",
+        422: "校验未通过",
+        500: "服务内部错误",
+    }
+    code = kind.upper()
+    return status, error_envelope(code, messages[status], request_id)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#validation_error_response -->
+```python
+def validation_error_response(
+    field_errors: dict[str, str], request_id: str
+) -> tuple[int, dict[str, object]]:
+    """Per-field validation errors the client can point at. Ref: PY-WEB-003."""
+    body: dict[str, object] = {
+        "code": "VALIDATION",
+        "message": "校验未通过",
+        "request_id": request_id,
+        "fields": dict(field_errors),
+    }
+    return 422, body
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#unknown_error_response -->
+```python
+def unknown_error_response(request_id: str) -> tuple[int, dict[str, str]]:
+    """Unknown failures get one generic 500 body. Ref: PY-WEB-003.
+
+    The exception itself belongs in the server log, not in here.
+    """
+    return http_error("internal", request_id)
 ```
 
 ---
@@ -121,7 +197,7 @@ def error_envelope(code: str, message: str, request_id: str) -> dict[str, str]:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_003_error_envelope_is_safe`：结构化错误体里只有 code/message/request_id，反例则把内网 IP 带进了响应。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_003_error_envelope_is_safe`：结构化错误体只有 code/message/request_id，状态码与业务码分工、校验错误逐字段、未知异常 500 兜底；反例发明 599 还带出内网 IP。
 
 ---
 

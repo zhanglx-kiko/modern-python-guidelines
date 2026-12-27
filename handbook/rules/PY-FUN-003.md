@@ -35,11 +35,23 @@ symbol = "discount_cents"
 description_zh = "discount_cents 只吃金额和 vip 标志算折扣，不看时钟不读文件，参数表一铺就测完。"
 description_en = "discount_cents takes amount and a vip flag only — no clock, no files — so a parameter table tests it fully."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "price_order_edge"
+description_zh = "IO 在边缘薄层，判断留在纯函数里。"
+description_en = "Thin IO edge around the pure pricing rule."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "discount_with_clock_unsafe"
 description_zh = "discount_with_clock_unsafe 把当前小时藏进折扣逻辑，同一输入上午下午结果不同，测试只能看运气。"
 description_en = "discount_with_clock_unsafe hides the current hour inside pricing, so the same input differs by time of day and tests depend on luck."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "price_order_mixed_unsafe"
+description_zh = "逻辑里偷看时钟还改入参，没法单测。"
+description_en = "Counterexample for PY-FUN-003: clock read and mutation inside logic."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -92,6 +104,16 @@ def discount_with_clock_unsafe(total_cents: int) -> int:
     return total_cents * 9 // 10 if hour < 12 else total_cents
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#price_order_mixed_unsafe -->
+```python
+def price_order_mixed_unsafe(totals: list[int]) -> int:
+    """Counterexample for PY-FUN-003: clock read and mutation inside logic."""
+    hour = time.localtime().tm_hour
+    total = totals[0] * 9 // 10 if hour < 12 else totals[0]
+    totals[0] = total
+    return total
+```
+
 ---
 
 ## 合规正例
@@ -103,6 +125,24 @@ def discount_with_clock_unsafe(total_cents: int) -> int:
 def discount_cents(total_cents: int, *, vip: bool) -> int:
     """Pure pricing decision, no IO. Ref: PY-FUN-003."""
     return total_cents * 9 // 10 if vip else total_cents
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#price_order_edge -->
+```python
+def price_order_edge(
+    read_total: Callable[[], int],
+    write_total: Callable[[int], None],
+    *,
+    vip: bool,
+) -> int:
+    """Thin IO edge around the pure pricing rule. Ref: PY-FUN-003.
+
+    Reading and writing happen here; the decision stays in
+    ``discount_cents`` where it can be tested without any IO.
+    """
+    total = discount_cents(read_total(), vip=vip)
+    write_total(total)
+    return total
 ```
 
 ---

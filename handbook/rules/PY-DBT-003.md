@@ -35,11 +35,23 @@ symbol = "fetch_names_batched"
 description_zh = "fetch_names_batched 用一次 IN 查询把一批 id 的名字全取回，再在内存里组装成 dict。"
 description_en = "fetch_names_batched fetches all names for a batch of ids in one IN query, then assembles a dict in memory."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "recent_users"
+description_zh = "只查所需列、带唯一稳定排序、行数有界。"
+description_en = "Only needed columns, stable order, bounded rows."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "fetch_names_n_plus_1_unsafe"
 description_zh = "fetch_names_n_plus_1_unsafe 在循环里逐个 id 查一条，id 越多往返越多，延迟随数据量线性涨。"
 description_en = "fetch_names_n_plus_1_unsafe queries once per id in a loop, so round trips and latency grow linearly with the batch."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "recent_users_unsafe"
+description_zh = "SELECT * 无排序无上限，大字段全拉回来再丢。"
+description_en = "Counterexample for PY-DBT-003: SELECT * with no order and no bound."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -98,6 +110,13 @@ def fetch_names_n_plus_1_unsafe(
     return result
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#recent_users_unsafe -->
+```python
+def recent_users_unsafe(conn: sqlite3.Connection) -> list[tuple[object, ...]]:
+    """Counterexample for PY-DBT-003: SELECT * with no order and no bound."""
+    return conn.execute("SELECT * FROM users").fetchall()
+```
+
 ---
 
 ## 合规正例
@@ -115,6 +134,18 @@ def fetch_names_batched(conn: sqlite3.Connection, ids: list[str]) -> dict[str, s
         f"SELECT id, name FROM users WHERE id IN ({marks})", ids
     ).fetchall()
     return {str(r[0]): str(r[1]) for r in rows}
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#recent_users -->
+```python
+def recent_users(conn: sqlite3.Connection, limit: int) -> list[tuple[str, str]]:
+    """Only needed columns, stable order, bounded rows. Ref: PY-DBT-003."""
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("limit must be a positive int")
+    rows = conn.execute(
+        "SELECT id, name FROM users ORDER BY created_at, id LIMIT ?", (limit,)
+    ).fetchall()
+    return [(str(r[0]), str(r[1])) for r in rows]
 ```
 
 ---

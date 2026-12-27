@@ -35,11 +35,29 @@ symbol = "find_user_name"
 description_zh = "find_user_name 把 user_id 用 ? 占位符绑进查询，输入里带引号也只当普通字符串比对。"
 description_en = "find_user_name binds user_id through a ? placeholder, so quotes in the input are compared as plain text."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "sorted_users"
+description_zh = "标识符只能从代码内白名单映射里选，外部输入选不了列名。"
+description_en = "Sort by a whitelisted identifier; values stay bound."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "search_users"
+description_zh = "动态条件只拼固定骨架，值仍然逐个绑定。"
+description_en = "Dynamic condition: fixed skeleton, value still bound."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "find_user_name_unsafe"
 description_zh = "find_user_name_unsafe 用 f-string 把 user_id 拼进 SQL，' OR '1'='1 这类输入能改掉语句语义。"
 description_en = "find_user_name_unsafe interpolates user_id with an f-string, letting input like ' OR '1'='1 change the statement's meaning."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "sorted_users_unsafe"
+description_zh = "把外部输入直接拼进 ORDER BY，标识符注入。"
+description_en = "Counterexample for PY-SEC-002: external input becomes an identifier."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -93,6 +111,14 @@ def find_user_name_unsafe(conn: sqlite3.Connection, user_id: str) -> str | None:
     return None if row is None else str(row[0])
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#sorted_users_unsafe -->
+```python
+def sorted_users_unsafe(conn: sqlite3.Connection, sort_key: str) -> list[str]:
+    """Counterexample for PY-SEC-002: external input becomes an identifier."""
+    rows = conn.execute(f"SELECT name FROM users ORDER BY {sort_key}").fetchall()
+    return [str(r[0]) for r in rows]
+```
+
 ---
 
 ## 合规正例
@@ -105,6 +131,35 @@ def find_user_name(conn: sqlite3.Connection, user_id: str) -> str | None:
     """Look up a user by id with a bound parameter. Ref: PY-SEC-002."""
     row = conn.execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchone()
     return None if row is None else str(row[0])
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#sorted_users -->
+```python
+def sorted_users(conn: sqlite3.Connection, sort_key: str) -> list[str]:
+    """Sort by a whitelisted identifier; values stay bound. Ref: PY-SEC-002.
+
+    Column names cannot be bound parameters, so the external key only
+    ever selects from a fixed mapping written in code.
+    """
+    columns = {"name": "name", "id": "id"}
+    column = columns.get(sort_key)
+    if column is None:
+        raise ValueError(f"unknown sort key: {sort_key!r}")
+    rows = conn.execute(f"SELECT name FROM users ORDER BY {column}").fetchall()
+    return [str(r[0]) for r in rows]
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#search_users -->
+```python
+def search_users(conn: sqlite3.Connection, name: str | None) -> list[str]:
+    """Dynamic condition: fixed skeleton, value still bound. Ref: PY-SEC-002."""
+    if name is None:
+        rows = conn.execute("SELECT name FROM users ORDER BY id").fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT name FROM users WHERE name = ? ORDER BY id", (name,)
+        ).fetchall()
+    return [str(r[0]) for r in rows]
 ```
 
 ---

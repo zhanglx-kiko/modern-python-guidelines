@@ -81,7 +81,7 @@ human_decision_zh = ["需要改变外部 schema、兼容字段或错误响应时
 ## 设计理由
 
 1. **`Any` 具有传染性盲区**：根据 Python Typing Specification，`Any` 是静态类型检查的“关闭开关”，一旦某个核心变量变成 `Any`，后续对它的属性访问、索引和传参都不会被 mypy/Pyright 拦住。
-2. **`object` 倒逼显式边界校验**：把 `payload: object = json.loads(...)` 写进边界函数后，类型检查器会强制要求先经过 `isinstance` / `type(...) is int` 等收窄步骤才能把结果传给内部强类型函数（与 [PY-TYP-001](./PY-TYP-001.md) 和 [PY-VAL-001](./PY-VAL-001.md) 形成闭环）。
+2. **`object` 倒逼显式边界校验**：把 `payload: object = json.loads(...)` 写进边界函数后，类型检查器会强制要求先经过 `isinstance` / `type(...) is int` 等收窄步骤才能把结果传给内部强类型函数（与 [PY-TYP-001](./PY-TYP-001.md) 和 [PY-VAL-001](./PY-VAL-001.md) 互相配合）。
 3. **为何定为【推荐】**：在对接无类型存量第三方库、编写极少数底层反射/泛型桥接器时，受控的局部 `Any` 仍有合理用途，关键是将其封锁在最外层适配边界，不让它渗透到领域核心。
 
 ---

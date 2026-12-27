@@ -35,11 +35,29 @@ symbol = "serialize_user_v1"
 description_zh = "serialize_user_v1 保留 id 和 name 又新增 display_name，老客户端读旧字段、新客户端用新字段互不影响。"
 description_en = "serialize_user_v1 keeps id and name while adding display_name, so old and new clients both work."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "bind_user_update"
+description_zh = "写入用字段白名单绑定，未知字段忽略，防批量赋值。"
+description_en = "Whitelist binding: unknown fields ignored, never assigned."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "read_user_response"
+description_zh = "客户端忽略响应里的未知字段，新旧版本能先后升级。"
+description_en = "Client side: ignore response fields it does not know."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "serialize_user_unsafe"
 description_zh = "serialize_user_unsafe 把 id 改名成 user_id，老客户端当场读不到字段，属于同版本内的破坏性变更。"
 description_en = "serialize_user_unsafe renames id to user_id, breaking old clients on the spot — a breaking change inside one version."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "bind_user_update_unsafe"
+description_zh = "请求体整体赋值，客户端编的 is_admin 直接生效。"
+description_en = "Counterexample for PY-WEB-004: whole body assigned, is_admin included."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +109,13 @@ def serialize_user_unsafe(user_id: str, name: str) -> dict[str, str]:
     return {"user_id": user_id, "name": name}
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#bind_user_update_unsafe -->
+```python
+def bind_user_update_unsafe(payload: dict[str, object]) -> dict[str, object]:
+    """Counterexample for PY-WEB-004: whole body assigned, is_admin included."""
+    return dict(payload)
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +127,25 @@ def serialize_user_unsafe(user_id: str, name: str) -> dict[str, str]:
 def serialize_user_v1(user_id: str, name: str) -> dict[str, str]:
     """Additive evolution: new fields join, old ones stay. Ref: PY-WEB-004."""
     return {"id": user_id, "name": name, "display_name": name}
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#bind_user_update -->
+```python
+def bind_user_update(payload: Mapping[str, object]) -> dict[str, object]:
+    """Whitelist binding: unknown fields ignored, never assigned.
+
+    Ref: PY-WEB-004. Copying the whole request body into a model is
+    how an ``is_admin`` field a client invents becomes real.
+    """
+    allowed = ("name", "display_name")
+    return {key: payload[key] for key in allowed if key in payload}
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#read_user_response -->
+```python
+def read_user_response(payload: Mapping[str, object]) -> tuple[str, str]:
+    """Client side: ignore response fields it does not know. Ref: PY-WEB-004."""
+    return str(payload["id"]), str(payload["name"])
 ```
 
 ---

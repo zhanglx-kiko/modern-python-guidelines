@@ -180,7 +180,20 @@ def route_task(root: Path, task: str, paths: tuple[str, ...] = ()) -> RouteResul
     """Route by bounded signal matching and stable priority ordering."""
     if not isinstance(task, str) or not all(isinstance(path, str) for path in paths):
         raise ValueError("task and paths must be strings")
+    if not task.strip():
+        raise ValueError("task description is empty; nothing to route")
     catalog = _load_catalog(root)
+    # An explicit rule ID that is not in the catalog is almost certainly a
+    # typo. Say so instead of silently returning only the baseline rules.
+    unknown = sorted(
+        {
+            match.upper()
+            for match in _RULE_ID_RE.findall(task.upper())
+            if match.upper() not in catalog
+        }
+    )
+    if unknown:
+        raise ValueError(f"unknown rule ID(s) in task: {', '.join(unknown)}")
     baseline, profiles = _load_profiles(root)
     declared = set(baseline)
     for profile in profiles.values():
@@ -240,9 +253,13 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = route_task(args.root.resolve(), args.task, tuple(args.paths))
+    except ValueError as exc:
+        # Our own messages name the problem (empty task, unknown rule ID,
+        # broken catalog) without echoing paths or task text.
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     except (
         OSError,
-        ValueError,
         TypeError,
         json.JSONDecodeError,
         tomllib.TOMLDecodeError,

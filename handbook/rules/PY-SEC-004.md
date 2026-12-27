@@ -35,11 +35,23 @@ symbol = "parse_settings_json"
 description_zh = "parse_settings_json 严格解析 JSON：拒 NaN/Infinity、重复键和溢出成无穷的数，结果只是纯数据、执行不了代码。"
 description_en = "parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "validate_settings_fields"
+description_zh = "解析完还要按契约校验字段类型与范围，不信任解析结果。"
+description_en = "Check parsed settings against the contract."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "parse_settings_pickle_unsafe"
 description_zh = "parse_settings_pickle_unsafe 直接 pickle.loads 外部字节，构造好的 __reduce__ 在解析当下就执行任意代码。"
 description_en = "parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "settings_fields_unchecked_unsafe"
+description_zh = "解析完直接信，端口是字符串也放行。"
+description_en = "Counterexample for PY-SEC-004: parsed JSON trusted as-is."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,13 @@ def parse_settings_pickle_unsafe(raw: bytes) -> object:
     return pickle.loads(raw)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#settings_fields_unchecked_unsafe -->
+```python
+def settings_fields_unchecked_unsafe(data: dict[str, object]) -> dict[str, object]:
+    """Counterexample for PY-SEC-004: parsed JSON trusted as-is."""
+    return data
+```
+
 ---
 
 ## 合规正例
@@ -137,6 +156,23 @@ def parse_settings_json(raw: bytes) -> dict[str, object]:
         if not isinstance(value, (str, int, float, bool, list, dict, type(None))):
             raise ValueError("settings values must be plain JSON data")
     return data
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#validate_settings_fields -->
+```python
+def validate_settings_fields(data: dict[str, object]) -> dict[str, object]:
+    """Check parsed settings against the contract. Ref: PY-SEC-004.
+
+    Parsing as strict JSON is only half the job; field types and ranges
+    are checked before anything trusts the values.
+    """
+    port = data.get("port")
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("port must be an int in 1..65535")
+    debug = data.get("debug", False)
+    if not isinstance(debug, bool):
+        raise ValueError("debug must be a bool")
+    return {"port": port, "debug": debug}
 ```
 
 ---

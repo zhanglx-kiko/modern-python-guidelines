@@ -1,9 +1,10 @@
 """CLI entry point for line-by-line replenishment JSON Lines import.
 
-Exit codes:
+Exit codes (same table as handbook chapter 17 / PY-CLI-001):
     0: Import succeeded with zero record-level errors (including empty input).
-    1: CLI usage error, file I/O failure, or UTF-8 decoding error.
-    2: Import completed, but one or more records failed validation.
+    2: CLI usage error (argparse's own default; kept as-is).
+    1: Runtime failure: file I/O failure or UTF-8 decoding error.
+    3: Import completed, but one or more records failed validation.
 
 Output encoding:
     Structured JSON is serialized with ``ensure_ascii=True`` (RFC 8259 ASCII-safe
@@ -26,6 +27,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m examples.replenishment",
         description="Import replenishment records from a UTF-8 JSON Lines file.",
+        epilog=(
+            "exit codes: 0 success, 2 usage error, 1 runtime failure "
+            "(unreadable file / bad UTF-8), 3 some records rejected"
+        ),
     )
     parser.add_argument(
         "input_file",
@@ -39,10 +44,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
-        code = exc.code
-        if code == 0:
-            return 0
-        return 1
+        # argparse already chose the code: 0 for --help, 2 for usage
+        # errors. Keep it; remapping 2 would blur usage vs runtime.
+        return exc.code if isinstance(exc.code, int) else 2
 
     try:
         report = import_replenishment_file(args.input_file)
@@ -63,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     print(serialized)
     if report.failed_count > 0:
-        return 2
+        return 3
     return 0
 
 

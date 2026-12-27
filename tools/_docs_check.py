@@ -837,7 +837,7 @@ def _verify_single_readme(
             )
         )
 
-    # 7. CLI Exit-Code contract table must declare exact codes [0, 1, 2]
+    # 7. CLI Exit-Code contract table must declare exact codes [0, 2, 1, 3]
     exit_heading = "CLI Exit-Code Contract" if is_english else "CLI 退出码契约"
     exit_body = _extract_section_body(text, exit_heading)
     if exit_body is None:
@@ -857,10 +857,10 @@ def _verify_single_readme(
                 )
             else:
                 parsed_codes.append(int(m.group(1)))
-        if parsed_codes != [0, 1, 2]:
+        if parsed_codes != [0, 2, 1, 3]:
             errors.append(
                 f"[Docs] {filename} CLI exit-code table codes {parsed_codes!r} "
-                "must equal [0, 1, 2]"
+                "must equal [0, 2, 1, 3]"
             )
 
     return errors

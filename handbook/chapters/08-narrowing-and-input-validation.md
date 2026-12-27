@@ -73,14 +73,14 @@
 
 ---
 
-## 4. 实战案例：补货单逐行导入的输入校验闭环
+## 4. 实战案例：补货单逐行导入的输入校验全过程
 
 本仓库的补货单逐行导入样板完整示范了 [PY-VAL-001](../rules/PY-VAL-001.md) 的落地方式：
 
 - **反例 1（仅依赖类型注解）**：[`fixtures/counterexamples/runtime_validation_gaps.py`](../../fixtures/counterexamples/runtime_validation_gaps.py) 中的 `parse_boxes_relying_on_annotation_only` 信任 `json.loads` 返回值，对 `"3"` 返回 `"33"`，对 `true` 返回 `2`。
 - **反例 2（仅用 `isinstance(value, int)`）**：同文件的 `parse_boxes_isinstance_int_only` 因 `bool` 继承自 `int`，将 `True` 静默当作 `1` 箱算出 `2` 件。
 - **合规实现**：[`examples/replenishment/importer.py`](../../examples/replenishment/importer.py) 通过 `parse_replenishment_line`、`validate_sku` 与 `validate_boxes` 隔离畸形 JSON、非标准常量、重复键、超长整数、孤立代理项、`bool`、零/负数、超业务上限（`1_000_000`）与缺失字段，为每条坏记录返回稳定错误码（如 `invalid_boxes`）而不中断后续合法行。
-- **真实数据与测试**：[`examples/data/mixed.jsonl`](../../examples/data/mixed.jsonl) 的 5 行混合数据在 CLI 下稳定产出 `succeeded_count = 2`、`failed_count = 3` 与退出码 `2`；[`tests/test_rule_py_val_001.py`](../../tests/test_rule_py_val_001.py) 与 [`tests/test_replenishment_importer.py`](../../tests/test_replenishment_importer.py) 覆盖全部正反边界。
+- **真实数据与测试**：[`examples/data/mixed.jsonl`](../../examples/data/mixed.jsonl) 的 5 行混合数据在 CLI 下稳定产出 `succeeded_count = 2`、`failed_count = 3` 与退出码 `3`；[`tests/test_rule_py_val_001.py`](../../tests/test_rule_py_val_001.py) 与 [`tests/test_replenishment_importer.py`](../../tests/test_replenishment_importer.py) 覆盖全部正反边界。
 
 ---
 
@@ -105,7 +105,7 @@
 
 ## 7. 权威来源
 
-- [Python 3.15 Standard Library — Built-in Types (`bool` & integer string conversion limit)](https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Built-in Types (`bool` & integer string conversion limit)](https://docs.python.org/3.15/builtins/stdtypes.html#boolean-type-bool)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — json](https://docs.python.org/3.15/library/json.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [PEP 742 — Narrowing types with TypeIs](https://peps.python.org/pep-0742/)（`pep`，Final，Python 3.13；取代 Withdrawn 的 [PEP 724](https://peps.python.org/pep-0724/)，核验日期：`2026-12-16`）
 - [Pydantic v2 Documentation — Strict Mode](https://docs.pydantic.dev/latest/concepts/strict_mode/)（`tool-docs`，核验日期：`2026-12-16`）

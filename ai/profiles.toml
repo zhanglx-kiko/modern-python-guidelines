@@ -6,35 +6,35 @@ baseline_rules = ["PY-SEC-001", "PY-VAL-001", "PY-TST-001"]
 
 [profiles.library]
 title_zh = "公共库或 SDK"
-signals = ["public API", "公共库", "client library", "Python library", "SDK", "py.typed", "pyproject.toml", "打包", "发布包", "PyPI", "exported", "public package", "published package", "开源库", "对外发布的包", "供其他项目引用", "wheel 包发布", "库的公共接口", "semantic versioning", "版本兼容承诺"]
+signals = ["public API", "公共库", "client library", "Python library", "SDK", "py.typed", "pyproject.toml", "打包", "发布包", "PyPI", "exported", "public package", "published package", "开源库", "对外发布的包", "供其他项目引用", "wheel 包发布", "库的公共接口", "semantic versioning", "版本兼容承诺", "给别人用的库", "供他人使用", "供外部使用", "给其他项目用", "其他项目会引用", "下游项目引用", "下游会用", "别人装上这个包", "pip 安装这个包", "对外提供给", "供其他团队使用", "第三方会用", "public library", "open source library", "used by other projects", "供外部调用", "别人引用这个包", "装上咱这个包"]
 focus_rules = ["PY-MOD-001", "PY-MOD-002", "PY-TYP-001", "PY-TYP-002", "PY-ARC-001", "PY-PKG-001", "PY-PKG-002", "PY-TYP-003"]
 verification = ["minimum_python", "import_side_effects", "public_api_contract", "clean_install", "compatibility_matrix"]
 stop_conditions = ["public contract or supported Python range is unclear", "a breaking change lacks an authorized compatibility decision"]
 
 [profiles.cli_batch]
 title_zh = "CLI 或批处理"
-signals = ["argparse", "console script", "command line", "command-line", "命令行", "CLI", "批处理", "JSONL", "导入工具", "exit code", "定时跑批", "cron 定时任务", "子命令工具", "批量导入导出", "Typer 框架", "终端工具程序"]
+signals = ["argparse", "console script", "command line", "command-line", "命令行", "CLI", "批处理", "JSONL", "导入工具", "exit code", "定时跑批", "cron 定时任务", "子命令工具", "批量导入导出", "Typer 框架", "终端工具程序", "定时任务", "定时脚本", "每天自动跑", "夜里自动跑", "每天凌晨跑", "自动跑的脚本", "跑批", "批处理脚本", "导入脚本", "导出工具", "在终端执行", "终端里运行", "shell 里运行", "命令行工具", "每晚跑一次", "定时执行脚本", "scheduled job", "nightly job", "batch job"]
 focus_rules = ["PY-VAL-001", "PY-FIO-001", "PY-EXC-001", "PY-EXC-002", "PY-RES-001", "PY-PKG-001", "PY-CLI-001", "PY-CLI-002", "PY-LOG-001"]
 verification = ["invalid_input", "partial_success", "exit_code", "repeat_execution", "interrupted_recovery"]
 stop_conditions = ["input ownership or partial-failure semantics are undefined", "the requested command would mutate real data without explicit authorization"]
 
 [profiles.web_service]
 title_zh = "Web 服务或 HTTP API"
-signals = ["FastAPI", "Django", "Flask", "ASGI", "WSGI", "HTTP API", "Web 服务", "HTTP 接口", "PATCH 接口", "API 端点", "If-Match", "Web 路由", "API 路由", "REST API", "REST 接口", "后端接口服务", "uvicorn 部署", "接口给前端调用", "后端服务接口"]
+signals = ["FastAPI", "Django", "Flask", "ASGI", "WSGI", "HTTP API", "Web 服务", "HTTP 接口", "PATCH 接口", "API 端点", "If-Match", "Web 路由", "API 路由", "REST API", "REST 接口", "后端接口服务", "uvicorn 部署", "接口给前端调用", "后端服务接口", "endpoint", "endpoints", "后端服务", "后端代码", "后端接口", "网站后端", "网站接口", "接口请求", "接口返回", "接口报错", "接口超时", "接口响应", "新增接口", "接口地址", "登录接口", "页面请求", "页面打不开", "页面加载", "页面报错", "页面上提交", "网页请求", "网页提交", "前端调用", "前端请求", "浏览器请求", "处理请求", "收到请求", "用户请求", "服务端接口", "web 接口", "http 请求处理", "请求处理", "给前端用的接口", "前端调接口"]
 focus_rules = ["PY-VAL-001", "PY-SEC-001", "PY-NET-001", "PY-DBT-001", "PY-DBT-002", "PY-ASY-001", "PY-ASY-002", "PY-WEB-001", "PY-WEB-002", "PY-WEB-003", "PY-WEB-004", "PY-SEC-002", "PY-LOG-002"]
 verification = ["authentication_authorization", "status_codes", "timeout_budget", "concurrency", "persisted_state", "redacted_error"]
 stop_conditions = ["authentication, authorization, or tenant ownership is not authoritative", "an external write timed out without a reconciliation path", "a migration or rollback can cause irreversible data loss"]
 
 [profiles.data_processing]
 title_zh = "数据处理或数据工程"
-signals = ["ETL", "pipeline", "pipelines/", "数据处理", "数据管道", "pandas", "CSV", "JSONL", "流式处理", "warehouse", "销售明细", "明细汇总", "分组汇总", "按日汇总", "报表汇总", "数据汇总", "数据清洗转换", "openpyxl 处理", "数据报表生成", "批量处理数据文件"]
+signals = ["ETL", "pipeline", "pipelines/", "数据处理", "数据管道", "pandas", "CSV", "JSONL", "流式处理", "warehouse", "销售明细", "明细汇总", "分组汇总", "按日汇总", "报表汇总", "数据汇总", "数据清洗转换", "openpyxl 处理", "数据报表生成", "批量处理数据文件", "数据清洗", "数据统计", "统计报表", "报表汇总数据", "明细数据", "汇总数据", "表格数据", "处理表格", "导入表格", "导出表格", "导出名单", "大批量数据", "海量数据", "数据量很大", "全量数据", "历史数据迁移", "数据迁移", "每日对账", "对账数据", "excel 导入", "excel 导出", "spreadsheet import", "data export job", "批量导出数据", "数据去重汇总"]
 focus_rules = ["PY-ITR-001", "PY-MEM-001", "PY-FIO-001", "PY-VAL-001", "PY-DBT-001", "PY-DBT-002", "PY-RES-001", "PY-DBT-003", "PY-DBT-005", "PY-FIO-002"]
 verification = ["large_input", "slow_consumer", "memory_bound", "duplicate_input", "transaction_rollback", "independent_state_check"]
 stop_conditions = ["the authoritative source or deduplication key is unclear", "a retry can duplicate an external side effect", "the required recovery state cannot be independently checked"]
 
 [profiles.ai_application]
 title_zh = "AI 应用或模型驱动流程"
-signals = ["LLM", "大语言模型", "RAG", "模型输出", "模型驱动", "prompt", "提示词", "embedding", "智能体", "tool call", "AI 应用", "流式输出", "模型流", "取消生成", "流式生成", "streaming response", "token stream", "聊天机器人", "逐字输出", "问答机器人", "调用大模型", "AI 对话应用"]
+signals = ["LLM", "大语言模型", "RAG", "模型输出", "模型驱动", "prompt", "提示词", "embedding", "智能体", "tool call", "AI 应用", "流式输出", "模型流", "取消生成", "流式生成", "streaming response", "token stream", "聊天机器人", "逐字输出", "问答机器人", "调用大模型", "AI 对话应用", "大模型", "语言模型", "智能助手", "ai 助手", "人工智能", "智能客服", "智能问答", "对话机器人", "知识库问答", "向量检索", "向量数据库", "文本生成", "生成文本", "语音识别", "图像识别", "chat completion", "ai chatbot", "llm 应用", "调用模型接口", "模型接口调用"]
 focus_rules = ["PY-LLM-001", "PY-VAL-001", "PY-TYP-002", "PY-SEC-001", "PY-NET-001", "PY-DBT-001", "PY-WEB-001", "PY-LLM-002", "PY-ASY-003", "PY-LOG-002"]
 verification = ["candidate_conservation", "schema_validation", "authority_check", "permission_recheck", "human_confirmation", "write_before_effect"]
 stop_conditions = ["model output would directly trigger a high-risk side effect", "approval identity or current permission cannot be rechecked", "the model result is used as the expected value for its own validation"]

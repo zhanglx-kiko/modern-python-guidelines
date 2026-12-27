@@ -176,3 +176,36 @@ def test_profile_signals_cover_previously_missed_scenarios() -> None:
     assert "PY-OBJ-002" in null_patch.rules
     unrelated = route.route_task(REPO_ROOT, "调整按钮颜色", ("ui/theme.py",))
     assert unrelated.profiles == ()
+
+
+def test_empty_task_and_unknown_rule_id_are_not_silently_routed() -> None:
+    route = _router_module()
+    for task in ("", "   ", "\n\t"):
+        try:
+            route.route_task(REPO_ROOT, task)
+        except ValueError as exc:
+            assert "empty" in str(exc)
+        else:  # pragma: no cover - failure message only
+            raise AssertionError(f"empty task routed silently: {task!r}")
+    for task in ("按 PY-XXX-999 修", "see py-fun-999 for details"):
+        try:
+            route.route_task(REPO_ROOT, task)
+        except ValueError as exc:
+            assert "unknown rule ID" in str(exc)
+        else:  # pragma: no cover - failure message only
+            raise AssertionError(f"unknown rule ID routed silently: {task!r}")
+    known = route.route_task(REPO_ROOT, "按 PY-FUN-001 修默认列表", ("basket.py",))
+    assert "PY-FUN-001" in known.rules
+
+
+def test_route_and_rule_cli_report_bad_input_on_stderr() -> None:
+    for argv, needle in (
+        (["ai/route.py", "--root", ".", ""], "empty"),
+        (["ai/route.py", "--root", ".", "按 PY-XXX-999 修"], "PY-XXX-999"),
+        (["ai/rule.py", "--root", ".", "PY-FUN-999"], "unknown rule ID"),
+        (["ai/rule.py", "--root", ".", ""], "invalid rule ID"),
+    ):
+        completed = run_utf8_subprocess([sys.executable, "-B", *argv], cwd=REPO_ROOT)
+        assert completed.returncode == 2, argv
+        assert needle in completed.stderr, argv
+        assert completed.stdout == "", argv

@@ -85,7 +85,7 @@ note_zh = "PEP 8 明确要求与 `None` 比较始终使用 `is` 或 `is not`，�
 
 [[sources]]
 title = "Python 3.15 Standard Library — Truth Value Testing"
-url = "https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing"
+url = "https://docs.python.org/3.15/builtins/stdtypes.html#truth-value-testing"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "明确 `None`、`0`、`0.0`、`\"\"` 与空容器在布尔上下文中均为假值。"
@@ -206,5 +206,5 @@ def resolve_patch_value(
 ## 权威来源
 
 - [PEP 8 — Programming Recommendations](https://peps.python.org/pep-0008/#programming-recommendations)（`pep`，Active，核验日期：`2026-12-16`）
-- [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/builtins/stdtypes.html#truth-value-testing)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Ruff Rule E711](https://docs.astral.sh/ruff/rules/none-comparison/)（`tool-docs`，核验日期：`2026-12-16`）

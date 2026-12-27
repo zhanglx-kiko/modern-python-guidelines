@@ -253,7 +253,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_with_deadline`) — fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`nested_deadline_budget`) — Inner budgets must fit inside the outer one.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`fetch_no_deadline_unsafe`) — fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`inner_budget_unsafe`) — Counterexample for PY-ASY-003: each inner gets the whole budget.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_asy_003_timeout_distinguished`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -279,7 +281,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`cli_exit_code`) — cli_exit_code splits outcomes into 0 success, 1 runtime failure, 2 usage error, so callers know what to do next.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`emit_batch_results`) — Results to stdout, per-item failures to stderr.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`cli_exit_code_unsafe`) — cli_exit_code_unsafe always returns 0, so scripts believe everything succeeded and failures vanish.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`emit_batch_results_unsafe`) — Counterexample for PY-CLI-001: failures mixed into stdout, exit 0.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cli_001_exit_code_classes`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -305,7 +309,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_positive_int`) — parse_positive_int plugs into argparse as a type callable, rejecting zero and negatives at entry with a clear expectation.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`build_cli_parser`) — Entry-point validation declared, not hand-rolled.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`plan_dangerous_action`) — Preview by default; execute only on explicit confirm.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`parse_positive_int_unsafe`) — parse_positive_int_unsafe only calls int(), letting 0 and negatives through to fail later inside the logic.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`plan_dangerous_action_unsafe`) — Counterexample for PY-CLI-002: overwrites without asking anyone.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cli_002_argument_validation`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -444,7 +451,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`make_bounded_queue`) — make_bounded_queue requires a positive maxsize and rejects 0-as-unbounded, so producers feel backpressure.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`BoundedWorkQueue`) — Bounded queue with a stated full/close policy.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`make_unbounded_queue_unsafe`) — make_unbounded_queue_unsafe uses the default unbounded queue; under overload work piles up until slow becomes OOM.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`DroppingQueueUnsafe`) — Counterexample for PY-CON-002: shutdown drops accepted work.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_con_002_bounded_queue`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -564,7 +573,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_names_batched`) — fetch_names_batched fetches all names for a batch of ids in one IN query, then assembles a dict in memory.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`recent_users`) — Only needed columns, stable order, bounded rows.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`fetch_names_n_plus_1_unsafe`) — fetch_names_n_plus_1_unsafe queries once per id in a loop, so round trips and latency grow linearly with the batch.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`recent_users_unsafe`) — Counterexample for PY-DBT-003: SELECT * with no order and no bound.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_003_batched_fetch`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -590,7 +601,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`migration_plan`) — migration_plan splits a rename into add column, backfill with dual-write, switch reads, then drop the old column, with a failure stop point.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`apply_migration_steps`) — Idempotent migration runner with a version record.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`migration_plan_unsafe`) — migration_plan_unsafe renames in place in the same release as new code, so old instances break during rolling deploy.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`rerun_migration_unsafe`) — Counterexample for PY-DBT-004: every step re-runs, record or not.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_004_expand_contract_order`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -616,7 +629,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ttl_with_jitter`) — ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`BoundedTtlCache`) — Capacity-bounded cache with negative caching.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`ttl_fixed_unsafe`) — ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`UnboundedCacheUnsafe`) — Counterexample for PY-DBT-005: no expiry, no capacity, no negative TTL.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_005_ttl_jitter_spreads_expiry`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -650,7 +665,7 @@
 
 **Authoritative Sources & Engineering Decisions**:
 - [Python 3.15 Language Reference — The `raise` statement (Exception Chaining)](https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement) (`python-language-reference`, verified `2026-12-16`)
-- [Python 3.15 Standard Library — Built-in Exceptions (Exception context)](https://docs.python.org/3.15/library/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Exceptions (Exception context)](https://docs.python.org/3.15/builtins/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Explicit Exception Chaining Adjudication](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
 - [PEP 409 — Suppressing exception context](https://peps.python.org/pep-0409/) (`pep`, verified `2026-12-18`)
 - [PEP 415 — Implement context suppression with exception attributes](https://peps.python.org/pep-0415/) (`pep`, verified `2026-12-18`)
@@ -683,7 +698,7 @@
 
 **Authoritative Sources & Engineering Decisions**:
 - [PEP 8 — Programming Recommendations (Bare except)](https://peps.python.org/pep-0008/#programming-recommendations) (`pep`, verified `2026-12-16`)
-- [Python 3.15 Standard Library — Built-in Exceptions Hierarchy](https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Exceptions Hierarchy](https://docs.python.org/3.15/builtins/exceptions.html#exception-hierarchy) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule E722 — bare-except](https://docs.astral.sh/ruff/rules/bare-except/) (`tool-docs`, verified `2026-12-16`)
 
 ### PY-EXC-003 — Domain Exceptions Form a Hierarchy: One Base to Catch, Subtypes for Retryability
@@ -706,11 +721,15 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`DomainError`) — DomainError is the catch-all base; TransientError marks itself retryable with a code, so callers branch on fields, not message text.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`PermanentError`) — Retrying will not help (validation, permission).
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`should_retry`) — Retry decided by type, never by message text.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`domain_error_fields`) — Boundary conversion reads fields, not prose.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`raise_bare_unsafe`) — raise_bare_unsafe raises a bare RuntimeError saying 'something failed', leaving callers unable to decide on retries.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`should_retry_unsafe`) — Counterexample for PY-EXC-003: retry decided by matching prose.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_exc_003_exception_hierarchy`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Standard Library — exceptions](https://docs.python.org/3/library/exceptions.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Standard Library — exceptions](https://docs.python.org/3/builtins/exceptions.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-FIO-001 — Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors="ignore"`
 
@@ -860,7 +879,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`discount_cents`) — discount_cents takes amount and a vip flag only — no clock, no files — so a parameter table tests it fully.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`price_order_edge`) — Thin IO edge around the pure pricing rule.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`discount_with_clock_unsafe`) — discount_with_clock_unsafe hides the current hour inside pricing, so the same input differs by time of day and tests depend on luck.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`price_order_mixed_unsafe`) — Counterexample for PY-FUN-003: clock read and mutation inside logic.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_fun_003_pure_logic`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -893,7 +914,7 @@
 - Test: [`tests/test_rule_py_itr_001.py`](../tests/test_rule_py_itr_001.py) (`test_compliant_single_pass_handles_empty_and_blank_iterators`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python 3.15 Standard Library — Built-in Types (Iterator Types)](https://docs.python.org/3.15/library/stdtypes.html#iterator-types) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Types (Iterator Types)](https://docs.python.org/3.15/builtins/stdtypes.html#iterator-types) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Python 3.11 Standard Library — collections.abc (Iterable vs Iterator vs Sequence)](https://docs.python.org/3.11/library/collections.abc.html) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Single-Pass vs Bounded Materialization vs Replay](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
 
@@ -917,6 +938,7 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`iter_lines_closing`) — iter_lines_closing propagates close to the inner iterator in a finally block, so early stops still release resources.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`managed_lines`) — ``closing`` wrapper: break still closes the source.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`iter_lines_unclosed_unsafe`) — iter_lines_unclosed_unsafe yields without closing; after an early break the inner resource dangles until GC.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_itr_002_generator_closing`)
 
@@ -950,7 +972,7 @@
 - Test: [`tests/test_order_workflow.py`](../tests/test_order_workflow.py) (`test_confirm_only_reviewed_candidates_in_current_scope`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) (`style-guide`, verified `2026-12-16`)
+- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/projects/top-10-for-large-language-model-applications) (`style-guide`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — AI Output Validation & Count Conservation](../examples/patterns/data_and_ai.py) (`lingxiao-decision`, verified `2026-12-16`)
 
 ### PY-LLM-002 — Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set
@@ -973,7 +995,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`PromptVersion`) — PromptVersion freezes prompt, model name, temperature, and version in one immutable object, so changes go through review.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`prompt_eval_gate`) — A prompt/model change ships only if evals hold up.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`prompt_request_log_fields`) — What each request records so it can be traced.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`prompt_config_unsafe`) — prompt_config_unsafe keeps the prompt in a loose dict with model 'latest', so a provider update silently changes production behavior.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`promote_prompt_unsafe`) — Counterexample for PY-LLM-002: ships without looking at evals.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_llm_002_prompt_versioning`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -999,7 +1024,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`log_order_done`) — log_order_done keeps the message as 'order completed' and puts order_id/duration_ms in extra fields for search and aggregation.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`bind_request_id`) — Attach a correlation id once, not per log line.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`log_order_template`) — Template + lazy args, not a pre-built string.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`log_order_done_unsafe`) — log_order_done_unsafe pre-formats the order id into the string — wasted work when disabled, and only full-text search afterwards.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`log_prefixed_unsafe`) — Counterexample for PY-LOG-001: hand-written prefix, pre-built string.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_001_template_keeps_fields`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1025,7 +1053,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`mask_secret`) — mask_secret keeps only the length (*** plus length) — enough to locate, with no fragment of the original in the log.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`log_failure_once`) — Log at the handling boundary, with stack, secret masked.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`describe_secret_unsafe`) — describe_secret_unsafe formats the raw token into the string; once logged, the secret is copied to everyone with log access.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`log_failure_unsafe`) — Counterexample for PY-LOG-002: no stack, secret in plain text.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_002_masking_hides_secret`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1051,6 +1081,7 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`level_for_outcome`) — level_for_outcome grades by actionability: ERROR only when a human must act, WARNING when auto-recovered, INFO for normal milestones.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`diagnostic_level`) — DEBUG only when explicitly switched on.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`level_for_outcome_unsafe`) — level_for_outcome_unsafe returns ERROR for everything, so alerts drown in noise until nobody looks.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_003_levels_by_actionability`)
 
@@ -1164,7 +1195,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`shared_status_label`) — shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`OrderService`) — Dependency inverted: the notifier is injected.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_local_import_unsafe`) — status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`OrderServiceHardwiredUnsafe`) — Counterexample for PY-MOD-003: concrete dependency built inside.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_mod_003_shared_helper`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1219,7 +1252,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`can_checkout`) — can_checkout reads as a predicate, is_active is obviously boolean, and item_count says it is a count.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`index_users_by_id`) — Plural collection in, ``name_by_id`` mapping out.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`checkout_flag_unsafe`) — checkout_flag_unsafe uses the negated not_disabled; negating it again in a condition makes a double negative nobody parses at a glance.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`get_user_unsafe`) — Counterexample for PY-NAM-002: a 'get' that mutates its input.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_nam_002_boolean_naming`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1278,7 +1313,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ClientPoolConfig`) — ClientPoolConfig makes max_connections an explicit positive bound instead of an unmanaged default.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`SharedHttpClient`) — One client reused for the application's life.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`PoolExhaustedError`) — Pool is full and the configured policy is to error.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`pool_config_unbounded_unsafe`) — pool_config_unbounded_unsafe leaves the pool bound unset — effectively unbounded, so a slow downstream piles up connections.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`new_client_per_request_unsafe`) — Counterexample for PY-NET-002: fresh client (and handshake) per call.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_net_002_pool_limits`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1375,7 +1413,7 @@
 
 **Authoritative Sources & Engineering Decisions**:
 - [PEP 8 — Programming Recommendations (Comparisons to singletons like None)](https://peps.python.org/pep-0008/#programming-recommendations) (`pep`, verified `2026-12-16`)
-- [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/builtins/stdtypes.html#truth-value-testing) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule E711 — none-comparison](https://docs.astral.sh/ruff/rules/none-comparison/) (`tool-docs`, verified `2026-12-16`)
 
 ### PY-OBJ-003 — Keep __eq__ and __hash__ Consistent; Be Careful Putting Mutable Objects in Sets
@@ -1424,7 +1462,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`time_call`) — time_call runs the callable repeatedly with perf_counter and keeps the best time, giving comparable before/after numbers.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`compare_before_after`) — Same input, same result, then compare timings.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`sum_squares_slow_unsafe`) — sum_squares_slow_unsafe is an unmeasured quadratic loop — optimizing by feel easily targets the wrong place.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`claim_speedup_unsafe`) — Counterexample for PY-PER-001: speedup claimed, nothing measured.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_per_001_measurement_harness`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1450,7 +1490,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`insert_users_batched`) — insert_users_batched writes a batch of users with one executemany, collapsing N round trips into one.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`insert_users_chunked`) — Batch writes in capped chunks; returns chunk count.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`insert_users_one_by_one_unsafe`) — insert_users_one_by_one_unsafe executes row by row in a loop, stacking round-trip latency as rows grow.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`insert_users_unbounded_batch_unsafe`) — Counterexample for PY-PER-002: one giant batch, no chunk cap.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_per_002_batched_insert`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1507,7 +1549,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`optional_feature_hint`) — optional_feature_hint gives an actionable install hint when an optional dependency is missing instead of a bare ImportError.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`load_optional_feature`) — Import an optional dependency or explain how to get it.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_config_with_stdlib`) — Standard library first: JSON needs no third-party parser.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`optional_feature_hint_unsafe`) — optional_feature_hint_unsafe returns just 'error' — users learn neither what is missing nor what to install.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`import_optional_unsafe`) — Counterexample for PY-PKG-002: bare import, cryptic failure.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_pkg_002_optional_dependency_hint`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1564,7 +1609,7 @@
 - Test: [`tests/test_stage3_security_web_data_ai.py`](../tests/test_stage3_security_web_data_ai.py) (`test_py_sec_001_a2_config_redaction_and_from_none_boundary`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python 3.15 Standard Library — Built-in Exceptions (`__suppress_context__` & Exception context)](https://docs.python.org/3.15/library/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 Standard Library — Built-in Exceptions (`__suppress_context__` & Exception context)](https://docs.python.org/3.15/builtins/exceptions.html#exception-context) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Python 3.15 Standard Library — dataclasses (`field(repr=False)`)](https://docs.python.org/3.15/library/dataclasses.html#dataclasses.field) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Config Redaction & Fail-Fast Boundary](../examples/patterns/security_and_web.py) (`lingxiao-decision`, verified `2026-12-16`)
 
@@ -1588,7 +1633,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`find_user_name`) — find_user_name binds user_id through a ? placeholder, so quotes in the input are compared as plain text.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`sorted_users`) — Sort by a whitelisted identifier; values stay bound.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`search_users`) — Dynamic condition: fixed skeleton, value still bound.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`find_user_name_unsafe`) — find_user_name_unsafe interpolates user_id with an f-string, letting input like ' OR '1'='1 change the statement's meaning.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`sorted_users_unsafe`) — Counterexample for PY-SEC-002: external input becomes an identifier.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_002_parameterized_query_blocks_injection`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1614,7 +1662,11 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`build_echo_argv`) — build_echo_argv returns an argv list where the message stays one argument; semicolons and pipes are never re-parsed by a shell.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`argv_for_tool`) — Allowlisted tool + ``--`` before external input.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`run_echo_safely`) — Run a subprocess with timeout, captured output, minimal env.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`build_echo_command_unsafe`) — build_echo_command_unsafe formats the message into an echo command string, turning input into part of the command.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`argv_for_tool_unsafe`) — Counterexample for PY-SEC-003: any tool, value read as options.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`argv_with_secret_unsafe`) — Counterexample for PY-SEC-003: secret visible in the process list.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_003_argv_keeps_input_as_data`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1640,7 +1692,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_settings_json`) — parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validate_settings_fields`) — Check parsed settings against the contract.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`parse_settings_pickle_unsafe`) — parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`settings_fields_unchecked_unsafe`) — Counterexample for PY-SEC-004: parsed JSON trusted as-is.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_004_json_parsing_rejects_code_payload`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1808,7 +1862,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fresh_cart`) — fresh_cart returns a new list each call, so every test owns its state and cannot pollute others.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`isolated_env`) — Set an env var for one test and restore it after.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`shared_cart_unsafe`) — shared_cart_unsafe returns a module-level shared list, so leftovers from one test leak into the next.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`set_env_unsafe`) — Counterexample for PY-TST-002: env change leaks into later tests.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_002_independent_state`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1952,7 +2008,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`status_label`) — status_label takes Literal[open, paid, shipped], so a misspelled status fails type checking instead of runtime.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`greeting_for_user`) — NewType keeps user and order ids apart statically.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_unsafe`) — status_label_unsafe accepts any string, so a typo like paied silently falls into the unknown branch.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`greeting_for_id_unsafe`) — Counterexample for PY-TYP-003: order id passes where user id belongs.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_typ_003_literal_status`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1994,7 +2052,7 @@
 **Authoritative Sources & Engineering Decisions**:
 - [Python 3.11 Standard Library — Built-in Functions (`bool` subclasses `int`)](https://docs.python.org/3.11/library/functions.html#bool) (`python-stdlib-docs`, verified `2026-12-15`)
 - [Python 3.11 Standard Library — Numeric Types (`int`, `float`, `complex`) & Integer String Conversion Limit](https://docs.python.org/3.11/library/stdtypes.html#numeric-types-int-float-complex) (`python-stdlib-docs`, verified `2026-12-15`)
-- [Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)](https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool) (`python-stdlib-docs`, verified `2026-12-15`)
+- [Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)](https://docs.python.org/3.15/builtins/stdtypes.html#boolean-type-bool) (`python-stdlib-docs`, verified `2026-12-15`)
 - [Python 3.15 Library Reference — typing (runtime does not enforce annotations)](https://docs.python.org/3.15/library/typing.html) (`python-stdlib-docs`, verified `2026-12-15`)
 - [Python 3.15 Standard Library — json (parse_constant, object_pairs_hook, allow_nan)](https://docs.python.org/3.15/library/json.html) (`python-stdlib-docs`, verified `2026-12-15`)
 - [Lingxiao Edition Engineering Decision — Replenishment Importer Input Contract](../examples/replenishment/importer.py) (`lingxiao-decision`, verified `2026-12-15`)
@@ -2019,7 +2077,9 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validate_rows`) — validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`apply_single_command`) — Single command: fail fast, nothing half-applied.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`validate_rows_unsafe`) — validate_rows_unsafe returns at the first bad row, forcing users into fix-one-reimport-one cycles.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`apply_single_command_unsafe`) — Counterexample for PY-VAL-002: state touched before validation.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_val_002_aggregate_errors`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -2100,7 +2160,11 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`error_envelope`) — error_envelope returns only code, a safe message, and request_id; internals stay in server logs, linked by the correlation id.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`http_error`) — Status code for the class, ``code`` for the detail.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validation_error_response`) — Per-field validation errors the client can point at.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`unknown_error_response`) — Unknown failures get one generic 500 body.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`error_envelope_unsafe`) — error_envelope_unsafe echoes the exception type and text to the client, exposing details like internal addresses.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`http_error_unsafe`) — Counterexample for PY-WEB-003: invented status, internal text leaked.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_web_003_error_envelope_is_safe`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -2126,7 +2190,10 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`serialize_user_v1`) — serialize_user_v1 keeps id and name while adding display_name, so old and new clients both work.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`bind_user_update`) — Whitelist binding: unknown fields ignored, never assigned.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`read_user_response`) — Client side: ignore response fields it does not know.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`serialize_user_unsafe`) — serialize_user_unsafe renames id to user_id, breaking old clients on the spot — a breaking change inside one version.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`bind_user_update_unsafe`) — Counterexample for PY-WEB-004: whole body assigned, is_admin included.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_web_004_additive_fields_keep_compatibility`)
 
 **Authoritative Sources & Engineering Decisions**:

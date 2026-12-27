@@ -116,7 +116,7 @@ SKU 反例使用 `== None`，Ruff 报 `E711`。测试传入重载 `__eq__` 的�
 
 - [Python 3.15 Language Reference — Data model (Objects, values and types)](https://docs.python.org/3.15/reference/datamodel.html#objects-values-and-types)（`python-language-reference`，核验日期：`2026-12-16`）
 - [Python 3.11 Standard Library — copy (Shallow and deep copy operations)](https://docs.python.org/3.11/library/copy.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
-- [Python 3.15 Standard Library — Built-in Types (Truth Value Testing & Comparisons)](https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Built-in Types (Truth Value Testing & Comparisons)](https://docs.python.org/3.15/builtins/stdtypes.html#truth-value-testing)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 
 ---
 

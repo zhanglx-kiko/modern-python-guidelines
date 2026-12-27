@@ -74,7 +74,7 @@ note_zh = "PEP 8 明确建议捕获具体异常并避免裸 `except:` 掩盖 `Sy
 
 [[sources]]
 title = "Python 3.15 Standard Library — Built-in Exceptions Hierarchy"
-url = "https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy"
+url = "https://docs.python.org/3.15/builtins/exceptions.html#exception-hierarchy"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "`KeyboardInterrupt`、`SystemExit` 与 `asyncio.CancelledError` 均直接继承自 `BaseException` 而非 `Exception`。"
@@ -184,5 +184,5 @@ def parse_box_count_safe_errors(raw: str) -> int | None:
 ## 权威来源
 
 - [PEP 8 — Programming Recommendations](https://peps.python.org/pep-0008/#programming-recommendations)（`pep`，Active，核验日期：`2026-12-16`）
-- [Python 3.15 Standard Library — Exception Hierarchy](https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Exception Hierarchy](https://docs.python.org/3.15/builtins/exceptions.html#exception-hierarchy)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Ruff Rule E722](https://docs.astral.sh/ruff/rules/bare-except/)（`tool-docs`，核验日期：`2026-12-16`）

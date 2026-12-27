@@ -81,7 +81,7 @@ note_zh = "官方语言参考定义 `raise ... from exc` 设置 `__cause__` 与 
 
 [[sources]]
 title = "Python 3.15 Standard Library — Built-in Exceptions (Exception context)"
-url = "https://docs.python.org/3.15/library/exceptions.html#exception-context"
+url = "https://docs.python.org/3.15/builtins/exceptions.html#exception-context"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "官方说明隐式异常链（`__context__`）仅表示在处理一个异常期间抛出了另一个异常；显式裁决 `from exc` / `from None` 属于凌霄版工程约定。"

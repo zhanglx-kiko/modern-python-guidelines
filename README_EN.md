@@ -243,8 +243,9 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
 | Exit Code | Meaning |
 | --- | --- |
 | `0` | All records valid (including empty files or blank-lines-only input) |
-| `1` | CLI argument error, missing/unreadable file, or UTF-8 decoding failure |
-| `2` | Import completed, but one or more records failed validation |
+| `2` | CLI argument (usage) error |
+| `1` | Missing/unreadable file, or UTF-8 decoding failure |
+| `3` | Import completed, but one or more records failed validation |
 
 ---
 
@@ -262,7 +263,7 @@ CLI stdout emits standard ASCII-safe JSON (`ensure_ascii=True`, `allow_nan=False
   - `wrong_argument.py` → mypy `arg-type` (`PY-TYP-001`; default mypy check)
   - `untyped_function.py` → mypy `no-untyped-def` (standalone configuration probe `CONFIG-MYPY-STRICT` verifying `disallow_untyped_defs`, distinct from handbook rules and not sole proof of every flag under `strict = true`).
 - **Runtime semantic counterexamples (`fixtures/counterexamples/`)**: `runtime_validation_gaps.py`, `stage2_rule_gaps.py`, and `stage3_patterns.py` produce zero diagnostics under baseline root Ruff and strict mypy, while `pytest` proves their runtime flaws (JSON `Any` escape, `isinstance(True, int)`, `items or []`, shallow nested copy pollution, iterator exhaustion, secret leaks via exception chains, swallowed `CancelledError`, SQLite `PRAGMA foreign_keys` no-op inside active transactions, unlocked counter overselling, blind non-idempotent retries, Web `412`/`409` conflation, and unvalidated LLM candidate writes).
-- Eight rules have partial static coverage. The other 25 rely on behavioral tests and review. See the rule index for the precise boundaries. The [downstream template](./configs/new-project.pyproject.toml) adds checks such as `B008`, `S301` and `S602`.
+- Eight rules have partial static coverage. The other 63 rely on behavioral tests and review. See the rule index for the precise boundaries. The [downstream template](./configs/new-project.pyproject.toml) adds checks such as `B008`, `S301` and `S602`.
 
 ---
 

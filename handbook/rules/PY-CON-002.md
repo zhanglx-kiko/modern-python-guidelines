@@ -35,11 +35,23 @@ symbol = "make_bounded_queue"
 description_zh = "make_bounded_queue 强制 maxsize 为正，0 这种无界写法直接报错，生产者能感受到背压。"
 description_en = "make_bounded_queue requires a positive maxsize and rejects 0-as-unbounded, so producers feel backpressure."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "BoundedWorkQueue"
+description_zh = "满时报错背压、深度可监控、关停先排空已接受任务。"
+description_en = "Bounded queue with a stated full/close policy."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "make_unbounded_queue_unsafe"
 description_zh = "make_unbounded_queue_unsafe 用默认无界队列，过载时任务无限堆积，最后从慢变成 OOM 崩。"
 description_en = "make_unbounded_queue_unsafe uses the default unbounded queue; under overload work piles up until slow becomes OOM."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "DroppingQueueUnsafe"
+description_zh = "关停直接丢掉已接受任务。"
+description_en = "Counterexample for PY-CON-002: shutdown drops accepted work."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,22 @@ def make_unbounded_queue_unsafe() -> queue.Queue[int]:
     return queue.Queue()
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#DroppingQueueUnsafe -->
+```python
+class DroppingQueueUnsafe:
+    """Counterexample for PY-CON-002: shutdown drops accepted work."""
+
+    def __init__(self) -> None:
+        self._items: list[int] = []
+
+    def put(self, item: int) -> None:
+        self._items.append(item)
+
+    def close_and_drain(self) -> list[int]:
+        self._items.clear()
+        return []
+```
+
 ---
 
 ## 合规正例
@@ -104,6 +132,39 @@ def make_bounded_queue(maxsize: int = 100) -> queue.Queue[int]:
     if maxsize <= 0:
         raise ValueError("maxsize must be positive; 0 would mean unbounded")
     return queue.Queue(maxsize=maxsize)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#BoundedWorkQueue -->
+```python
+class BoundedWorkQueue:
+    """Bounded queue with a stated full/close policy. Ref: PY-CON-002.
+
+    ``put`` raises ``queue.Full`` instead of growing without bound
+    (backpressure the producer must handle), ``depth`` is the number
+    monitoring watches, and ``close`` drains accepted items before
+    returning them -- accepted work is not dropped on shutdown.
+    """
+
+    def __init__(self, maxsize: int = 100) -> None:
+        self._queue: queue.Queue[int] = make_bounded_queue(maxsize)
+        self._closed = False
+
+    def put(self, item: int) -> None:
+        if self._closed:
+            raise ValueError("queue is closed")
+        self._queue.put_nowait(item)
+
+    def depth(self) -> int:
+        return self._queue.qsize()
+
+    def close_and_drain(self) -> list[int]:
+        self._closed = True
+        drained: list[int] = []
+        while True:
+            try:
+                drained.append(self._queue.get_nowait())
+            except queue.Empty:
+                return drained
 ```
 
 ---

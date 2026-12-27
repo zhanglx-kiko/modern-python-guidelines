@@ -61,7 +61,7 @@ description_zh = "未授权、变更和撤权时零写入，重复确认仅落�
 
 [[sources]]
 title = "OWASP Top 10 for Large Language Model Applications"
-url = "https://owasp.org/www-project-top-10-for-large-language-model-applications/"
+url = "https://owasp.org/projects/top-10-for-large-language-model-applications"
 kind = "style-guide"
 verified_date = "2026-12-16"
 note_zh = "行业安全实践参考：不安全输出处理（Improper Output Handling）与过度代理权限（Excessive Agency）是生产 AI 应用核心风险。"
@@ -285,5 +285,5 @@ def submit_reviewed_extraction(
 
 ## 权威来源
 
-- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/)（`style-guide`，核验日期：`2026-12-16`）
+- [OWASP Top 10 for Large Language Model Applications](https://owasp.org/projects/top-10-for-large-language-model-applications)（`style-guide`，核验日期：`2026-12-16`）
 - 凌霄版离线 AI 候选校验样板：[`examples/patterns/data_and_ai.py`](../../examples/patterns/data_and_ai.py)（`lingxiao-decision`，核验日期：`2026-12-16`）

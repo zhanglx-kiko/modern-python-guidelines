@@ -72,10 +72,10 @@
 
 ## 4. 实战案例：区分文件级解码失败与单条记录无效
 
-下面用补货单导入样板 [`examples/replenishment/importer.py`](../../examples/replenishment/importer.py) 与 [`examples/replenishment/__main__.py`](../../examples/replenishment/__main__.py) 把三种失败分开看：
+下面用补货单导入样板 [`examples/replenishment/importer.py`](../../examples/replenishment/importer.py) 与 [`examples/replenishment/__main__.py`](../../examples/replenishment/__main__.py) 把四种结果分开看：
 
 - **场景 A（文件级失败 → CLI 退出码 `1`）**：输入文件不存在、无权限或包含非法 UTF-8 字节（如 `b"\xff\xfe\x00\x00not-utf8"`）。`import_replenishment_file` 抛出 `FileNotFoundError` / `UnicodeDecodeError`，CLI 捕获后输出 ASCII 安全错误到 `stderr` 并返回 `1`，不要把损坏文件伪装成“0 条记录成功”。
-- **场景 B（单条记录级失败 → CLI 退出码 `2`）**：文件本身是合法 UTF-8，其中第 2/4/5 行存在 `boxes: true` / `"3"` / `0` 或某行包含孤立代理项 `\ud800`、超长整数、畸形 JSON。逐行导入将坏行记录到 `report.errors`（保留精确物理行号与稳定错误码），继续处理第 1/3 行合法记录，最终完整输出 JSON 报告并返回 `2`。
+- **场景 B（单条记录级失败 → CLI 退出码 `3`）**：文件本身是合法 UTF-8，其中第 2/4/5 行存在 `boxes: true` / `"3"` / `0` 或某行包含孤立代理项 `\ud800`、超长整数、畸形 JSON。逐行导入将坏行记录到 `report.errors`（保留精确物理行号与稳定错误码），继续处理第 1/3 行合法记录，最终完整输出 JSON 报告并返回 `3`。
 - **场景 C（全部合法或空文件 → CLI 退出码 `0`）**：即使文件名和 SKU 含中文及扩展 Unicode 字符（`中文 补货.jsonl`、`补货-📦-𠀀`），在未设置 `PYTHONUTF8=1` 的 Windows 环境下依然完整运行并无损解析（[`test_cli_exit_codes_unicode_and_error_cases`](../../tests/test_replenishment_importer.py)）。
 - **场景 D（同目录临时文件 + `os.replace` 更新）**：[`examples/patterns/resources_and_io.py`](../../examples/patterns/resources_and_io.py) 中的 `write_text_atomic_utf8` 与 `read_utf8_lines_strict` 是显式 UTF-8 无 BOM + LF 写入与同目录原子替换的写法（[PY-FIO-001](../rules/PY-FIO-001.md)、[PY-FIO-002](../rules/PY-FIO-002.md)）。
 

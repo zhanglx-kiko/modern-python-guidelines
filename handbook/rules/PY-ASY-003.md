@@ -35,11 +35,23 @@ symbol = "fetch_with_deadline"
 description_zh = "fetch_with_deadline 用 asyncio.timeout 包住等待，自家期限到抛 DeadlineExceededError，内部的 TimeoutError 和外部取消都原样传播。"
 description_en = "fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "nested_deadline_budget"
+description_zh = "内层预算逐层递减，串行求和、并行取最慢，外层留余量。"
+description_en = "Inner budgets must fit inside the outer one."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "fetch_no_deadline_unsafe"
 description_zh = "fetch_no_deadline_unsafe 干等对方返回，对端卡住这边就无限挂着，关停也关不掉。"
 description_en = "fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "inner_budget_unsafe"
+description_zh = "每个内层都拿满外层预算，必然先耗光。"
+description_en = "Counterexample for PY-ASY-003: each inner gets the whole budget."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,13 @@ async def fetch_no_deadline_unsafe(coro: Awaitable[int]) -> int:
     return await coro
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#inner_budget_unsafe -->
+```python
+def inner_budget_unsafe(outer_seconds: float, inner_count: int) -> list[float]:
+    """Counterexample for PY-ASY-003: each inner gets the whole budget."""
+    return [outer_seconds] * inner_count
+```
+
 ---
 
 ## 合规正例
@@ -120,6 +139,25 @@ async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
         if timeout.expired():
             raise DeadlineExceededError(f"deadline of {seconds}s exceeded") from exc
         raise
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#nested_deadline_budget -->
+```python
+def nested_deadline_budget(
+    outer_seconds: float, inner_seconds: Sequence[float], *, parallel: bool
+) -> float:
+    """Inner budgets must fit inside the outer one. Ref: PY-ASY-003.
+
+    Serial inners add up; parallel inners cost the slowest one. Either
+    way the outer deadline keeps the remainder as headroom, and an
+    inner plan that already exceeds it is rejected up front.
+    """
+    if outer_seconds <= 0 or any(s <= 0 for s in inner_seconds):
+        raise ValueError("budgets must be positive")
+    needed = max(inner_seconds, default=0.0) if parallel else sum(inner_seconds)
+    if needed >= outer_seconds:
+        raise ValueError("inner budgets leave no headroom inside the outer deadline")
+    return outer_seconds - needed
 ```
 
 ---

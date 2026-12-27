@@ -35,11 +35,23 @@ symbol = "validate_rows"
 description_zh = "validate_rows 把每行的 sku 和 qty 问题都收齐再返回，还带行号；超限截断时注明一共多少条，恰好到上限不算截断。"
 description_en = "validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "apply_single_command"
+description_zh = "单条命令快速失败，校验不过状态纹丝不动。"
+description_en = "Single command: fail fast, nothing half-applied."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "validate_rows_unsafe"
 description_zh = "validate_rows_unsafe 撞到第一行错就返回，用户改一轮导一次，挤牙膏式报错。"
 description_en = "validate_rows_unsafe returns at the first bad row, forcing users into fix-one-reimport-one cycles."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "apply_single_command_unsafe"
+description_zh = "先改状态再校验，失败了也已经改了一半。"
+description_en = "Counterexample for PY-VAL-002: state touched before validation."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -94,6 +106,15 @@ def validate_rows_unsafe(rows: list[dict[str, object]]) -> list[str]:
     return []
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#apply_single_command_unsafe -->
+```python
+def apply_single_command_unsafe(state: dict[str, int], key: str, qty: int) -> None:
+    """Counterexample for PY-VAL-002: state touched before validation."""
+    state[key] = state.get(key, 0) + qty
+    if qty <= 0:
+        raise ValueError("qty must be positive")
+```
+
 ---
 
 ## 合规正例
@@ -126,6 +147,21 @@ def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> lis
     if total > max_errors:
         errors.append(f"stopped: showing {max_errors} of {total} errors")
     return errors
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#apply_single_command -->
+```python
+def apply_single_command(state: MutableMapping[str, int], key: str, qty: int) -> None:
+    """Single command: fail fast, nothing half-applied. Ref: PY-VAL-002.
+
+    Aggregation is for batch input; one command stops at the first
+    problem before touching state.
+    """
+    if not key.strip():
+        raise ValueError("key must be non-blank")
+    if type(qty) is not int or qty <= 0:
+        raise ValueError("qty must be a positive int")
+    state[key] = state.get(key, 0) + qty
 ```
 
 ---

@@ -54,8 +54,17 @@ def main() -> int:
     args = parser.parse_args()
     try:
         sys.stdout.buffer.write(extract_rule(args.root, args.rule_id).encode("utf-8"))
-    except (OSError, ValueError):
-        print("ERROR: rule ID or handbook rule source is invalid", file=sys.stderr)
+    except FileNotFoundError:
+        print(f"ERROR: unknown rule ID: {args.rule_id}", file=sys.stderr)
+        return 2
+    except ValueError:
+        print(
+            f"ERROR: invalid rule ID: {args.rule_id!r} (expected e.g. PY-FUN-001)",
+            file=sys.stderr,
+        )
+        return 2
+    except OSError:
+        print("ERROR: handbook rule source is unreadable", file=sys.stderr)
         return 2
     return 0
 

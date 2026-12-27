@@ -310,9 +310,12 @@ def test_py_dbt_005_ttl_jitter_spreads_expiry() -> None:
 
 def test_py_cli_001_exit_code_classes() -> None:
     assert cli_exit_code(usage_error=False, failures=0) == 0
-    assert cli_exit_code(usage_error=False, failures=3) == 1
+    assert cli_exit_code(usage_error=False, runtime_error=True) == 1
+    assert cli_exit_code(usage_error=False, failures=3) == 3
     assert cli_exit_code(usage_error=True, failures=0) == 2
     assert cli_exit_code_unsafe(usage_error=True, failures=3) == 0
+    # Usage error wins over the rest; partial failure never reuses 2.
+    assert cli_exit_code(usage_error=True, runtime_error=True, failures=3) == 2
 
 
 def test_py_cli_002_argument_validation() -> None:
@@ -556,3 +559,533 @@ def test_py_agt_002_diff_scope() -> None:
     assert not diff_scope_ok(["/etc/passwd"], ("src/",))
     assert not diff_scope_ok(["src/a.py"], ("../src/",))
     assert diff_scope_ok_unsafe(["anything.py"])
+
+
+# --- Second-round coverage assertions for the added patterns. ---
+
+
+def test_py_sec_002_identifier_whitelist_and_dynamic_condition() -> None:
+    from examples.patterns.extended_rules import search_users, sorted_users
+    from fixtures.counterexamples.extended_rules import sorted_users_unsafe
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE users (id TEXT, name TEXT)")
+    conn.executemany("INSERT INTO users VALUES (?, ?)", [("2", "bob"), ("1", "alice")])
+    assert sorted_users(conn, "name") == ["alice", "bob"]
+    assert sorted_users(conn, "id") == ["alice", "bob"]
+    with pytest.raises(ValueError):
+        sorted_users(conn, "name; DROP TABLE users")
+    assert search_users(conn, "alice") == ["alice"]
+    assert search_users(conn, None) == ["alice", "bob"]
+    assert search_users(conn, "alice' OR '1'='1") == []
+    # Unsafe: the sort key is spliced in, an expression changes the order.
+    assert sorted_users_unsafe(conn, "id DESC") == ["bob", "alice"]
+
+
+def test_py_sec_003_allowlist_separator_timeout_and_env() -> None:
+    from examples.patterns.extended_rules import argv_for_tool, run_echo_safely
+    from fixtures.counterexamples.extended_rules import (
+        argv_for_tool_unsafe,
+        argv_with_secret_unsafe,
+    )
+
+    assert argv_for_tool("echo-tool", "--force") == ["echo-tool", "--", "--force"]
+    with pytest.raises(ValueError):
+        argv_for_tool("/tmp/evil", "x")
+    assert argv_for_tool_unsafe("/tmp/evil", "--force")[1] == "--force"
+    assert "s3cret" in argv_with_secret_unsafe("s3cret")
+    assert run_echo_safely("hi; rm -rf /") == "hi; rm -rf /"
+    with pytest.raises(ValueError):
+        run_echo_safely("x", timeout=0)
+
+
+def test_py_sec_004_field_validation_after_parse() -> None:
+    from examples.patterns.extended_rules import validate_settings_fields
+    from fixtures.counterexamples.extended_rules import (
+        settings_fields_unchecked_unsafe,
+    )
+
+    assert validate_settings_fields({"port": 8080}) == {"port": 8080, "debug": False}
+    bad_cases: list[dict[str, object]] = [
+        {"port": True},
+        {"port": 0},
+        {"port": 70000},
+        {"port": "80"},
+    ]
+    for bad in bad_cases:
+        with pytest.raises(ValueError):
+            validate_settings_fields(bad)
+    assert settings_fields_unchecked_unsafe({"port": "80"}) == {"port": "80"}
+
+
+def test_py_log_001_correlation_id_and_template(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from examples.patterns.extended_rules import bind_request_id, log_order_template
+    from fixtures.counterexamples.extended_rules import log_prefixed_unsafe
+
+    logger = logging.getLogger("py_log_001b")
+    adapter = bind_request_id(logger, "req-9")
+    with caplog.at_level(logging.INFO, logger="py_log_001b"):
+        adapter.info("started")
+        log_order_template(logger, "A-2")
+        log_prefixed_unsafe(logger, "req-9", "A-2")
+    assert caplog.records[0].request_id == "req-9"  # type: ignore[attr-defined]
+    assert caplog.records[1].getMessage() == "order A-2 completed"
+    assert caplog.records[1].args == ("A-2",)  # template kept separate
+    assert caplog.records[2].args in ((), None)  # pre-built string
+
+
+def test_py_log_002_exception_stack_and_masking(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from examples.patterns.extended_rules import log_failure_once
+    from fixtures.counterexamples.extended_rules import log_failure_unsafe
+
+    logger = logging.getLogger("py_log_002b")
+    try:
+        raise RuntimeError("boom at 10.0.0.9")
+    except RuntimeError as exc:
+        with caplog.at_level(logging.ERROR, logger="py_log_002b"):
+            log_failure_once(logger, exc, "sk-live-1234567890")
+            log_failure_unsafe(logger, exc, "sk-live-1234567890")
+    good, bad = caplog.records
+    assert good.exc_info is not None and good.exc_info[0] is RuntimeError
+    assert "sk-live" not in good.getMessage()
+    assert bad.exc_info is None  # stack lost
+    assert "sk-live-1234567890" in bad.getMessage()
+
+
+def test_py_log_003_info_and_debug_gate() -> None:
+    from examples.patterns.extended_rules import diagnostic_level
+
+    assert level_for_outcome(recovered=False, needs_human=False) == logging.INFO
+    assert diagnostic_level(debug_enabled=False) == logging.INFO
+    assert diagnostic_level(debug_enabled=True) == logging.DEBUG
+
+
+def test_py_tst_002_env_isolation(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    from examples.patterns.extended_rules import isolated_env
+    from fixtures.counterexamples.extended_rules import set_env_unsafe
+
+    monkeypatch.delenv("EXT_RULE_FLAG", raising=False)
+    with isolated_env("EXT_RULE_FLAG", "1"):
+        assert os.environ["EXT_RULE_FLAG"] == "1"
+    assert "EXT_RULE_FLAG" not in os.environ
+    set_env_unsafe("EXT_RULE_FLAG", "leaked")
+    try:
+        assert os.environ["EXT_RULE_FLAG"] == "leaked"  # still set afterwards
+    finally:
+        monkeypatch.delenv("EXT_RULE_FLAG", raising=False)
+
+
+def test_py_web_003_status_mapping_fields_and_unknown() -> None:
+    from examples.patterns.extended_rules import (
+        http_error,
+        unknown_error_response,
+        validation_error_response,
+    )
+    from fixtures.counterexamples.extended_rules import http_error_unsafe
+
+    status, body = http_error("not_found", "req-1")
+    assert status == 404 and body["code"] == "NOT_FOUND"
+    assert http_error("conflict", "req-1")[0] == 409
+    with pytest.raises(ValueError):
+        http_error("teapot-ish", "req-1")
+    status, vbody = validation_error_response({"qty": "must be positive"}, "req-2")
+    assert status == 422
+    assert vbody["fields"] == {"qty": "must be positive"}
+    status, ubody = unknown_error_response("req-3")
+    assert status == 500 and "Traceback" not in str(ubody)
+    bad_status, bad_body = http_error_unsafe("db", RuntimeError("10.0.0.9 down"))
+    assert bad_status == 599 and "10.0.0.9" in bad_body["error"]
+
+
+def test_py_web_004_whitelist_binding_and_unknown_fields() -> None:
+    from examples.patterns.extended_rules import bind_user_update, read_user_response
+    from fixtures.counterexamples.extended_rules import bind_user_update_unsafe
+
+    payload = {"name": "alice", "is_admin": True, "future_field": 1}
+    assert bind_user_update(payload) == {"name": "alice"}
+    assert bind_user_update_unsafe(payload)["is_admin"] is True
+    assert read_user_response({"id": "u1", "name": "alice", "new": 1}) == (
+        "u1",
+        "alice",
+    )
+
+
+def test_py_dbt_003_needed_columns_stable_order_bound() -> None:
+    from examples.patterns.extended_rules import recent_users
+    from fixtures.counterexamples.extended_rules import recent_users_unsafe
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE users (id TEXT, name TEXT, created_at TEXT, bio TEXT)")
+    conn.executemany(
+        "INSERT INTO users VALUES (?, ?, ?, ?)",
+        [("2", "bob", "2026-01-01", "x"), ("1", "alice", "2026-01-01", "y")],
+    )
+    assert recent_users(conn, 1) == [("1", "alice")]  # id breaks the tie
+    with pytest.raises(ValueError):
+        recent_users(conn, 0)
+    assert len(recent_users_unsafe(conn)[0]) == 4  # bio dragged along
+
+
+def test_py_dbt_004_idempotent_migration_steps() -> None:
+    from examples.patterns.extended_rules import apply_migration_steps
+    from fixtures.counterexamples.extended_rules import rerun_migration_unsafe
+
+    applied: set[str] = set()
+    ran: list[str] = []
+    steps = ["add-column", "backfill", "switch-reads"]
+    assert apply_migration_steps(steps, applied, ran.append) == steps
+    assert apply_migration_steps(steps, applied, ran.append) == []
+    assert ran == steps
+    rerun_migration_unsafe(steps, ran.append)
+    assert ran == steps + steps  # unsafe redoes finished work
+
+
+def test_py_dbt_005_bounded_negative_cache_and_singleflight() -> None:
+    from examples.patterns.extended_rules import BoundedTtlCache
+    from fixtures.counterexamples.extended_rules import UnboundedCacheUnsafe
+
+    now = [0.0]
+    cache = BoundedTtlCache(
+        maxsize=2, ttl=100.0, negative_ttl=5.0, clock=lambda: now[0]
+    )
+    loads: list[str] = []
+
+    def load_missing() -> None:
+        loads.append("missing")
+        return None
+
+    assert cache.get_or_load("absent", load_missing) is None
+    assert cache.get_or_load("absent", load_missing) is None
+    assert loads == ["missing"]  # negative entry absorbs the repeat
+    now[0] = 6.0  # negative TTL over, positive would still be fresh
+    assert cache.get_or_load("absent", load_missing) is None
+    assert loads == ["missing", "missing"]
+    assert cache.get_or_load("a", lambda: 1) == 1
+    assert cache.get_or_load("b", lambda: 2) == 2
+    assert len(cache) == 2  # capacity bound evicted the oldest
+    with pytest.raises(ValueError):
+        BoundedTtlCache(maxsize=0, ttl=1.0, negative_ttl=1.0, clock=lambda: 0.0)
+    unsafe = UnboundedCacheUnsafe()
+    for i in range(5):
+        unsafe.get_or_load(str(i), lambda: None)
+    assert len(unsafe) == 5
+
+
+def test_py_cli_001_streams_and_partial_exit_code() -> None:
+    from examples.patterns.extended_rules import emit_batch_results
+    from fixtures.counterexamples.extended_rules import emit_batch_results_unsafe
+
+    out: list[str] = []
+    err: list[str] = []
+    code = emit_batch_results([("a", True), ("b", False)], out.append, err.append)
+    assert code == 3
+    assert out == ["ok a"] and err == ["failed b"]
+    assert emit_batch_results([("a", True)], out.append, err.append) == 0
+    mixed: list[str] = []
+    assert emit_batch_results_unsafe([("b", False)], mixed.append) == 0
+    assert mixed == ["failed b"]  # failure pollutes the result stream
+
+
+def test_py_cli_002_choices_mutex_and_dangerous_gate() -> None:
+    from examples.patterns.extended_rules import build_cli_parser, plan_dangerous_action
+    from fixtures.counterexamples.extended_rules import plan_dangerous_action_unsafe
+
+    parser = build_cli_parser()
+    assert parser.parse_args(["--format", "csv"]).format == "csv"
+    with pytest.raises(SystemExit) as bad_choice:
+        parser.parse_args(["--format", "xml"])
+    assert bad_choice.value.code == 2
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--json", "--text"])
+    assert plan_dangerous_action(dry_run=True, confirmed=False) == "preview"
+    assert plan_dangerous_action(dry_run=False, confirmed=True) == "execute"
+    with pytest.raises(ValueError):
+        plan_dangerous_action(dry_run=False, confirmed=False)
+    assert plan_dangerous_action_unsafe(dry_run=True, confirmed=False) == "execute"
+
+
+def test_py_per_001_before_after_same_result() -> None:
+    from examples.patterns.extended_rules import compare_before_after
+    from fixtures.counterexamples.extended_rules import claim_speedup_unsafe
+
+    numbers = compare_before_after(
+        lambda: sum_squares_slow_unsafe(50),
+        lambda: sum(i * i for i in range(50)),
+    )
+    assert numbers["before_seconds"] >= 0 and numbers["after_seconds"] >= 0
+    with pytest.raises(ValueError):
+        compare_before_after(lambda: 1, lambda: 2)
+    assert "10x" in claim_speedup_unsafe()
+
+
+def test_py_per_002_chunked_insert_cap() -> None:
+    from examples.patterns.extended_rules import insert_users_chunked
+    from fixtures.counterexamples.extended_rules import (
+        insert_users_unbounded_batch_unsafe,
+    )
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE users (id TEXT, name TEXT)")
+    rows = [(str(i), f"u{i}") for i in range(5)]
+    assert insert_users_chunked(conn, rows, chunk_size=2) == 3
+    with pytest.raises(ValueError):
+        insert_users_chunked(conn, rows, chunk_size=0)
+    assert insert_users_unbounded_batch_unsafe(conn, [("9", "z")]) == 1
+
+
+def test_py_nam_002_plural_and_query_without_side_effect() -> None:
+    from examples.patterns.extended_rules import index_users_by_id
+    from fixtures.counterexamples.extended_rules import get_user_unsafe
+
+    assert index_users_by_id([("1", "alice")]) == {"1": "alice"}
+    users = {"1": "alice"}
+    assert get_user_unsafe(users, "2") == "unknown"
+    assert "2" in users  # the 'get' quietly wrote
+
+
+def test_py_mod_003_dependency_inversion() -> None:
+    from examples.patterns.extended_rules import OrderService
+    from fixtures.counterexamples.extended_rules import OrderServiceHardwiredUnsafe
+
+    sent: list[str] = []
+
+    class FakeNotifier:
+        def notify(self, message: str) -> None:
+            sent.append(message)
+
+    assert OrderService(FakeNotifier()).place_order("A-1") == "A-1"
+    assert sent == ["order A-1 placed"]
+    assert OrderServiceHardwiredUnsafe().place_order("A-1") == "A-1"
+
+
+def test_py_fun_003_thin_edge_adapter() -> None:
+    from examples.patterns.extended_rules import price_order_edge
+    from fixtures.counterexamples.extended_rules import price_order_mixed_unsafe
+
+    written: list[int] = []
+    assert price_order_edge(lambda: 1000, written.append, vip=True) == 900
+    assert written == [900]
+    totals = [1000]
+    price_order_mixed_unsafe(totals)
+    assert totals[0] in (900, 1000)  # input mutated, clock decides
+
+
+def test_py_typ_003_final_and_newtype() -> None:
+    from examples.patterns.extended_rules import (
+        MAX_PAGE_SIZE,
+        UserId,
+        greeting_for_user,
+    )
+    from fixtures.counterexamples.extended_rules import greeting_for_id_unsafe
+
+    assert MAX_PAGE_SIZE == 100
+    assert greeting_for_user(UserId("u1"), {UserId("u1"): "alice"}) == "hello alice"
+    # Runtime cannot tell the ids apart; that is what the static type is for.
+    assert greeting_for_id_unsafe("u1", {"u1": "alice"}) == "hello alice"
+    assert status_label("shipped") == "已发货"
+    with pytest.raises(KeyError):
+        status_label("paied")  # type: ignore[arg-type]
+
+
+def test_py_val_002_single_command_fail_fast() -> None:
+    from examples.patterns.extended_rules import apply_single_command
+    from fixtures.counterexamples.extended_rules import apply_single_command_unsafe
+
+    state: dict[str, int] = {}
+    apply_single_command(state, "sku-1", 3)
+    assert state == {"sku-1": 3}
+    with pytest.raises(ValueError):
+        apply_single_command(state, "sku-1", 0)
+    assert state == {"sku-1": 3}  # untouched on failure
+    with pytest.raises(ValueError):
+        apply_single_command_unsafe(state, "sku-1", -1)
+    assert state == {"sku-1": 2}  # unsafe already subtracted
+
+
+def test_py_exc_003_permanent_retry_and_boundary_fields() -> None:
+    from examples.patterns.extended_rules import (
+        PermanentError,
+        domain_error_fields,
+        should_retry,
+    )
+    from fixtures.counterexamples.extended_rules import should_retry_unsafe
+
+    transient = TransientError("downstream timeout", entity_id="order-1")
+    permanent = PermanentError("bad sku", entity_id="order-2")
+    assert should_retry(transient) is True
+    assert should_retry(permanent) is False
+    assert should_retry(RuntimeError("timeout")) is False
+    assert domain_error_fields(transient) == {
+        "code": "transient_error",
+        "retryable": True,
+        "entity_id": "order-1",
+    }
+    # Prose matching retries a permanent error that mentions timeouts.
+    assert should_retry_unsafe(PermanentError("timeout value out of range")) is True
+
+
+def test_py_fio_002_durable_write_and_failure_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    target = tmp_path / "state.txt"
+    write_text_atomic(target, "durable", durable=True)
+    assert target.read_text(encoding="utf-8") == "durable"
+
+    def fail_replace(src: object, dst: object) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError):
+        write_text_atomic(target, "never lands")
+    monkeypatch.undo()
+    assert target.read_text(encoding="utf-8") == "durable"  # old file intact
+    assert list(tmp_path.iterdir()) == [target]  # temp cleaned up
+
+
+def test_py_con_002_full_policy_depth_and_drain() -> None:
+    import queue as queue_module
+
+    from examples.patterns.extended_rules import BoundedWorkQueue
+    from fixtures.counterexamples.extended_rules import DroppingQueueUnsafe
+
+    work = BoundedWorkQueue(maxsize=2)
+    work.put(1)
+    work.put(2)
+    assert work.depth() == 2
+    with pytest.raises(queue_module.Full):
+        work.put(3)
+    assert work.close_and_drain() == [1, 2]
+    with pytest.raises(ValueError):
+        work.put(4)
+    dropping = DroppingQueueUnsafe()
+    dropping.put(1)
+    assert dropping.close_and_drain() == []
+
+
+def test_py_asy_003_nested_budget_headroom() -> None:
+    from examples.patterns.extended_rules import nested_deadline_budget
+    from fixtures.counterexamples.extended_rules import inner_budget_unsafe
+
+    assert nested_deadline_budget(10.0, [3.0, 4.0], parallel=False) == 3.0
+    assert nested_deadline_budget(10.0, [3.0, 4.0], parallel=True) == 6.0
+    with pytest.raises(ValueError):
+        nested_deadline_budget(10.0, [6.0, 6.0], parallel=False)
+    assert inner_budget_unsafe(10.0, 2) == [10.0, 10.0]
+
+
+def test_py_net_002_reuse_pool_full_and_close() -> None:
+    from examples.patterns.extended_rules import (
+        ClientPoolConfig,
+        PoolExhaustedError,
+        SharedHttpClient,
+    )
+    from fixtures.counterexamples.extended_rules import new_client_per_request_unsafe
+
+    config = ClientPoolConfig(
+        max_connections=1, connect_timeout=2.0, read_timeout=9.0, pool_full="error"
+    )
+    assert (config.connect_timeout, config.read_timeout) == (2.0, 9.0)
+    for kwargs in (
+        {"connect_timeout": 0},
+        {"read_timeout": float("inf")},
+        {"pool_full": "queue-forever"},
+    ):
+        with pytest.raises(ValueError):
+            ClientPoolConfig(**kwargs)
+    with SharedHttpClient(config) as client:
+        client.acquire()
+        with pytest.raises(PoolExhaustedError):
+            client.acquire()
+        client.release()
+        client.acquire()  # same client reused, no new handshake
+        client.release()
+        assert client.requests_served == 2
+    assert client.closed
+    with pytest.raises(ValueError):
+        client.acquire()
+    assert new_client_per_request_unsafe() is not new_client_per_request_unsafe()
+
+
+def test_py_pkg_002_optional_import_and_stdlib_first() -> None:
+    from examples.patterns.extended_rules import (
+        load_optional_feature,
+        parse_config_with_stdlib,
+    )
+    from fixtures.counterexamples.extended_rules import import_optional_unsafe
+
+    assert load_optional_feature("json", "reports").__name__ == "json"
+    with pytest.raises(RuntimeError, match=r"app\[reports\]"):
+        load_optional_feature("no_such_optional_module_xyz", "reports")
+    with pytest.raises(ModuleNotFoundError):
+        import_optional_unsafe("no_such_optional_module_xyz")
+    assert parse_config_with_stdlib('{"a": 1}') == {"a": 1}
+    assert "pandas" in optional_feature_hint("pandas")
+
+
+def test_py_llm_002_eval_gate_log_fields_and_pinned_model() -> None:
+    from examples.patterns.extended_rules import (
+        prompt_eval_gate,
+        prompt_request_log_fields,
+    )
+    from fixtures.counterexamples.extended_rules import promote_prompt_unsafe
+
+    cfg = PromptVersion("summarize", 3, "summarize this", "model-x", 0.2)
+    assert prompt_request_log_fields(cfg) == {
+        "prompt_name": "summarize",
+        "prompt_version": 3,
+        "model": "model-x",
+    }
+    assert prompt_eval_gate(candidate_passed=95, total=100, baseline_rate=0.9)
+    assert not prompt_eval_gate(candidate_passed=80, total=100, baseline_rate=0.9)
+    assert promote_prompt_unsafe(0, 100) is True
+    with pytest.raises(ValueError):
+        PromptVersion("summarize", 4, "summarize this", "latest", 0.2)
+    with pytest.raises(ValueError):
+        PromptVersion("summarize", 0, "summarize this", "model-x", 0.2)
+
+
+def test_py_obj_003_eq_returns_not_implemented() -> None:
+    assert MoneyKey("CNY", 100).__eq__("CNY-100") is NotImplemented
+    assert MoneyKeyUnsafe("CNY", 100).__eq__("CNY-100") is False
+    assert MoneyKey("CNY", 100) != MoneyKey("CNY", 200)
+
+
+def test_py_sec_005_absolute_and_symlink_escape(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("s", encoding="utf-8")
+    with pytest.raises(ValueError):
+        resolve_under_root(root, str(outside))  # absolute path outside root
+    link = root / "link.txt"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks not available here")
+    with pytest.raises(ValueError):
+        resolve_under_root(root, "link.txt")
+
+
+def test_py_itr_002_managed_lines_break_closes() -> None:
+    from examples.patterns.extended_rules import managed_lines
+
+    closed: list[bool] = []
+
+    def inner() -> object:
+        try:
+            yield " a "
+            yield "b"
+        finally:
+            closed.append(True)
+
+    with managed_lines(inner()) as lines:  # type: ignore[arg-type]
+        assert next(lines) == "a"
+    assert closed == [True]

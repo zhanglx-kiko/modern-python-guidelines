@@ -35,11 +35,29 @@ symbol = "parse_positive_int"
 description_zh = "parse_positive_int 作为 argparse 的 type 函数在入口就拦下零和负数，错误信息写清期望什么。"
 description_en = "parse_positive_int plugs into argparse as a type callable, rejecting zero and negatives at entry with a clear expectation."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "build_cli_parser"
+description_zh = "choices 与互斥组在入口声明，非法组合进不了业务。"
+description_en = "Entry-point validation declared, not hand-rolled."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "plan_dangerous_action"
+description_zh = "危险操作先 dry-run 预览，执行要显式确认。"
+description_en = "Preview by default; execute only on explicit confirm."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "parse_positive_int_unsafe"
 description_zh = "parse_positive_int_unsafe 只做 int() 转换，0 和负数一路放行到业务里才出问题。"
 description_en = "parse_positive_int_unsafe only calls int(), letting 0 and negatives through to fail later inside the logic."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "plan_dangerous_action_unsafe"
+description_zh = "不预览不确认直接覆盖。"
+description_en = "Counterexample for PY-CLI-002: overwrites without asking anyone."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +109,13 @@ def parse_positive_int_unsafe(raw: str) -> int:
     return int(raw)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#plan_dangerous_action_unsafe -->
+```python
+def plan_dangerous_action_unsafe(*, dry_run: bool, confirmed: bool) -> str:
+    """Counterexample for PY-CLI-002: overwrites without asking anyone."""
+    return "execute"
+```
+
 ---
 
 ## 合规正例
@@ -105,6 +130,35 @@ def parse_positive_int(raw: str) -> int:
     if value <= 0:
         raise argparse.ArgumentTypeError(f"must be positive, got {value}")
     return value
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#build_cli_parser -->
+```python
+def build_cli_parser() -> argparse.ArgumentParser:
+    """Entry-point validation declared, not hand-rolled. Ref: PY-CLI-002.
+
+    ``choices`` bounds the format, the mutually exclusive group rejects
+    ``--json --text`` together, and the dangerous switch defaults off.
+    """
+    parser = argparse.ArgumentParser(prog="importer")
+    parser.add_argument("--format", choices=("json", "csv"), default="json")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--json", action="store_true")
+    group.add_argument("--text", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--yes", action="store_true", help="confirm the overwrite")
+    return parser
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#plan_dangerous_action -->
+```python
+def plan_dangerous_action(*, dry_run: bool, confirmed: bool) -> str:
+    """Preview by default; execute only on explicit confirm. Ref: PY-CLI-002."""
+    if dry_run:
+        return "preview"
+    if not confirmed:
+        raise ValueError("refusing to overwrite without --yes (or use --dry-run)")
+    return "execute"
 ```
 
 ---

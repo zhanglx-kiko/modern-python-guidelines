@@ -111,7 +111,7 @@ Python 3.11+ 的 `asyncio.TaskGroup` 在子任务出现非取消失败时会取�
 ## 7. 权威来源
 
 - [Python 3.15 Language Reference — The `raise` statement](https://docs.python.org/3.15/reference/simple_stmts.html#the-raise-statement)（`python-language-reference`，核验日期：`2026-12-16`）
-- [Python 3.15 Standard Library — Built-in Exceptions](https://docs.python.org/3.15/library/exceptions.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Built-in Exceptions](https://docs.python.org/3.15/builtins/exceptions.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [PEP 654 — Exception Groups and `except*`](https://peps.python.org/pep-0654/)（`pep`，Final，Python 3.11，核验日期：`2026-12-16`）
 - [PEP 678 — Enriching Exceptions with Notes](https://peps.python.org/pep-0678/)（`pep`，Final，Python 3.11，核验日期：`2026-12-16`）
 - [Ruff Rule B904 — raise-without-from-inside-except](https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/)（`tool-docs`，结合 Ruff 0.17.7 CLI 核验，核验日期：`2026-12-16`）

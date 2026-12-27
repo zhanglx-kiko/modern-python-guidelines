@@ -104,7 +104,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#can_checkout` — can_checkout reads as a predicate, is_active is obviously boolean, and item_count says it is a count.
+- Compliant: `examples/patterns/extended_rules.py#index_users_by_id` — Plural collection in, ``name_by_id`` mapping out.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#checkout_flag_unsafe` — checkout_flag_unsafe uses the negated not_disabled; negating it again in a condition makes a double negative nobody parses at a glance.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#get_user_unsafe` — Counterexample for PY-NAM-002: a 'get' that mutates its input.
 - Test: `tests/test_extended_rules.py#test_py_nam_002_boolean_naming`
 
 ### PY-MOD-001: 公共与可复用模块在导入阶段不得产生不可控的外部副作用
@@ -209,7 +211,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#shared_status_label` — shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other.
+- Compliant: `examples/patterns/extended_rules.py#OrderService` — Dependency inverted: the notifier is injected.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_local_import_unsafe` — status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#OrderServiceHardwiredUnsafe` — Counterexample for PY-MOD-003: concrete dependency built inside.
 - Test: `tests/test_extended_rules.py#test_py_mod_003_shared_helper`
 
 ### PY-OBJ-001: 复制含嵌套可变状态的业务对象时必须明确保证隔离边界
@@ -397,6 +401,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#iter_lines_closing` — iter_lines_closing propagates close to the inner iterator in a finally block, so early stops still release resources.
+- Compliant: `examples/patterns/extended_rules.py#managed_lines` — ``closing`` wrapper: break still closes the source.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#iter_lines_unclosed_unsafe` — iter_lines_unclosed_unsafe yields without closing; after an early break the inner resource dangles until GC.
 - Test: `tests/test_extended_rules.py#test_py_itr_002_generator_closing`
 
@@ -520,7 +525,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#discount_cents` — discount_cents takes amount and a vip flag only — no clock, no files — so a parameter table tests it fully.
+- Compliant: `examples/patterns/extended_rules.py#price_order_edge` — Thin IO edge around the pure pricing rule.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#discount_with_clock_unsafe` — discount_with_clock_unsafe hides the current hour inside pricing, so the same input differs by time of day and tests depend on luck.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#price_order_mixed_unsafe` — Counterexample for PY-FUN-003: clock read and mutation inside logic.
 - Test: `tests/test_extended_rules.py#test_py_fun_003_pure_logic`
 
 ### PY-CLS-001: 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`
@@ -735,7 +742,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#status_label` — status_label takes Literal[open, paid, shipped], so a misspelled status fails type checking instead of runtime.
+- Compliant: `examples/patterns/extended_rules.py#greeting_for_user` — NewType keeps user and order ids apart statically.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_unsafe` — status_label_unsafe accepts any string, so a typo like paied silently falls into the unknown branch.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#greeting_for_id_unsafe` — Counterexample for PY-TYP-003: order id passes where user id belongs.
 - Test: `tests/test_extended_rules.py#test_py_typ_003_literal_status`
 
 ### PY-VAL-001: 外部输入进入业务逻辑前必须按契约校验
@@ -820,7 +829,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#validate_rows` — validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation.
+- Compliant: `examples/patterns/extended_rules.py#apply_single_command` — Single command: fail fast, nothing half-applied.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#validate_rows_unsafe` — validate_rows_unsafe returns at the first bad row, forcing users into fix-one-reimport-one cycles.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#apply_single_command_unsafe` — Counterexample for PY-VAL-002: state touched before validation.
 - Test: `tests/test_extended_rules.py#test_py_val_002_aggregate_errors`
 
 ### PY-EXC-001: 在异常边界转换为领域异常时必须显式保留或裁决原始原因链
@@ -927,5 +938,9 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#DomainError` — DomainError is the catch-all base; TransientError marks itself retryable with a code, so callers branch on fields, not message text.
+- Compliant: `examples/patterns/extended_rules.py#PermanentError` — Retrying will not help (validation, permission).
+- Compliant: `examples/patterns/extended_rules.py#should_retry` — Retry decided by type, never by message text.
+- Compliant: `examples/patterns/extended_rules.py#domain_error_fields` — Boundary conversion reads fields, not prose.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#raise_bare_unsafe` — raise_bare_unsafe raises a bare RuntimeError saying 'something failed', leaving callers unable to decide on retries.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#should_retry_unsafe` — Counterexample for PY-EXC-003: retry decided by matching prose.
 - Test: `tests/test_extended_rules.py#test_py_exc_003_exception_hierarchy`

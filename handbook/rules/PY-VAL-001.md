@@ -110,7 +110,7 @@ note_zh = "说明 Python 数值层次中布尔值是整数的子类型；另见�
 
 [[sources]]
 title = "Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)"
-url = "https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool"
+url = "https://docs.python.org/3.15/builtins/stdtypes.html#boolean-type-bool"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-15"
 note_zh = "确认 Python 3.15 维持 bool 继承自 int 的对象模型语义。"
@@ -261,7 +261,7 @@ def validate_boxes(value: object) -> int:
 
 - **工具映射**：无完整自动化静态检查器替代（`coverage = "manual"`，`requires_human_review = true`）。
 - **明确边界**：**不得宣称 Ruff 或 mypy 能够完整判断此业务契约**。本仓库的 `fixtures/counterexamples/runtime_validation_gaps.py` 通过真实 Ruff 与严格 mypy 验收为零诊断，直接证明静态检查无法代替运行期契约测试与人工评审。
-- **推荐保障闭环**：结合显式边界校验函数、覆盖正反边界与异常输入的自动化单元测试以及针对外部数据入口的 Code Review。
+- **推荐做法**：结合显式边界校验函数、覆盖正反边界与异常输入的自动化单元测试以及针对外部数据入口的 Code Review。
 
 ---
 
@@ -276,7 +276,7 @@ def validate_boxes(value: object) -> int:
 
 - [Python 3.11 Standard Library — Built-in Functions (`bool`)](https://docs.python.org/3.11/library/functions.html#bool)（`python-stdlib-docs`，核验日期：`2026-12-15`）
 - [Python 3.11 Standard Library — Numeric Types (`int`, `float`, `complex`)](https://docs.python.org/3.11/library/stdtypes.html#numeric-types-int-float-complex)（`python-stdlib-docs`，核验日期：`2026-12-15`；同页含 [Integer string conversion length limitation](https://docs.python.org/3.11/library/stdtypes.html#integer-string-conversion-length-limitation)）
-- [Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)](https://docs.python.org/3.15/library/stdtypes.html#boolean-type-bool)（`python-stdlib-docs`，核验日期：`2026-12-15`）
+- [Python 3.15 Standard Library — Built-in Types (`Boolean Type - bool`)](https://docs.python.org/3.15/builtins/stdtypes.html#boolean-type-bool)（`python-stdlib-docs`，核验日期：`2026-12-15`）
 - [Python 3.15 Library Reference — typing](https://docs.python.org/3.15/library/typing.html)（`python-stdlib-docs`，核验日期：`2026-12-15`）
 - [Python 3.15 Standard Library — json](https://docs.python.org/3.15/library/json.html)（`python-stdlib-docs`，核验日期：`2026-12-15`）
 - 凌霄版补货单输入契约工程决策：[`examples/replenishment/importer.py`](../../examples/replenishment/importer.py)（`lingxiao-decision`，核验日期：`2026-12-15`）

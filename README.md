@@ -243,8 +243,9 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 全部记录合法（包含空文件或仅含空行的输入） |
-| `1` | 命令行参数错误、输入文件不存在/不可读或 UTF-8 解码失败等程序级失败 |
-| `2` | 完成逐行导入，但存在至少一条记录级校验错误 |
+| `2` | 命令行参数错误（用法错误） |
+| `1` | 输入文件不存在/不可读或 UTF-8 解码失败等程序级失败 |
+| `3` | 完成逐行导入，但存在至少一条记录级校验错误 |
 
 ---
 
@@ -262,7 +263,7 @@ CLI 输出标准 ASCII 安全 JSON（`ensure_ascii=True`，`allow_nan=False`）�
   - `wrong_argument.py` → mypy `arg-type`（业务规则 `PY-TYP-001`，属于 mypy 默认检查能力）
   - `untyped_function.py` → mypy `no-untyped-def`（独立纯配置探针 `CONFIG-MYPY-STRICT`，确认 `disallow_untyped_defs` 生效，不单独代表 `strict = true` 全部 13 项开关）。
 - **运行期语义反例（`fixtures/counterexamples/`）**：`runtime_validation_gaps.py`、`stage2_rule_gaps.py` 与 `stage3_patterns.py` 在当前根基线 Ruff 与严格 mypy 下均为零静态诊断，由 `pytest` 证明其运行期缺陷（如 `json.loads` `Any` 逃逸、`isinstance(True, int)`、`items or []`、浅拷贝污染、迭代器耗尽、泄漏敏感配置原值、吞掉 `CancelledError`、SQLite 活动事务内开启外键失效、无锁并发超卖、非幂等盲目重试、Web `412`/`409` 混淆及 LLM 输出未守恒/越权写入）。
-- 根仓对 8 条规则提供局部静态检查，另外 25 条依靠行为测试和人工评审。各条边界见规则索引。[下游新项目模板](./configs/new-project.pyproject.toml)另启用 `B008`、`S301`、`S602` 等检查。
+- 根仓对 8 条规则提供局部静态检查，另外 63 条依靠行为测试和人工评审。各条边界见规则索引。[下游新项目模板](./configs/new-project.pyproject.toml)另启用 `B008`、`S301`、`S602` 等检查。
 
 ---
 

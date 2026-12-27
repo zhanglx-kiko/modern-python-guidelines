@@ -35,11 +35,23 @@ symbol = "ttl_with_jitter"
 description_zh = "ttl_with_jitter 把 TTL 向下抖动最多 20%，同批键错开过期，又不会活过新鲜度上限。"
 description_en = "ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "BoundedTtlCache"
+description_zh = "容量有上限、空结果短缓存防穿透、热点键单飞合并回源。"
+description_en = "Capacity-bounded cache with negative caching."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "ttl_fixed_unsafe"
 description_zh = "ttl_fixed_unsafe 所有键同一个固定 TTL，批量预热后到点齐刷刷过期，回源瞬间打满数据库。"
 description_en = "ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "UnboundedCacheUnsafe"
+description_zh = "无过期无容量，条目只进不出。"
+description_en = "Counterexample for PY-DBT-005: no expiry, no capacity, no negative TTL."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,24 @@ def ttl_fixed_unsafe(base_seconds: int) -> float:
     return float(base_seconds)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#UnboundedCacheUnsafe -->
+```python
+class UnboundedCacheUnsafe:
+    """Counterexample for PY-DBT-005: no expiry, no capacity, no negative TTL."""
+
+    def __init__(self) -> None:
+        self._entries: dict[str, object] = {}
+
+    def get_or_load(self, key: str, load: object) -> object:
+        assert callable(load)
+        if key not in self._entries:
+            self._entries[key] = load()
+        return self._entries[key]
+
+    def __len__(self) -> int:
+        return len(self._entries)
+```
+
 ---
 
 ## 合规正例
@@ -109,6 +139,60 @@ def ttl_with_jitter(base_seconds: int, rand: random.Random) -> float:
     if type(base_seconds) is not int or base_seconds <= 0:
         raise ValueError("base_seconds must be a positive int")
     return base_seconds * rand.uniform(0.8, 1.0)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#BoundedTtlCache -->
+```python
+class BoundedTtlCache:
+    """Capacity-bounded cache with negative caching. Ref: PY-DBT-005.
+
+    Positive entries live ``ttl`` seconds missing keys are
+    remembered only briefly so a flood of lookups for absent data does
+    not all fall through to the store, and the oldest entry is evicted
+    once ``maxsize`` is reached. The clock is injected for tests.
+    """
+
+    def __init__(
+        self,
+        *,
+        maxsize: int,
+        ttl: float,
+        negative_ttl: float,
+        clock: Callable[[], float],
+    ) -> None:
+        if type(maxsize) is not int or maxsize <= 0:
+            raise ValueError("maxsize must be a positive int")
+        if ttl <= 0 or negative_ttl <= 0 or negative_ttl > ttl:
+            raise ValueError("need 0 < negative_ttl <= ttl")
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._negative_ttl = negative_ttl
+        self._clock = clock
+        self._entries: dict[str, tuple[object, float]] = {}
+        self._lock = threading.Lock()
+
+    def get_or_load(self, key: str, load: Callable[[], object]) -> object:
+        """Return the cached value, loading once under the lock.
+
+        Holding the lock across ``load`` is the single-flight part: a
+        hot key expiring does not send every waiter to the store.
+        ``None`` from ``load`` means "absent" and is cached briefly.
+        """
+        with self._lock:
+            now = self._clock()
+            hit = self._entries.get(key)
+            if hit is not None and hit[1] > now:
+                return hit[0]
+            value = load()
+            lifetime = self._negative_ttl if value is None else self._ttl
+            self._entries.pop(key, None)
+            while len(self._entries) >= self._maxsize:
+                self._entries.pop(next(iter(self._entries)))
+            self._entries[key] = (value, now + lifetime)
+            return value
+
+    def __len__(self) -> int:
+        return len(self._entries)
 ```
 
 ---

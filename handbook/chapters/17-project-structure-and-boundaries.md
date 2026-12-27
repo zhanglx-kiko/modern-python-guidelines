@@ -101,7 +101,7 @@ def exit_code(*, usage_error: bool, runtime_error: bool, failed_count: int) -> i
     return 3 if failed_count else 0  # 跑完了，但有记录被逐条拒绝
 ```
 
-> 说明：仓库里的补货单样板目前还是旧口径（用法错误归 `1`、部分记录失败返回 `2`），与上表不一致。样板迁移到新口径时，`__main__.py` 的模块文档、README 的预期退出码和相关测试要一起改；新写的工具直接按上表来。
+> 说明：仓库里的补货单样板已按上表对齐：用法错误 `2`（`argparse` 默认值原样保留）、文件读不了或解码失败 `1`、部分记录被拒绝 `3`、全部成功 `0`。
 
 ---
 

@@ -35,11 +35,23 @@ symbol = "insert_users_batched"
 description_zh = "insert_users_batched 用一次 executemany 写完一批用户，往返从 N 次压到一次。"
 description_en = "insert_users_batched writes a batch of users with one executemany, collapsing N round trips into one."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "insert_users_chunked"
+description_zh = "批量写按上限分片，兼顾往返与失败重做成本。"
+description_en = "Batch writes in capped chunks; returns chunk count."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "insert_users_one_by_one_unsafe"
 description_zh = "insert_users_one_by_one_unsafe 循环里逐条 execute，行数越多往返延迟叠得越高。"
 description_en = "insert_users_one_by_one_unsafe executes row by row in a loop, stacking round-trip latency as rows grow."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "insert_users_unbounded_batch_unsafe"
+description_zh = "整批一把梭，没有批大小上限。"
+description_en = "Counterexample for PY-PER-002: one giant batch, no chunk cap."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -94,6 +106,16 @@ def insert_users_one_by_one_unsafe(
         conn.execute("INSERT INTO users VALUES (?, ?)", row)
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#insert_users_unbounded_batch_unsafe -->
+```python
+def insert_users_unbounded_batch_unsafe(
+    conn: sqlite3.Connection, rows: list[tuple[str, str]]
+) -> int:
+    """Counterexample for PY-PER-002: one giant batch, no chunk cap."""
+    conn.executemany("INSERT INTO users VALUES (?, ?)", rows)
+    return 1
+```
+
 ---
 
 ## 合规正例
@@ -105,6 +127,23 @@ def insert_users_one_by_one_unsafe(
 def insert_users_batched(conn: sqlite3.Connection, rows: list[tuple[str, str]]) -> None:
     """Insert many rows with one executemany. Ref: PY-PER-002."""
     conn.executemany("INSERT INTO users VALUES (?, ?)", rows)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#insert_users_chunked -->
+```python
+def insert_users_chunked(
+    conn: sqlite3.Connection, rows: Sequence[tuple[str, str]], *, chunk_size: int
+) -> int:
+    """Batch writes in capped chunks; returns chunk count. Ref: PY-PER-002."""
+    if type(chunk_size) is not int or chunk_size <= 0:
+        raise ValueError("chunk_size must be a positive int")
+    chunks = 0
+    for start in range(0, len(rows), chunk_size):
+        conn.executemany(
+            "INSERT INTO users VALUES (?, ?)", rows[start : start + chunk_size]
+        )
+        chunks += 1
+    return chunks
 ```
 
 ---

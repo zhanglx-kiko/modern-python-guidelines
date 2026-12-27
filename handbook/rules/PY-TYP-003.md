@@ -35,11 +35,23 @@ symbol = "status_label"
 description_zh = "status_label 的入参是 Literal[open, paid, shipped]，拼错状态在静态检查期就暴露，不等运行时。"
 description_en = "status_label takes Literal[open, paid, shipped], so a misspelled status fails type checking instead of runtime."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "greeting_for_user"
+description_zh = "NewType 区分同为 str 的用户 ID 与订单 ID。"
+description_en = "NewType keeps user and order ids apart statically."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "status_label_unsafe"
 description_zh = "status_label_unsafe 接受任意字符串，paied 这种拼写错误只会默默落到未知分支。"
 description_en = "status_label_unsafe accepts any string, so a typo like paied silently falls into the unknown branch."
+
+[[examples.violations]]
+path = "fixtures/counterexamples/extended_rules.py"
+symbol = "greeting_for_id_unsafe"
+description_zh = "裸 str 标识张冠李戴，静态检查拦不住。"
+description_en = "Counterexample for PY-TYP-003: order id passes where user id belongs."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -91,6 +103,13 @@ def status_label_unsafe(status: str) -> str:
     return {"open": "待支付", "paid": "已支付"}.get(status, "未知")
 ```
 
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#greeting_for_id_unsafe -->
+```python
+def greeting_for_id_unsafe(any_id: str, name_by_id: dict[str, str]) -> str:
+    """Counterexample for PY-TYP-003: order id passes where user id belongs."""
+    return f"hello {name_by_id[any_id]}"
+```
+
 ---
 
 ## 合规正例
@@ -102,6 +121,13 @@ def status_label_unsafe(status: str) -> str:
 def status_label(status: OrderStatus) -> str:
     """Closed value set checked statically. Ref: PY-TYP-003."""
     return {"open": "待支付", "paid": "已支付", "shipped": "已发货"}[status]
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#greeting_for_user -->
+```python
+def greeting_for_user(user_id: UserId, name_by_id: Mapping[UserId, str]) -> str:
+    """NewType keeps user and order ids apart statically. Ref: PY-TYP-003."""
+    return f"hello {name_by_id[user_id]}"
 ```
 
 ---

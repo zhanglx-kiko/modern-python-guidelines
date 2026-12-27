@@ -19,7 +19,7 @@
 
 - **适用范围**：Python `3.11–3.15` 全版本。
 - **关键语言事实**：
-  - Python 3.7+ 语言规范正式保证 `dict` 保持键的插入顺序（[Python 3.15 Built-in Types — Mapping Types](https://docs.python.org/3.15/library/stdtypes.html#mapping-types-dict-frozendict)；链接指向 3.15 文档，锚点里的 `frozendict` 是 3.15 才有的内置类型，3.11–3.14 没有，别照着锚点名就用，`dict` 保序这条与版本无关）；
+  - Python 3.7+ 语言规范正式保证 `dict` 保持键的插入顺序（[Python 3.15 Built-in Types — Mapping Types](https://docs.python.org/3.15/builtins/stdtypes.html#mapping-types-dict-frozendict)；链接指向 3.15 文档，锚点里的 `frozendict` 是 3.15 才有的内置类型，3.11–3.14 没有，别照着锚点名就用，`dict` 保序这条与版本无关）；
   - `set` **不保证**稳定的逻辑排序或跨进程一致迭代顺序。字符串、`bytes` 的哈希受随机化 `PYTHONHASHSEED` 影响，换个进程顺序就可能变；整数哈希不随机化（`hash(n)` 基本就是 `n` 本身），整数集合的顺序看起来次次一样，那也只是哈希表槽位排出来的结果，插入、删除、扩容都会改它，照样不能当契约用；
   - `itertools.batched` 自 Python `3.12` 引入，需兼容 Python `3.11` 的通用源码不应直接调用 `itertools.batched`，可用 `itertools.islice` 组合实现等价分批。
 
@@ -107,7 +107,7 @@
 
 - [collections.abc.Collection](https://docs.python.org/3.11/library/collections.abc.html#collections.abc.Collection) · [sorted](https://docs.python.org/3.11/library/functions.html#sorted)（官方文档，2026-12-18 核验）
 
-- [Python 3.15 Standard Library — Built-in Types (Iterator Types & Mapping Types)](https://docs.python.org/3.15/library/stdtypes.html#iterator-types)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 Standard Library — Built-in Types (Iterator Types & Mapping Types)](https://docs.python.org/3.15/builtins/stdtypes.html#iterator-types)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — collections.abc (Iterable, Iterator, Sequence)](https://docs.python.org/3.15/library/collections.abc.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — itertools](https://docs.python.org/3.15/library/itertools.html)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 

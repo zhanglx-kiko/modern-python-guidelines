@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
+import contextvars
 import hashlib
 import hmac
+import importlib
 import json
 import logging
 import math
@@ -14,14 +17,26 @@ import queue
 import random
 import secrets
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import threading
 import time
-from collections.abc import Awaitable, Callable, Generator, Iterable
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Generator,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Protocol
+from types import ModuleType, TracebackType
+from typing import Final, Literal, NewType, Protocol, Self
 from zoneinfo import ZoneInfo
 
 
@@ -231,11 +246,21 @@ def ttl_with_jitter(base_seconds: int, rand: random.Random) -> float:
     return base_seconds * rand.uniform(0.8, 1.0)
 
 
-def cli_exit_code(*, usage_error: bool, failures: int) -> int:
-    """Map CLI outcome to an exit code. Ref: PY-CLI-001."""
+def cli_exit_code(
+    *, usage_error: bool, runtime_error: bool = False, failures: int = 0
+) -> int:
+    """Map CLI outcome to an exit code. Ref: PY-CLI-001.
+
+    Same table as handbook chapter 17: 0 success, 2 usage error,
+    1 runtime failure, 3 batch finished with some records rejected.
+    Partial failure must not reuse 2, or scripts cannot tell a bad
+    invocation apart from bad data.
+    """
     if usage_error:
         return 2
-    return 1 if failures else 0
+    if runtime_error:
+        return 1
+    return 3 if failures else 0
 
 
 def parse_positive_int(raw: str) -> int:
@@ -358,10 +383,18 @@ def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> lis
 
 
 class DomainError(Exception):
-    """Base for domain failures. Ref: PY-EXC-003."""
+    """Base for domain failures. Ref: PY-EXC-003.
+
+    Carries machine-readable fields (``code`` on the class,
+    ``entity_id`` per instance); the message is for humans.
+    """
 
     retryable = False
     code = "domain_error"
+
+    def __init__(self, message: str, *, entity_id: str | None = None) -> None:
+        super().__init__(message)
+        self.entity_id = entity_id
 
 
 class TransientError(DomainError):
@@ -371,22 +404,33 @@ class TransientError(DomainError):
     code = "transient_error"
 
 
-def write_text_atomic(path: Path, content: str) -> None:
+def write_text_atomic(path: Path, content: str, *, durable: bool = False) -> None:
     """Write via temp file + os.replace. Ref: PY-FIO-002.
 
     Line endings are normalized to LF (same contract as PY-FIO-001).
     When replacing an existing file its permission bits are carried
     over, since mkstemp creates the temp file as 0600; ownership,
-    ACLs and xattrs are not preserved by an atomic replace.
+    ACLs and xattrs are not preserved by an atomic replace. Pass
+    ``durable=True`` when the write must survive power loss: the temp
+    file is fsynced before the replace and the directory after it.
     """
     normalized = content.replace("\r\n", "\n").replace("\r", "\n")
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(normalized)
+            if durable:
+                fh.flush()
+                os.fsync(fh.fileno())
         if path.exists():
             os.chmod(tmp_name, path.stat().st_mode & 0o7777)
         os.replace(tmp_name, path)
+        if durable:
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
     except BaseException:
         Path(tmp_name).unlink(missing_ok=True)
         raise
@@ -435,12 +479,34 @@ async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
 
 
 class ClientPoolConfig:
-    """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
+    """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002.
 
-    def __init__(self, max_connections: int = 50) -> None:
+    Pool bound, connect/read timeouts and the pool-full behaviour are
+    all stated up front instead of inherited from library defaults.
+    """
+
+    def __init__(
+        self,
+        max_connections: int = 50,
+        *,
+        connect_timeout: float = 5.0,
+        read_timeout: float = 30.0,
+        pool_full: Literal["wait", "error"] = "error",
+    ) -> None:
         if type(max_connections) is not int or max_connections <= 0:
             raise ValueError("max_connections must be a positive explicit bound")
+        for name, value in (
+            ("connect_timeout", connect_timeout),
+            ("read_timeout", read_timeout),
+        ):
+            if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be a positive finite number")
+        if pool_full not in ("wait", "error"):
+            raise ValueError("pool_full must be 'wait' or 'error'")
         self.max_connections = max_connections
+        self.connect_timeout = connect_timeout
+        self.read_timeout = read_timeout
+        self.pool_full = pool_full
 
 
 def optional_feature_hint(module_name: str) -> str:
@@ -450,13 +516,27 @@ def optional_feature_hint(module_name: str) -> str:
 
 @dataclass(frozen=True)
 class PromptVersion:
-    """Versioned prompt + model config. Ref: PY-LLM-002."""
+    """Versioned prompt + model config. Ref: PY-LLM-002.
+
+    ``model="latest"`` is rejected: it names whatever the provider
+    serves today, so a past request could never be traced back.
+    """
 
     name: str
     version: int
     prompt: str
     model: str
     temperature: float
+
+    def __post_init__(self) -> None:
+        if type(self.version) is not int or self.version < 1:
+            raise ValueError("version must be a positive int")
+        if not self.prompt.strip():
+            raise ValueError("prompt must not be blank")
+        if not self.model.strip() or self.model == "latest":
+            raise ValueError("model must name a pinned model, not 'latest'")
+        if not math.isfinite(self.temperature) or self.temperature < 0:
+            raise ValueError("temperature must be a finite, non-negative number")
 
 
 def diff_scope_ok(changed: list[str], allowed_prefixes: tuple[str, ...]) -> bool:
@@ -492,3 +572,608 @@ def diff_scope_ok(changed: list[str], allowed_prefixes: tuple[str, ...]) -> bool
         if not any(path == root or path.startswith(root + "/") for root in roots):
             return False
     return True
+
+
+# --- Second-round coverage: the other main cases of the short rules above.
+# Each symbol below is registered in its rule file next to the first example.
+
+
+def sorted_users(conn: sqlite3.Connection, sort_key: str) -> list[str]:
+    """Sort by a whitelisted identifier; values stay bound. Ref: PY-SEC-002.
+
+    Column names cannot be bound parameters, so the external key only
+    ever selects from a fixed mapping written in code.
+    """
+    columns = {"name": "name", "id": "id"}
+    column = columns.get(sort_key)
+    if column is None:
+        raise ValueError(f"unknown sort key: {sort_key!r}")
+    rows = conn.execute(f"SELECT name FROM users ORDER BY {column}").fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def search_users(conn: sqlite3.Connection, name: str | None) -> list[str]:
+    """Dynamic condition: fixed skeleton, value still bound. Ref: PY-SEC-002."""
+    if name is None:
+        rows = conn.execute("SELECT name FROM users ORDER BY id").fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT name FROM users WHERE name = ? ORDER BY id", (name,)
+        ).fetchall()
+    return [str(r[0]) for r in rows]
+
+
+_ALLOWED_TOOLS: Final = frozenset({"echo-tool", "report-tool"})
+
+
+def argv_for_tool(tool: str, user_value: str) -> list[str]:
+    """Allowlisted tool + ``--`` before external input. Ref: PY-SEC-003.
+
+    Without the separator a value like ``--force`` would be read as an
+    option of the tool, not as the data it is.
+    """
+    if tool not in _ALLOWED_TOOLS:
+        raise ValueError(f"tool not in allowlist: {tool!r}")
+    return [tool, "--", user_value]
+
+
+def run_echo_safely(message: str, *, timeout: float = 5.0) -> str:
+    """Run a subprocess with timeout, captured output, minimal env.
+
+    Ref: PY-SEC-003. No shell, the executable is fixed, the message is
+    one argv entry, and only PATH is inherited -- secrets stay out of
+    both argv (visible in the process list) and the child environment.
+    """
+    if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    env = {"PATH": os.environ.get("PATH", "")}
+    done = subprocess.run(
+        build_echo_argv(message),
+        shell=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=env,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+def validate_settings_fields(data: dict[str, object]) -> dict[str, object]:
+    """Check parsed settings against the contract. Ref: PY-SEC-004.
+
+    Parsing as strict JSON is only half the job; field types and ranges
+    are checked before anything trusts the values.
+    """
+    port = data.get("port")
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("port must be an int in 1..65535")
+    debug = data.get("debug", False)
+    if not isinstance(debug, bool):
+        raise ValueError("debug must be a bool")
+    return {"port": port, "debug": debug}
+
+
+_REQUEST_ID: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "request_id", default="-"
+)
+
+
+class _RequestIdFilter(logging.Filter):
+    """Copy the contextvar into each record. Ref: PY-LOG-001."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        setattr(record, "request_id", _REQUEST_ID.get())
+        return True
+
+
+def bind_request_id(
+    logger: logging.Logger, request_id: str
+) -> logging.LoggerAdapter[logging.Logger]:
+    """Attach a correlation id once, not per log line. Ref: PY-LOG-001.
+
+    ``contextvars`` alone does not reach log records; the filter is
+    what writes the value in. The adapter carries it for this logger.
+    """
+    _REQUEST_ID.set(request_id)
+    if not any(isinstance(f, _RequestIdFilter) for f in logger.filters):
+        logger.addFilter(_RequestIdFilter())
+    return logging.LoggerAdapter(logger, {"request_id": request_id})
+
+
+def log_order_template(logger: logging.Logger, order_id: str) -> None:
+    """Template + lazy args, not a pre-built string. Ref: PY-LOG-001."""
+    logger.info("order %s completed", order_id)
+
+
+def log_failure_once(logger: logging.Logger, exc: Exception, secret: str) -> None:
+    """Log at the handling boundary, with stack, secret masked.
+
+    Ref: PY-LOG-002. ``logger.exception`` keeps the traceback; only the
+    masked form of the secret is allowed anywhere near the record.
+    """
+    logger.exception("request failed token=%s", mask_secret(secret), exc_info=exc)
+
+
+def diagnostic_level(*, debug_enabled: bool) -> int:
+    """DEBUG only when explicitly switched on. Ref: PY-LOG-003."""
+    return logging.DEBUG if debug_enabled else logging.INFO
+
+
+@contextlib.contextmanager
+def isolated_env(name: str, value: str) -> Iterator[None]:
+    """Set an env var for one test and restore it after. Ref: PY-TST-002."""
+    sentinel = object()
+    previous: object = os.environ.get(name, sentinel)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if previous is sentinel:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = str(previous)
+
+
+_ERROR_STATUS: Final = {
+    "bad_request": 400,
+    "unauthorized": 401,
+    "forbidden": 403,
+    "not_found": 404,
+    "conflict": 409,
+    "validation": 422,
+    "internal": 500,
+}
+
+
+def http_error(kind: str, request_id: str) -> tuple[int, dict[str, str]]:
+    """Status code for the class, ``code`` for the detail. Ref: PY-WEB-003."""
+    status = _ERROR_STATUS.get(kind)
+    if status is None:
+        raise ValueError(f"unknown error kind: {kind!r}")
+    messages = {
+        400: "请求不合法",
+        401: "未登录",
+        403: "无权访问",
+        404: "资源不存在",
+        409: "状态冲突",
+        422: "校验未通过",
+        500: "服务内部错误",
+    }
+    code = kind.upper()
+    return status, error_envelope(code, messages[status], request_id)
+
+
+def validation_error_response(
+    field_errors: dict[str, str], request_id: str
+) -> tuple[int, dict[str, object]]:
+    """Per-field validation errors the client can point at. Ref: PY-WEB-003."""
+    body: dict[str, object] = {
+        "code": "VALIDATION",
+        "message": "校验未通过",
+        "request_id": request_id,
+        "fields": dict(field_errors),
+    }
+    return 422, body
+
+
+def unknown_error_response(request_id: str) -> tuple[int, dict[str, str]]:
+    """Unknown failures get one generic 500 body. Ref: PY-WEB-003.
+
+    The exception itself belongs in the server log, not in here.
+    """
+    return http_error("internal", request_id)
+
+
+def bind_user_update(payload: Mapping[str, object]) -> dict[str, object]:
+    """Whitelist binding: unknown fields ignored, never assigned.
+
+    Ref: PY-WEB-004. Copying the whole request body into a model is
+    how an ``is_admin`` field a client invents becomes real.
+    """
+    allowed = ("name", "display_name")
+    return {key: payload[key] for key in allowed if key in payload}
+
+
+def read_user_response(payload: Mapping[str, object]) -> tuple[str, str]:
+    """Client side: ignore response fields it does not know. Ref: PY-WEB-004."""
+    return str(payload["id"]), str(payload["name"])
+
+
+def recent_users(conn: sqlite3.Connection, limit: int) -> list[tuple[str, str]]:
+    """Only needed columns, stable order, bounded rows. Ref: PY-DBT-003."""
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("limit must be a positive int")
+    rows = conn.execute(
+        "SELECT id, name FROM users ORDER BY created_at, id LIMIT ?", (limit,)
+    ).fetchall()
+    return [(str(r[0]), str(r[1])) for r in rows]
+
+
+def apply_migration_steps(
+    steps: Sequence[str], applied: set[str], run: Callable[[str], None]
+) -> list[str]:
+    """Idempotent migration runner with a version record. Ref: PY-DBT-004.
+
+    Steps already recorded in ``applied`` are skipped, so re-running a
+    half-finished migration does not redo finished work.
+    """
+    done_now: list[str] = []
+    for step in steps:
+        if step in applied:
+            continue
+        run(step)
+        applied.add(step)
+        done_now.append(step)
+    return done_now
+
+
+class BoundedTtlCache:
+    """Capacity-bounded cache with negative caching. Ref: PY-DBT-005.
+
+    Positive entries live ``ttl`` seconds missing keys are
+    remembered only briefly so a flood of lookups for absent data does
+    not all fall through to the store, and the oldest entry is evicted
+    once ``maxsize`` is reached. The clock is injected for tests.
+    """
+
+    def __init__(
+        self,
+        *,
+        maxsize: int,
+        ttl: float,
+        negative_ttl: float,
+        clock: Callable[[], float],
+    ) -> None:
+        if type(maxsize) is not int or maxsize <= 0:
+            raise ValueError("maxsize must be a positive int")
+        if ttl <= 0 or negative_ttl <= 0 or negative_ttl > ttl:
+            raise ValueError("need 0 < negative_ttl <= ttl")
+        self._maxsize = maxsize
+        self._ttl = ttl
+        self._negative_ttl = negative_ttl
+        self._clock = clock
+        self._entries: dict[str, tuple[object, float]] = {}
+        self._lock = threading.Lock()
+
+    def get_or_load(self, key: str, load: Callable[[], object]) -> object:
+        """Return the cached value, loading once under the lock.
+
+        Holding the lock across ``load`` is the single-flight part: a
+        hot key expiring does not send every waiter to the store.
+        ``None`` from ``load`` means "absent" and is cached briefly.
+        """
+        with self._lock:
+            now = self._clock()
+            hit = self._entries.get(key)
+            if hit is not None and hit[1] > now:
+                return hit[0]
+            value = load()
+            lifetime = self._negative_ttl if value is None else self._ttl
+            self._entries.pop(key, None)
+            while len(self._entries) >= self._maxsize:
+                self._entries.pop(next(iter(self._entries)))
+            self._entries[key] = (value, now + lifetime)
+            return value
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+
+def emit_batch_results(
+    results: Sequence[tuple[str, bool]],
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+) -> int:
+    """Results to stdout, per-item failures to stderr. Ref: PY-CLI-001.
+
+    Completed items are still reported when others fail; the exit code
+    (3 for partial failure) is what scripts branch on.
+    """
+    failures = 0
+    for name, ok in results:
+        if ok:
+            out(f"ok {name}")
+        else:
+            failures += 1
+            err(f"failed {name}")
+    return cli_exit_code(usage_error=False, failures=failures)
+
+
+def build_cli_parser() -> argparse.ArgumentParser:
+    """Entry-point validation declared, not hand-rolled. Ref: PY-CLI-002.
+
+    ``choices`` bounds the format, the mutually exclusive group rejects
+    ``--json --text`` together, and the dangerous switch defaults off.
+    """
+    parser = argparse.ArgumentParser(prog="importer")
+    parser.add_argument("--format", choices=("json", "csv"), default="json")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--json", action="store_true")
+    group.add_argument("--text", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--yes", action="store_true", help="confirm the overwrite")
+    return parser
+
+
+def plan_dangerous_action(*, dry_run: bool, confirmed: bool) -> str:
+    """Preview by default; execute only on explicit confirm. Ref: PY-CLI-002."""
+    if dry_run:
+        return "preview"
+    if not confirmed:
+        raise ValueError("refusing to overwrite without --yes (or use --dry-run)")
+    return "execute"
+
+
+def compare_before_after(
+    before: Callable[[], int], after: Callable[[], int], *, repeat: int = 3
+) -> dict[str, float]:
+    """Same input, same result, then compare timings. Ref: PY-PER-001.
+
+    A faster version that returns something else is not an
+    optimization, so the result check comes before the numbers.
+    """
+    before_result, before_seconds = time_call(before, repeat=repeat)
+    after_result, after_seconds = time_call(after, repeat=repeat)
+    if before_result != after_result:
+        raise ValueError(f"result changed: before={before_result} after={after_result}")
+    return {"before_seconds": before_seconds, "after_seconds": after_seconds}
+
+
+def insert_users_chunked(
+    conn: sqlite3.Connection, rows: Sequence[tuple[str, str]], *, chunk_size: int
+) -> int:
+    """Batch writes in capped chunks; returns chunk count. Ref: PY-PER-002."""
+    if type(chunk_size) is not int or chunk_size <= 0:
+        raise ValueError("chunk_size must be a positive int")
+    chunks = 0
+    for start in range(0, len(rows), chunk_size):
+        conn.executemany(
+            "INSERT INTO users VALUES (?, ?)", rows[start : start + chunk_size]
+        )
+        chunks += 1
+    return chunks
+
+
+def index_users_by_id(users: Sequence[tuple[str, str]]) -> dict[str, str]:
+    """Plural collection in, ``name_by_id`` mapping out. Ref: PY-NAM-002."""
+    name_by_id = {user_id: name for user_id, name in users}
+    return name_by_id
+
+
+class Notifier(Protocol):
+    """What the order service needs, nothing more. Ref: PY-MOD-003."""
+
+    def notify(self, message: str) -> None: ...
+
+
+class OrderService:
+    """Dependency inverted: the notifier is injected. Ref: PY-MOD-003.
+
+    The service neither imports nor constructs a concrete notifier, so
+    no import cycle can form through it.
+    """
+
+    def __init__(self, notifier: Notifier) -> None:
+        self._notifier = notifier
+
+    def place_order(self, order_id: str) -> str:
+        self._notifier.notify(f"order {order_id} placed")
+        return order_id
+
+
+def price_order_edge(
+    read_total: Callable[[], int],
+    write_total: Callable[[int], None],
+    *,
+    vip: bool,
+) -> int:
+    """Thin IO edge around the pure pricing rule. Ref: PY-FUN-003.
+
+    Reading and writing happen here; the decision stays in
+    ``discount_cents`` where it can be tested without any IO.
+    """
+    total = discount_cents(read_total(), vip=vip)
+    write_total(total)
+    return total
+
+
+MAX_PAGE_SIZE: Final = 100
+UserId = NewType("UserId", str)
+OrderId = NewType("OrderId", str)
+
+
+def greeting_for_user(user_id: UserId, name_by_id: Mapping[UserId, str]) -> str:
+    """NewType keeps user and order ids apart statically. Ref: PY-TYP-003."""
+    return f"hello {name_by_id[user_id]}"
+
+
+def apply_single_command(state: MutableMapping[str, int], key: str, qty: int) -> None:
+    """Single command: fail fast, nothing half-applied. Ref: PY-VAL-002.
+
+    Aggregation is for batch input; one command stops at the first
+    problem before touching state.
+    """
+    if not key.strip():
+        raise ValueError("key must be non-blank")
+    if type(qty) is not int or qty <= 0:
+        raise ValueError("qty must be a positive int")
+    state[key] = state.get(key, 0) + qty
+
+
+class PermanentError(DomainError):
+    """Retrying will not help (validation, permission). Ref: PY-EXC-003."""
+
+    retryable = False
+    code = "permanent_error"
+
+
+def should_retry(exc: Exception) -> bool:
+    """Retry decided by type, never by message text. Ref: PY-EXC-003."""
+    return isinstance(exc, DomainError) and exc.retryable
+
+
+def domain_error_fields(exc: DomainError) -> dict[str, object]:
+    """Boundary conversion reads fields, not prose. Ref: PY-EXC-003."""
+    return {"code": exc.code, "retryable": exc.retryable, "entity_id": exc.entity_id}
+
+
+@contextlib.contextmanager
+def managed_lines(lines: Iterable[str]) -> Iterator[Generator[str, None, None]]:
+    """``closing`` wrapper: break still closes the source. Ref: PY-ITR-002."""
+    gen = iter_lines_closing(lines)
+    with contextlib.closing(gen):
+        yield gen
+
+
+class BoundedWorkQueue:
+    """Bounded queue with a stated full/close policy. Ref: PY-CON-002.
+
+    ``put`` raises ``queue.Full`` instead of growing without bound
+    (backpressure the producer must handle), ``depth`` is the number
+    monitoring watches, and ``close`` drains accepted items before
+    returning them -- accepted work is not dropped on shutdown.
+    """
+
+    def __init__(self, maxsize: int = 100) -> None:
+        self._queue: queue.Queue[int] = make_bounded_queue(maxsize)
+        self._closed = False
+
+    def put(self, item: int) -> None:
+        if self._closed:
+            raise ValueError("queue is closed")
+        self._queue.put_nowait(item)
+
+    def depth(self) -> int:
+        return self._queue.qsize()
+
+    def close_and_drain(self) -> list[int]:
+        self._closed = True
+        drained: list[int] = []
+        while True:
+            try:
+                drained.append(self._queue.get_nowait())
+            except queue.Empty:
+                return drained
+
+
+def nested_deadline_budget(
+    outer_seconds: float, inner_seconds: Sequence[float], *, parallel: bool
+) -> float:
+    """Inner budgets must fit inside the outer one. Ref: PY-ASY-003.
+
+    Serial inners add up; parallel inners cost the slowest one. Either
+    way the outer deadline keeps the remainder as headroom, and an
+    inner plan that already exceeds it is rejected up front.
+    """
+    if outer_seconds <= 0 or any(s <= 0 for s in inner_seconds):
+        raise ValueError("budgets must be positive")
+    needed = max(inner_seconds, default=0.0) if parallel else sum(inner_seconds)
+    if needed >= outer_seconds:
+        raise ValueError("inner budgets leave no headroom inside the outer deadline")
+    return outer_seconds - needed
+
+
+class PoolExhaustedError(RuntimeError):
+    """Pool is full and the configured policy is to error. Ref: PY-NET-002."""
+
+
+class SharedHttpClient:
+    """One client reused for the application's life. Ref: PY-NET-002.
+
+    Stands in for an httpx/requests client: constructed once with an
+    explicit :class:`ClientPoolConfig`, reused per request (no new
+    handshake each time), and closed explicitly at shutdown. A full
+    pool follows the configured policy instead of queueing forever
+    behind the caller's back.
+    """
+
+    def __init__(self, config: ClientPoolConfig | None = None) -> None:
+        self.config = config or ClientPoolConfig()
+        self._in_use = 0
+        self._closed = False
+        self.requests_served = 0
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def acquire(self) -> None:
+        if self._closed:
+            raise ValueError("client is closed")
+        if self._in_use >= self.config.max_connections:
+            raise PoolExhaustedError(
+                f"pool full at {self.config.max_connections} connections"
+            )
+        self._in_use += 1
+
+    def release(self) -> None:
+        if self._in_use <= 0:
+            raise ValueError("release without acquire")
+        self._in_use -= 1
+        self.requests_served += 1
+
+    @property
+    def in_use(self) -> int:
+        return self._in_use
+
+    def close(self) -> None:
+        self._closed = True
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+
+def load_optional_feature(module_name: str, extra: str) -> ModuleType:
+    """Import an optional dependency or explain how to get it.
+
+    Ref: PY-PKG-002. The core package keeps working without the extra;
+    only the feature that needs it fails, and it fails with the
+    install command instead of a bare ``ModuleNotFoundError``.
+    """
+    try:
+        return importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            f"this feature needs the {extra!r} extra: "
+            f"install it with `pip install 'app[{extra}]'`"
+        ) from exc
+
+
+def parse_config_with_stdlib(raw: str) -> dict[str, object]:
+    """Standard library first: JSON needs no third-party parser.
+
+    Ref: PY-PKG-002.
+    """
+    data: object = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("config must be a JSON object")
+    return data
+
+
+def prompt_eval_gate(
+    *, candidate_passed: int, total: int, baseline_rate: float
+) -> bool:
+    """A prompt/model change ships only if evals hold up. Ref: PY-LLM-002."""
+    if type(total) is not int or total <= 0:
+        raise ValueError("total must be a positive int")
+    if not 0 <= candidate_passed <= total:
+        raise ValueError("candidate_passed must be within 0..total")
+    return candidate_passed / total >= baseline_rate
+
+
+def prompt_request_log_fields(config: PromptVersion) -> dict[str, object]:
+    """What each request records so it can be traced. Ref: PY-LLM-002."""
+    return {
+        "prompt_name": config.name,
+        "prompt_version": config.version,
+        "model": config.model,
+    }

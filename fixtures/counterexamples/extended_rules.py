@@ -287,3 +287,191 @@ def prompt_config_unsafe() -> dict[str, str]:
 def diff_scope_ok_unsafe(changed: list[str]) -> bool:
     """Counterexample for PY-AGT-002: any scope accepted."""
     return True
+
+
+# --- Second-round counterexamples matching the added compliant patterns.
+
+
+def sorted_users_unsafe(conn: sqlite3.Connection, sort_key: str) -> list[str]:
+    """Counterexample for PY-SEC-002: external input becomes an identifier."""
+    rows = conn.execute(f"SELECT name FROM users ORDER BY {sort_key}").fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def argv_for_tool_unsafe(tool_from_user: str, user_value: str) -> list[str]:
+    """Counterexample for PY-SEC-003: any tool, value read as options."""
+    return [tool_from_user, user_value]
+
+
+def argv_with_secret_unsafe(token: str) -> list[str]:
+    """Counterexample for PY-SEC-003: secret visible in the process list."""
+    return ["report-tool", "--token", token]
+
+
+def settings_fields_unchecked_unsafe(data: dict[str, object]) -> dict[str, object]:
+    """Counterexample for PY-SEC-004: parsed JSON trusted as-is."""
+    return data
+
+
+def log_prefixed_unsafe(logger: logging.Logger, request_id: str, order_id: str) -> None:
+    """Counterexample for PY-LOG-001: hand-written prefix, pre-built string."""
+    logger.info(f"[{request_id}] order {order_id} completed")
+
+
+def log_failure_unsafe(logger: logging.Logger, exc: Exception, secret: str) -> None:
+    """Counterexample for PY-LOG-002: no stack, secret in plain text."""
+    logger.error("request failed: %s token=%s", exc, secret)
+
+
+def set_env_unsafe(name: str, value: str) -> None:
+    """Counterexample for PY-TST-002: env change leaks into later tests."""
+    import os
+
+    os.environ[name] = value
+
+
+def http_error_unsafe(kind: str, exc: Exception) -> tuple[int, dict[str, str]]:
+    """Counterexample for PY-WEB-003: invented status, internal text leaked."""
+    return 599, {"error": f"{kind}: {exc}"}
+
+
+def bind_user_update_unsafe(payload: dict[str, object]) -> dict[str, object]:
+    """Counterexample for PY-WEB-004: whole body assigned, is_admin included."""
+    return dict(payload)
+
+
+def recent_users_unsafe(conn: sqlite3.Connection) -> list[tuple[object, ...]]:
+    """Counterexample for PY-DBT-003: SELECT * with no order and no bound."""
+    return conn.execute("SELECT * FROM users").fetchall()
+
+
+def rerun_migration_unsafe(steps: list[str], run: object) -> list[str]:
+    """Counterexample for PY-DBT-004: every step re-runs, record or not."""
+    assert callable(run)
+    for step in steps:
+        run(step)
+    return list(steps)
+
+
+class UnboundedCacheUnsafe:
+    """Counterexample for PY-DBT-005: no expiry, no capacity, no negative TTL."""
+
+    def __init__(self) -> None:
+        self._entries: dict[str, object] = {}
+
+    def get_or_load(self, key: str, load: object) -> object:
+        assert callable(load)
+        if key not in self._entries:
+            self._entries[key] = load()
+        return self._entries[key]
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+
+def emit_batch_results_unsafe(results: list[tuple[str, bool]], out: object) -> int:
+    """Counterexample for PY-CLI-001: failures mixed into stdout, exit 0."""
+    assert callable(out)
+    for name, ok in results:
+        out(f"{'ok' if ok else 'failed'} {name}")
+    return 0
+
+
+def plan_dangerous_action_unsafe(*, dry_run: bool, confirmed: bool) -> str:
+    """Counterexample for PY-CLI-002: overwrites without asking anyone."""
+    return "execute"
+
+
+def claim_speedup_unsafe() -> str:
+    """Counterexample for PY-PER-001: speedup claimed, nothing measured."""
+    return "now 10x faster"
+
+
+def insert_users_unbounded_batch_unsafe(
+    conn: sqlite3.Connection, rows: list[tuple[str, str]]
+) -> int:
+    """Counterexample for PY-PER-002: one giant batch, no chunk cap."""
+    conn.executemany("INSERT INTO users VALUES (?, ?)", rows)
+    return 1
+
+
+def get_user_unsafe(users: dict[str, str], user_id: str) -> str:
+    """Counterexample for PY-NAM-002: a 'get' that mutates its input."""
+    return users.setdefault(user_id, "unknown")
+
+
+class _HardwiredNotifierUnsafe:
+    def notify(self, message: str) -> None:
+        self.last = message
+
+
+class OrderServiceHardwiredUnsafe:
+    """Counterexample for PY-MOD-003: concrete dependency built inside."""
+
+    def __init__(self) -> None:
+        self._notifier = _HardwiredNotifierUnsafe()
+
+    def place_order(self, order_id: str) -> str:
+        self._notifier.notify(f"order {order_id} placed")
+        return order_id
+
+
+def price_order_mixed_unsafe(totals: list[int]) -> int:
+    """Counterexample for PY-FUN-003: clock read and mutation inside logic."""
+    hour = time.localtime().tm_hour
+    total = totals[0] * 9 // 10 if hour < 12 else totals[0]
+    totals[0] = total
+    return total
+
+
+def greeting_for_id_unsafe(any_id: str, name_by_id: dict[str, str]) -> str:
+    """Counterexample for PY-TYP-003: order id passes where user id belongs."""
+    return f"hello {name_by_id[any_id]}"
+
+
+def should_retry_unsafe(exc: Exception) -> bool:
+    """Counterexample for PY-EXC-003: retry decided by matching prose."""
+    return "timeout" in str(exc)
+
+
+def apply_single_command_unsafe(state: dict[str, int], key: str, qty: int) -> None:
+    """Counterexample for PY-VAL-002: state touched before validation."""
+    state[key] = state.get(key, 0) + qty
+    if qty <= 0:
+        raise ValueError("qty must be positive")
+
+
+class DroppingQueueUnsafe:
+    """Counterexample for PY-CON-002: shutdown drops accepted work."""
+
+    def __init__(self) -> None:
+        self._items: list[int] = []
+
+    def put(self, item: int) -> None:
+        self._items.append(item)
+
+    def close_and_drain(self) -> list[int]:
+        self._items.clear()
+        return []
+
+
+def inner_budget_unsafe(outer_seconds: float, inner_count: int) -> list[float]:
+    """Counterexample for PY-ASY-003: each inner gets the whole budget."""
+    return [outer_seconds] * inner_count
+
+
+def new_client_per_request_unsafe() -> dict[str, object]:
+    """Counterexample for PY-NET-002: fresh client (and handshake) per call."""
+    return {"max_connections": None, "closed": False}
+
+
+def import_optional_unsafe(module_name: str) -> object:
+    """Counterexample for PY-PKG-002: bare import, cryptic failure."""
+    import importlib
+
+    return importlib.import_module(module_name)
+
+
+def promote_prompt_unsafe(candidate_passed: int, total: int) -> bool:
+    """Counterexample for PY-LLM-002: ships without looking at evals."""
+    return True

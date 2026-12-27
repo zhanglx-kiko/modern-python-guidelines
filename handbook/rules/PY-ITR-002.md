@@ -35,6 +35,12 @@ symbol = "iter_lines_closing"
 description_zh = "iter_lines_closing 在 finally 里把关闭传给内层迭代器，消费方提前停也能释放资源。"
 description_en = "iter_lines_closing propagates close to the inner iterator in a finally block, so early stops still release resources."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "managed_lines"
+description_zh = "用 closing 管理生成器，提前 break 也确定关闭。"
+description_en = "``closing`` wrapper: break still closes the source."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "iter_lines_unclosed_unsafe"
@@ -114,6 +120,16 @@ def iter_lines_closing(lines: Iterable[str]) -> Generator[str, None, None]:
         close = getattr(iterator, "close", None)
         if callable(close):
             close()
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#managed_lines -->
+```python
+@contextlib.contextmanager
+def managed_lines(lines: Iterable[str]) -> Iterator[Generator[str, None, None]]:
+    """``closing`` wrapper: break still closes the source. Ref: PY-ITR-002."""
+    gen = iter_lines_closing(lines)
+    with contextlib.closing(gen):
+        yield gen
 ```
 
 ---
