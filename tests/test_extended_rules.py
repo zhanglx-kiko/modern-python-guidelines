@@ -1073,17 +1073,25 @@ def test_py_obj_003_eq_returns_not_implemented() -> None:
 def test_py_sec_005_absolute_and_symlink_escape(tmp_path: Path) -> None:
     root = tmp_path / "data"
     root.mkdir()
-    outside = tmp_path / "secret.txt"
-    outside.write_text("s", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("s", encoding="utf-8")
     with pytest.raises(ValueError):
-        resolve_under_root(root, str(outside))  # absolute path outside root
-    link = root / "link.txt"
+        resolve_under_root(root, str(outside / "secret.txt"))
+    link = root / "link"
     try:
-        link.symlink_to(outside)
+        link.symlink_to(outside, target_is_directory=True)
     except OSError:
-        pytest.skip("symlinks not available here")
+        if os.name != "nt":
+            raise
+        result = subprocess.run(
+            ["cmd.exe", "/c", "mklink", "/J", str(link), str(outside)],
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr or result.stdout
     with pytest.raises(ValueError):
-        resolve_under_root(root, "link.txt")
+        resolve_under_root(root, "link/secret.txt")
 
 
 def test_py_itr_002_managed_lines_break_closes() -> None:

@@ -64,7 +64,7 @@ jobs:
           "$VENV_PY" -m examples.replenishment examples/data/mixed.jsonl > /dev/null
           CLI_EXIT=$?
           set -e
-          test "$CLI_EXIT" -eq 2
+          test "$CLI_EXIT" -eq 3
 
       - name: Run read-only verification suite (Windows)
         if: runner.os == 'Windows'
@@ -83,8 +83,8 @@ jobs:
           & $venvPy -m tools.verify --expected-python "${{ matrix.python-version }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $venvPy -m examples.replenishment examples/data/mixed.jsonl | Out-Null
-          if ($LASTEXITCODE -ne 2) {
-            Write-Error "Expected exit code 2 for mixed.jsonl, got $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 3) {
+            Write-Error "Expected exit code 3 for mixed.jsonl, got $LASTEXITCODE"
             exit 1
           }
           exit 0

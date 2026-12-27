@@ -10,8 +10,8 @@ from pathlib import Path
 
 from tools._common import REPO_ROOT
 
-# Simulate earlier native commands, preserving the step's control flow. Use
-# the actual mixed-input CLI for the success case. Never recursively run verify.
+# Simulate earlier native commands with controlled exit codes to exercise the
+# workflow branch. The real mixed-input CLI is run by the workflow itself.
 _STUB = """
 import sys
 from pathlib import Path
@@ -53,6 +53,8 @@ def main() -> None:
             *((i, 17) for i in range(5)),
             (5, 0),
             (5, 1),
+            (5, 2),
+            (5, 3),
             (5, 19),
         ]:
             calls.write_bytes(b"")
@@ -76,7 +78,12 @@ def main() -> None:
                 capture_output=True,
                 timeout=30,
             )
-            expected = 0 if stop == -1 else 1 if stop == 5 else code
+            if stop == -1 or (stop == 5 and code == 3):
+                expected = 0
+            elif stop == 5:
+                expected = 1
+            else:
+                expected = code
             sequence = calls.read_text(encoding="ascii").splitlines()
             if result.returncode != expected or sequence != [
                 str(n) for n in range(5 if stop == -1 else stop + 1)
