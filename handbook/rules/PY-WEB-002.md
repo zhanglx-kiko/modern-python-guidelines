@@ -14,8 +14,8 @@ chapter_en = "Chapter 21 · Web APIs and Framework Practices"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "对外列表接口，尤其是数据会涨、会边写边读的集合；确有界的字典表可全量返回但要写明上界。"
+applicability_en = "List endpoints, especially collections that grow or are read while written; provably bounded lookup tables may return everything with the bound documented."
 summary_en = "Cap page size server-side, return continuation cursors for large or changing datasets, and keep ordering stable."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具判断不了表会涨到多大、排序键稳不稳定，分页上限合不合理要看数据量和调用方。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot judge how large the table will grow or whether the sort key is stable; caps depend on data volume and callers.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "paginate"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "paginate 按 (created_at, id) 做游标分页并把 limit 截到 100 以内，还回传下一页游标。"
+description_en = "paginate does keyset paging on (created_at, id), caps limit at 100, and returns the next cursor."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "paginate_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "paginate_unsafe 客户端传多大 limit 就返回多少，一次请求能把全表拖回来。"
+description_en = "paginate_unsafe returns whatever limit the client asks for, so one request can drag back the whole table."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_web_002_pagination_cap_and_cursor"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "传超大 limit 只拿到上限条数，拿游标翻第二页接得上且不重不漏，反例则一次返回全部。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：上限加游标是本手册对列表接口的默认姿势，深偏移的重漏问题在设计理由里写了。"
 [agent]
 priority = 2
 trigger_terms = ["PY-WEB-002", "列表接口应分页并设上限，游标分页优于深偏移", "第21章 Web API 与框架实践", "分页", "游标分页", "page size", "pagination", "列表接口上限", "列表返回太多", "翻页查询", "每页多少条", "翻到后面很慢", "limit offset", "游标翻页"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先估这张表现在和一年后各多大、写入频不频繁，再决定偏移还是游标、默认页大小和上限各多少。", "排序键必须唯一稳定，单用 created_at 会撞，确认有没有 id 之类的第二键兜底。"]
+required_evidence_zh = ["传 limit=10000 实际只回来上限条数，响应里带下一页游标或 has_more。", "边插入边翻页的测试用例不重不漏，或者明确说明该接口为何可以接受偏移分页。"]
+stop_conditions_zh = ["调用方坚持要任意跳页加精确总数、数据量又大到深偏移扛不住时停下，先谈需求取舍再选方案。"]
+human_decision_zh = ["页大小上限、是否提供总数、导出走不走异步任务，由负责人在体验与成本之间拍板。"]
 ```
 
 ---
@@ -122,13 +122,13 @@ def paginate(
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具判断不了表会涨到多大、排序键稳不稳定，分页上限合不合理要看数据量和调用方。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_002_pagination_cap_and_cursor` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_002_pagination_cap_and_cursor`：传超大 limit 只拿到上限条数，拿游标翻第二页接得上且不重不漏，反例则一次返回全部。
 
 ---
 

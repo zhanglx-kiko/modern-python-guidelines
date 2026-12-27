@@ -14,8 +14,8 @@ chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "处理外部字节流的地方：请求体、上传文件、消息队列、缓存里读回来的数据，凡是来源不可信的反序列化都归这条管。"
+applicability_en = "Any deserialization of untrusted bytes — request bodies, uploads, queue messages, cache read-backs."
 summary_en = "Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能搜到 pickle.loads 字样，但判断不了这份字节到底可不可信、签名校验是不是真在解析之前做。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can grep for pickle.loads but cannot judge whether the bytes are trusted or signature checks truly run before parsing.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "parse_settings_json"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "parse_settings_json 用 json.loads 解析后再校验是 dict，外部数据只会变成纯数据、执行不了代码。"
+description_en = "parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "parse_settings_pickle_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "parse_settings_pickle_unsafe 直接 pickle.loads 外部字节，构造好的 __reduce__ 在解析当下就执行任意代码。"
+description_en = "parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_004_json_parsing_rejects_code_payload"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "正常 JSON 能解析成 dict；恶意 pickle 载荷经反例确实触发了副作用，证明危险不是理论上的。"
 
 [[sources]]
 title = "Python Standard Library — pickle (warning on untrusted data)"
 url = "https://docs.python.org/3/library/pickle.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "pickle 文档开头的警告写得很直白：不要反序列化不可信数据，本条就是把这句落成禁令。"
 [agent]
 priority = 1
 trigger_terms = ["PY-SEC-004", "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入", "第20章 安全编码及配置管理", "反序列化", "pickle 安全", "yaml.load", "unsafe deserialization", "不安全加载", "pickle.loads", "yaml.safe_load", "恶意 pickle 文件", "加载不可信数据", "pickle 加载数据", "不可信数据加载"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先追这份字节的来源：谁写的、经过哪些存储和传输、中间有没有可能被换掉，答不上来就按不可信处理。", "确认替代格式够不够用：JSON 装不下的类型（datetime、Decimal）先定好编码约定，别解析到一半再想。"]
+required_evidence_zh = ["代码里搜不到对外部数据的 pickle/marshal/非 safe yaml.load，入口处是纯数据格式加结构校验。", "拿一份构造过的恶意载荷在测试里试入口，得到的是解析或校验错误，而不是载荷被执行。"]
+stop_conditions_zh = ["存量数据只有 pickle 格式、又说不清当初是谁写的时停下，先定迁移或签名方案，别直接 loads 读生产数据。"]
+human_decision_zh = ["同信任域内是否允许继续用 pickle、HMAC 密钥谁管怎么轮换，由负责人定。"]
 ```
 
 ---
@@ -118,13 +118,13 @@ def parse_settings_json(raw: bytes) -> dict[str, object]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能搜到 pickle.loads 字样，但判断不了这份字节到底可不可信、签名校验是不是真在解析之前做。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_004_json_parsing_rejects_code_payload` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_004_json_parsing_rejects_code_payload`：正常 JSON 能解析成 dict；恶意 pickle 载荷经反例确实触发了副作用，证明危险不是理论上的。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 21 · Web APIs and Framework Practices"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "已经有外部消费者的接口演进；没对外发布的内部接口可直接改，但要同步全部调用方同批发布。"
+applicability_en = "Evolving APIs that already have external consumers; unpublished internal APIs may change directly if all callers ship together."
 summary_en = "Additive changes within a version; removals/renames/semantic changes require versioning and a deprecation window."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具不知道谁在消费旧字段、调用量还剩多少，删字段安不安全要靠监控数据说话。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot know who still consumes an old field or how much traffic remains; safe removal needs monitoring data.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "serialize_user_v1"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "serialize_user_v1 保留 id 和 name 又新增 display_name，老客户端读旧字段、新客户端用新字段互不影响。"
+description_en = "serialize_user_v1 keeps id and name while adding display_name, so old and new clients both work."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "serialize_user_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "serialize_user_unsafe 把 id 改名成 user_id，老客户端当场读不到字段，属于同版本内的破坏性变更。"
+description_en = "serialize_user_unsafe renames id to user_id, breaking old clients on the spot — a breaking change inside one version."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_web_004_additive_fields_keep_compatibility"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "新响应里旧字段 id 还在且值不变，反例改名后 id 直接消失。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：同版本只做兼容新增、破坏性变更走新版本，废弃要公告窗口并看调用量归零。"
 [agent]
 priority = 3
 trigger_terms = ["PY-WEB-004", "接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本", "第21章 Web API 与框架实践", "接口版本", "API 兼容", "字段废弃", "api versioning", "破坏性变更", "接口改了老客户端", "删字段会不会挂", "向后兼容接口", "老版本客户端", "加字段兼容", "breaking change"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先查这个接口有哪些消费者、旧字段调用量多少，没有数据就先加监控再谈下线。", "分清这次改动是加字段还是删改语义，后者直接按新版本或双写过渡规划，别混在小改动里。"]
+required_evidence_zh = ["旧客户端的契约测试在新响应上照样绿，新字段是可选的、缺省不影响老逻辑。", "废弃字段有公告和下线窗口，移除前有调用量归零的监控截图或数据。"]
+stop_conditions_zh = ["安全原因必须立刻下线某个字段或版本时停下，走应急流程并通知消费者，不要悄悄删。", "写入接口想把请求体整体绑进模型图省事时停下，先定字段白名单防批量赋值。"]
+human_decision_zh = ["下线窗口留多长、新版本何时切、未知字段拒绝还是忽略，由负责人结合消费者节奏拍板。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def serialize_user_v1(user_id: str, name: str) -> dict[str, str]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具不知道谁在消费旧字段、调用量还剩多少，删字段安不安全要靠监控数据说话。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_004_additive_fields_keep_compatibility` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_004_additive_fields_keep_compatibility`：新响应里旧字段 id 还在且值不变，反例改名后 id 直接消失。
 
 ---
 

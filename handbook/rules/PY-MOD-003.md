@@ -14,8 +14,8 @@ chapter_en = "Chapter 2 · Modules, Imports, and Docstrings"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "模块之间互相 import 报循环、或想用函数内延迟导入绕过去的时候；仅类型标注的循环走 TYPE_CHECKING。"
+applicability_en = "When modules import each other in a cycle or a local import is about to paper over it; annotation-only cycles use TYPE_CHECKING."
 summary_en = "Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能画出导入图，但共享部分该抽到哪、依赖方向该朝哪边，是结构判断。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can draw the import graph, but where shared code belongs and which way dependencies should point is a structural call.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "shared_status_label"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "shared_status_label 是无回头依赖的叶子模块式小函数，两边都 import 它，谁也不用等谁。"
+description_en = "shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "status_label_with_local_import_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "status_label_with_local_import_unsafe 把 import 藏进函数里躲循环，结构问题还在，还每次调用都付导入开销。"
+description_en = "status_label_with_local_import_unsafe hides the import inside the function; the cycle remains and every call pays import cost."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_mod_003_shared_helper"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "共享小函数对已知和未知状态都返回预期标签，证明抽出去的逻辑本身没坏。"
 
 [[sources]]
 title = "Python Standard Library — import system"
 url = "https://docs.python.org/3/reference/import.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "import 系统文档对循环导入的说明：部分初始化的模块正是报错来源，拆叶子模块是根治办法。"
 [agent]
 priority = 2
 trigger_terms = ["PY-MOD-003", "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖", "第2章 模块、导入与文档字符串", "循环导入", "circular import", "import 循环", "延迟导入", "互相导入", "模块互相依赖", "循环依赖", "导入死循环", "partially initialized module", "import cycle"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先画清谁 import 谁、共享的到底是类型常量异常还是行为：前者抽叶子模块，后者考虑 Protocol 倒置。", "确认这处循环是不是只有类型标注需要，是的话 TYPE_CHECKING 就够了，别动结构。"]
+required_evidence_zh = ["改完后运行导入检查，模块顶层 import 一次过，依赖图单向，函数里没有为躲循环藏的延迟导入。", "确需延迟导入的（插件注册等）旁边有注释写明机制和原因。"]
+stop_conditions_zh = ["拆分会牵动公开 API 或包结构、影响面说不清时停下，先把依赖图和迁移步骤列出来请人定。"]
+human_decision_zh = ["共享模块放哪一层、包边界怎么划，由负责人结合整体结构拍板。"]
 ```
 
 ---
@@ -120,13 +120,13 @@ def shared_status_label(status: str) -> str:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能画出导入图，但共享部分该抽到哪、依赖方向该朝哪边，是结构判断。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_mod_003_shared_helper` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_mod_003_shared_helper`：共享小函数对已知和未知状态都返回预期标签，证明抽出去的逻辑本身没坏。
 
 ---
 

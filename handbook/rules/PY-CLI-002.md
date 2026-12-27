@@ -14,8 +14,8 @@ chapter_en = "Chapter 17 · Project Structure and Module Boundaries"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "命令行入口的参数校验，配置文件驱动的工具把同一原则放在配置加载期；内部脚本可简化提示但校验不能省。"
+applicability_en = "Argument validation at CLI entry; config-driven tools apply the same principle at config load. Internal scripts may simplify messages but not skip checks."
 summary_en = "Use argparse types/choices and early validation; error messages show the offending value class and how to fix."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具判断不了提示文案对用户够不够可行动，危险操作该不该加确认也得看场景。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot judge whether an error message is actionable for users or whether a dangerous operation needs confirmation.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "parse_positive_int"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "parse_positive_int 作为 argparse 的 type 函数在入口就拦下零和负数，错误信息写清期望什么。"
+description_en = "parse_positive_int plugs into argparse as a type callable, rejecting zero and negatives at entry with a clear expectation."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "parse_positive_int_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "parse_positive_int_unsafe 只做 int() 转换，0 和负数一路放行到业务里才出问题。"
+description_en = "parse_positive_int_unsafe only calls int(), letting 0 and negatives through to fail later inside the logic."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_cli_002_argument_validation"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "正数正常解析，0 被 ArgumentTypeError 拦下，反例则把 0 原样放行。"
 
 [[sources]]
 title = "Python Standard Library — argparse"
 url = "https://docs.python.org/3/library/argparse.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "argparse 文档的 type/choices 与互斥分组：校验声明在入口，是本条快速失败的落点。"
 [agent]
 priority = 3
 trigger_terms = ["PY-CLI-002", "CLI 参数应在入口快速校验并给出可行动的用法提示", "第17章 项目结构与模块边界", "argparse 校验", "命令行参数", "用法提示", "cli validation", "参数错了早点报", "入口先校验参数", "怎么用没提示", "参数传错早报错", "invalid CLI argument", "argparse 报错", "usage message"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先列参数的类型、范围、互斥关系，哪些非法组合要在产生任何副作用之前就拦下。", "危险操作（删、覆盖、批量改）先想好 --dry-run 预览和确认开关长什么样，默认不静默执行。"]
+required_evidence_zh = ["测试里传非法参数时在动任何文件和数据之前就失败，提示里有错在哪、期望什么和示例用法。", "危险命令带 --dry-run 跑一遍只打印将要做什么、不真执行，输出能核对范围。"]
+stop_conditions_zh = ["参数合法性依赖运行时状态、入口处判不了时停下，先定分层校验的边界，别把堆栈甩给用户兜底。"]
+human_decision_zh = ["确认开关是交互式询问还是显式 flag、dry-run 是否必备，由负责人结合使用场景定。"]
 ```
 
 ---
@@ -118,13 +118,13 @@ def parse_positive_int(raw: str) -> int:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具判断不了提示文案对用户够不够可行动，危险操作该不该加确认也得看场景。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cli_002_argument_validation` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cli_002_argument_validation`：正数正常解析，0 被 ArgumentTypeError 拦下，反例则把 0 原样放行。
 
 ---
 

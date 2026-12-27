@@ -14,8 +14,8 @@ chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "自研存口令、发令牌验证码会话 ID、比对签名的地方；已有统一身份系统管口令时，本条只管自研的那部分。"
+applicability_en = "Home-grown password storage, token/OTP/session generation, and secret comparison; with a central IdP it covers only the home-grown parts."
 summary_en = "Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能拦 random 生成令牌这类字面写法，但迭代次数够不够、盐存没存对、旧哈希怎么迁移都得人判断。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can flag random-based tokens, but iteration counts, salt storage, and legacy-hash migration need human judgment.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "hash_password"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "hash_password 用 pbkdf2_hmac 跑 60 万轮加盐存口令，verify_password 用 compare_digest 比对，令牌走 secrets。"
+description_en = "hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "hash_password_fast_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "hash_password_fast_unsafe 用无盐 SHA-256 存口令，算得快又可预计算，拖库后离线爆破几乎不设防。"
+description_en = "hash_password_fast_unsafe stores passwords as unsalted SHA-256 — fast and precomputable, so a leaked DB cracks easily."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_006_password_hash_and_token"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "对口令算对、错口令验不过、两次生成的令牌长度达标，并对照无盐快哈希同输入同输出的问题。"
 
 [[sources]]
 title = "Python Standard Library — hashlib / secrets"
 url = "https://docs.python.org/3/library/hashlib.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "hashlib 与 secrets 文档：pbkdf2_hmac/scrypt 是口令专用慢哈希，secrets 才是令牌该用的随机源。"
 [agent]
 priority = 1
 trigger_terms = ["PY-SEC-006", "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较", "第20章 安全编码及配置管理", "密码哈希", "口令存储", "token 生成", "secrets 模块", "恒定时间比较", "password hashing", "密码怎么存", "密码明文存储", "bcrypt 哈希", "argon2 哈希", "compare_digest", "随机令牌生成"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先分清手里的是口令、令牌还是文件校验：口令要慢哈希加盐，令牌要 secrets，完整性校验才轮得到快哈希。", "存量口令现在是什么格式、登录时能不能顺手升级重哈希，先摸清再定迁移路径。"]
+required_evidence_zh = ["库里存的是带盐的慢哈希串、看不到明文也看不到裸 SHA-256，测试里同一口令两次注册存出的值不一样。", "令牌生成和秘密比较的代码里分别是 secrets 与 compare_digest，搜不到 random 和 == 比秘密。"]
+stop_conditions_zh = ["要动存量口令的哈希格式、或者迭代次数想调低保性能时停下，这类取舍先过安全评审。"]
+human_decision_zh = ["慢哈希选 pbkdf2/scrypt 还是引 argon2、参数定多高，由负责人在安全与登录延迟之间拍板。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def hash_password(password: str, salt: bytes) -> bytes:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能拦 random 生成令牌这类字面写法，但迭代次数够不够、盐存没存对、旧哈希怎么迁移都得人判断。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_006_password_hash_and_token` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_006_password_hash_and_token`：对口令算对、错口令验不过、两次生成的令牌长度达标，并对照无盐快哈希同输入同输出的问题。
 
 ---
 

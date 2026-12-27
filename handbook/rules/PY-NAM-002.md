@@ -14,8 +14,8 @@ chapter_en = "Chapter 1 · Naming, Layout, and Formatting"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "新写或改名的布尔、集合、函数命名；与外部协议字段同名的保留原名，在转换层映射。"
+applicability_en = "Naming new or renamed booleans, collections, and functions; external protocol fields keep their names and map at the boundary."
 summary_en = "Boolean names read as predicates; collection names are plural; avoid negated boolean names."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能挑否定命名这类字面问题，但名字和实际语义对不对得上、查询函数有没有副作用，查不出来。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can flag negated names literally, but not whether a name matches its semantics or a query function secretly mutates.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "can_checkout"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "can_checkout 读起来就是判断句，is_active 一眼知道是布尔，item_count 也标明了是计数。"
+description_en = "can_checkout reads as a predicate, is_active is obviously boolean, and item_count says it is a count."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "checkout_flag_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "checkout_flag_unsafe 用 not_disabled 这种否定命名，条件里再取反就成了双重否定，谁看谁愣。"
+description_en = "checkout_flag_unsafe uses the negated not_disabled; negating it again in a condition makes a double negative nobody parses at a glance."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_nam_002_boolean_naming"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "can_checkout 在激活且有商品时为真、未激活时为假，名字和行为对得上。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：布尔用 is/has/can、集合用复数、字典可带 name_by_id 式提示，是本手册的命名词表。"
 [agent]
 priority = 3
 trigger_terms = ["PY-NAM-002", "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数", "第1章 命名、布局与格式", "布尔命名", "is_ 前缀", "布尔值命名", "集合复数命名", "has_ 前缀", "can_ 前缀", "变量名看不懂", "boolean naming"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先看这个名字在条件里怎么读：if 后面跟它像不像一句判断，取反之后还读不读得通。", "改名先搜全引用面：序列化字段、数据库列、外部协议同名的不能顺手一起改。"]
+required_evidence_zh = ["改完的名字在调用处读起来自明，相关测试全绿，集合是复数、单元素是单数，字典带键值提示。", "查询类函数名不带 update_/process_ 这类暗示副作用的动词，或已确认它确实有副作用。"]
+stop_conditions_zh = ["名字牵着对外协议或存量数据格式、改名等于改契约时停下，先定映射层或版本方案。"]
+human_decision_zh = ["领域记号和自明命名冲突时听谁的，由负责人结合团队习惯定。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def can_checkout(*, is_active: bool, item_count: int) -> bool:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能挑否定命名这类字面问题，但名字和实际语义对不对得上、查询函数有没有副作用，查不出来。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_nam_002_boolean_naming` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_nam_002_boolean_naming`：can_checkout 在激活且有商品时为真、未激活时为假，名字和行为对得上。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 5 · Functions, Parameters, and Call Semantics"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "业务判断、金额计算、状态转移这类核心逻辑；脚本胶水可直写，但核心判断仍建议抽纯函数。"
+applicability_en = "Core logic such as business rules, money math, and state transitions; script glue may stay direct, but core decisions still belong in pure functions."
 summary_en = "Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具分不清哪段是业务判断、哪段是搬运，时钟随机这类隐形输入藏在哪也查不全。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell business decisions from plumbing, nor find every hidden clock/random input.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "discount_cents"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "discount_cents 只吃金额和 vip 标志算折扣，不看时钟不读文件，参数表一铺就测完。"
+description_en = "discount_cents takes amount and a vip flag only — no clock, no files — so a parameter table tests it fully."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "discount_with_clock_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "discount_with_clock_unsafe 把当前小时藏进折扣逻辑，同一输入上午下午结果不同，测试只能看运气。"
+description_en = "discount_with_clock_unsafe hides the current hour inside pricing, so the same input differs by time of day and tests depend on luck."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_fun_003_pure_logic"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "vip 与非 vip 两种输入得到确定折扣，反例的结果则随墙上时钟飘。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：纯计算与副作用分离、IO 放边缘，是本手册组织业务代码的默认分层。"
 [agent]
 priority = 2
 trigger_terms = ["PY-FUN-003", "纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘", "第5章 函数、参数与调用语义", "纯函数", "副作用分离", "functional core", "可测试性", "逻辑和 IO 混一起", "函数里直接发请求", "函数里改全局状态", "imperative shell", "计算和读写分开", "核心逻辑难单测"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先圈出这段代码里真正的业务判断，时钟、随机、配置、文件网络这些输入逐个标出来准备改成参数。", "副作用层保持薄：只做读进来、调纯逻辑、写出去，不在搬运代码里藏业务分支。"]
+required_evidence_zh = ["核心逻辑的测试不用 mock IO，参数表覆盖主要分支且结果与运行时间无关。", "出问题时能分清是算错还是 IO 错，纯函数那层有独立用例兜底。"]
+stop_conditions_zh = ["抽纯函数要大改调用链、或性能热路径依赖原地修改时停下，先定拆分范围别顺手重构一片。"]
+human_decision_zh = ["纯与副作用的边界划在哪、热路径保留多少原地修改，由负责人拍板。"]
 ```
 
 ---
@@ -116,13 +116,13 @@ def discount_cents(total_cents: int, *, vip: bool) -> int:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具分不清哪段是业务判断、哪段是搬运，时钟随机这类隐形输入藏在哪也查不全。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_fun_003_pure_logic` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_fun_003_pure_logic`：vip 与非 vip 两种输入得到确定折扣，反例的结果则随墙上时钟飘。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 3 · Object Model, Data Types, and Reference Semantics"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "自定义值对象要进 dict/set 或作键的时候；按身份比较的实体对象不重写 __eq__ 就不归这条管。"
+applicability_en = "Custom value objects that go into dicts/sets or serve as keys; identity-compared entities that never override __eq__ are exempt."
 summary_en = "Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能提醒重写了 __eq__ 没配 __hash__，但相等语义该包含哪些字段是业务判断。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can warn about __eq__ without __hash__, but which fields define equality is a domain decision.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "MoneyKey"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "MoneyKey 是 frozen dataclass，eq 和 hash 一起生成且字段不可变，放进 set 查得回来。"
+description_en = "MoneyKey is a frozen dataclass with eq/hash generated together and immutable fields, so set lookups stay reliable."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "MoneyKeyUnsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "MoneyKeyUnsafe 字段可变而哈希跟着字段走，放进 set 后改一下 cents 就再也查不到自己。"
+description_en = "MoneyKeyUnsafe has mutable fields feeding its hash; change cents after inserting into a set and it can no longer find itself."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_obj_003_eq_hash_consistency"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "两个相等的 MoneyKey 哈希相同且在 set 里只占一份，反例改字段后在 set 里查不到。"
 
 [[sources]]
 title = "Python Standard Library — dataclasses"
 url = "https://docs.python.org/3/library/dataclasses.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "dataclasses 文档：frozen=True 同时生成 eq 与 hash 并冻结字段，是本条推荐的省心写法。"
 [agent]
 priority = 2
 trigger_terms = ["PY-OBJ-003", "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合", "第3章 对象模型、数据类型与引用语义", "__eq__ __hash__", "哈希一致", "frozen dataclass", "对象相等", "unhashable type", "放进 set 去重", "用作字典键", "哈希值变了", "set 里找不到", "eq hash 一致"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先定相等语义：哪些字段算数、这个对象是值还是实体，实体就别重写 __eq__。", "对象会不会进 set 或作 dict 键、字段事后会不会改，先确认再决定 frozen 还是只哈希标识字段。"]
+required_evidence_zh = ["相等对象哈希相等的测试用例在，set 去重和 dict 查找行为都验过。", "__eq__ 遇到不相关类型返回 NotImplemented，而不是直接 False 把对方的比较机会堵死。"]
+stop_conditions_zh = ["业务要求对象可变又必须作键、且没有不可变标识字段时停下，先定标识方案别硬上。"]
+human_decision_zh = ["相等语义包含哪些字段、要不要为兼容旧数据保留旧哈希，由负责人定。"]
 ```
 
 ---
@@ -130,13 +130,13 @@ class MoneyKey:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能提醒重写了 __eq__ 没配 __hash__，但相等语义该包含哪些字段是业务判断。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_obj_003_eq_hash_consistency` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_obj_003_eq_hash_consistency`：两个相等的 MoneyKey 哈希相同且在 set 里只占一份，反例改字段后在 set 里查不到。
 
 ---
 

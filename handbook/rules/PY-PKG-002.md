@@ -14,8 +14,8 @@ chapter_en = "Chapter 18 · Environments, Packaging, and Release"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "给项目加第三方依赖、或把重型小众功能做成可选依赖时；密码学、时区数据、HTTP 这类成熟库直接用不算违规。"
+applicability_en = "Adding third-party dependencies or making heavy niche features optional; mature libraries for crypto, tz data, and HTTP are exempt."
 summary_en = "Each dependency is supply-chain and upgrade cost; gate heavy/optional features behind extras with clear errors."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具列得出依赖树，但标准库够不够用、这个包的维护与漏洞响应靠不靠谱，要人评估。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can list the dependency tree, but whether the stdlib suffices and a package is well maintained needs human judgment.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "optional_feature_hint"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "optional_feature_hint 在可选依赖缺失时给出能照着做的安装提示，而不是甩一个裸 ImportError。"
+description_en = "optional_feature_hint gives an actionable install hint when an optional dependency is missing instead of a bare ImportError."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "optional_feature_hint_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "optional_feature_hint_unsafe 只回一个 error，用户根本不知道缺什么、装什么。"
+description_en = "optional_feature_hint_unsafe returns just 'error' — users learn neither what is missing nor what to install."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_pkg_002_optional_dependency_hint"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "提示里带 install 和模块名能照着装，反例只回 error 两个字。"
 
 [[sources]]
 title = "Python Packaging User Guide — dependency specifiers"
 url = "https://packaging.python.org/en/latest/specifications/dependency-specifiers/"
 kind = "tool-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "Python Packaging 指南的依赖声明与 extras：可选功能做可选依赖的机制出处。"
 [agent]
 priority = 3
 trigger_terms = ["PY-PKG-002", "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖", "第18章 环境、包管理与构建发布", "依赖最小化", "可选依赖", "extras", "第三方库选型", "标准库能不能做", "引入第三方库", "少装一个包", "依赖太重", "optional dependency", "新增一个依赖"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认标准库确实不够：缺的是功能还是只是少写几行，少写几行不值得拖进一棵依赖树。", "这个依赖谁维护、多久没更新、许可证合不合规、拖进来多少传递依赖，先看一遍再引入。"]
+required_evidence_zh = ["没装可选依赖时核心功能照常运行，缺失提示写清装哪个 extra。", "依赖清单里每个包都能说清用途，不再用的已经清掉。"]
+stop_conditions_zh = ["引入的包会成为核心路径的硬依赖、且维护状态可疑时停下，先评估替代或自研成本。"]
+human_decision_zh = ["哪些功能做 extras、内部平台统一栈放宽到什么程度，由负责人定。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def optional_feature_hint(module_name: str) -> str:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具列得出依赖树，但标准库够不够用、这个包的维护与漏洞响应靠不靠谱，要人评估。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_pkg_002_optional_dependency_hint` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_pkg_002_optional_dependency_hint`：提示里带 install 和模块名能照着装，反例只回 error 两个字。
 
 ---
 

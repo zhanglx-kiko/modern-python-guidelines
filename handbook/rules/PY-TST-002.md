@@ -14,8 +14,8 @@ chapter_en = "Chapter 19 · Testing and Quality Gates"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "所有自动化测试，尤其是会并行跑、会按标记筛选跑的套件；只读的昂贵资源会话级共享是例外。"
+applicability_en = "All automated tests, especially suites run in parallel or filtered by markers; read-only expensive resources may be session-shared."
 summary_en = "Each test builds its own state via fixtures with function scope by default; shared setup must be immutable or reset."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出测试之间靠文件、数据库行或全局变量偷偷传状态，顺序一变才暴露。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot see tests passing state through files, DB rows, or globals — it only shows when order changes.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "fresh_cart"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "fresh_cart 每次返回新列表，每个测试拿到的是自己那份状态，改了不影响别人。"
+description_en = "fresh_cart returns a new list each call, so every test owns its state and cannot pollute others."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "shared_cart_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "shared_cart_unsafe 返回模块级共享列表，上一个测试往里塞的东西下一个测试还看得见。"
+description_en = "shared_cart_unsafe returns a module-level shared list, so leftovers from one test leak into the next."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_tst_002_independent_state"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "往一份状态里加东西后，新取的状态仍是空的，证明两份互不干扰。"
 
 [[sources]]
 title = "pytest documentation — fixtures"
 url = "https://docs.pytest.org/en/stable/how-to/fixtures.html"
 kind = "tool-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "pytest 文档的 fixture 作用域说明：默认函数作用域就是为隔离，放大作用域要自己担重置责任。"
 [agent]
 priority = 2
 trigger_terms = ["PY-TST-002", "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境", "第19章 测试与工程质量门禁", "测试隔离", "测试独立", "fixture scope", "测试顺序依赖", "flaky test", "单独跑过一起挂", "测试互相影响", "换顺序就挂", "时好时坏的测试", "测试共享状态", "test isolation"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先找共享面：模块级可变对象、类变量、写死的临时文件路径、共用的数据库表，逐个确认谁在改它。", "fixture 作用域放大之前先想清共享对象可不可变、要不要每次重置，理由写在代码旁边。"]
+required_evidence_zh = ["把相关测试单独跑、倒序跑、并行跑都绿，不靠某个执行顺序才通过。", "随机种子、时钟、环境变量在测试内注入或冻结，换台机器换个时间跑结果一样。"]
+stop_conditions_zh = ["测试必须共用一份真实依赖又隔离不出命名空间时停下，先定临时库或随机前缀方案，别靠串行跑掩盖。"]
+human_decision_zh = ["昂贵资源共享到什么作用域、集成测试的隔离方式，由负责人结合套件时长拍板。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def fresh_cart() -> list[str]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出测试之间靠文件、数据库行或全局变量偷偷传状态，顺序一变才暴露。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tst_002_independent_state` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tst_002_independent_state`：往一份状态里加东西后，新取的状态仍是空的，证明两份互不干扰。
 
 ---
 

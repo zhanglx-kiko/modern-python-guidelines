@@ -14,8 +14,8 @@ chapter_en = "Chapter 6 · Classes, Data Models, and Composition"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "为复用行为想继承、或跨模块依赖想绑具体类的时候；框架要求的继承（异常、ORM 模型）按框架走。"
+applicability_en = "When reaching for inheritance to reuse behavior or binding cross-module dependencies to concrete classes; framework-mandated inheritance follows the framework."
 summary_en = "Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具数得出继承层数，但这是真 is-a 还是只想借个方法，要看领域语义。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can count inheritance depth, but whether it is a true is-a or borrowing one method is a domain judgment.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "total_with_pricer"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "total_with_pricer 只依赖 Pricer 这个 Protocol 形状，任何带 price_cents 的对象都能注入，替身也自然。"
+description_en = "total_with_pricer depends only on the Pricer Protocol shape; anything with price_cents injects cleanly, fakes included."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "BasePricerUnsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "BasePricerUnsafe 是为复用一个方法而立的大基类，继承它就把全部细节都绑了进来。"
+description_en = "BasePricerUnsafe is a base class created to reuse one method; inheriting it binds in all its details."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_cls_003_protocol_composition"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "注入一个手写的小替身就能算总价，证明调用方没绑死具体类。"
 
 [[sources]]
 title = "Python Typing Specification — Protocols"
 url = "https://typing.python.org/en/latest/spec/protocol.html"
 kind = "typing-spec"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "typing 规范的 Protocol 一节：结构化接口让现有类不用改就能满足形状，是本条组合优先的底座。"
 [agent]
 priority = 2
 trigger_terms = ["PY-CLS-003", "优先组合与 Protocol 接口，深继承层级须有明确理由", "第6章 类、数据模型与组合设计", "组合优于继承", "Protocol 接口", "继承层级", "composition", "继承太深", "继承链太长", "别用继承用组合", "子类越来越多", "deep inheritance", "组合代替继承", "mixin 滥用"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先问这是不是真 is-a：只是想借几行行为就组合注入，层级超过两层左右先警觉。", "跨模块依赖先列清实际用到的能力面，Protocol 只写用到的那几个方法。"]
+required_evidence_zh = ["调用方依赖的是 Protocol 或注入的小对象，测试替身不用继承生产类就能顶上。", "保留下来的继承能说清 is-a 理由和扩展点，层级浅且文档化。"]
+stop_conditions_zh = ["框架或存量设计强绑深继承、拆组合要动一大片调用方时停下，先列迁移步骤请人定节奏。"]
+human_decision_zh = ["接口形状由哪方定义、模板方法这类继承设计保留与否，由负责人定。"]
 ```
 
 ---
@@ -117,13 +117,13 @@ def total_with_pricer(pricer: Pricer, skus: list[str]) -> int:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具数得出继承层数，但这是真 is-a 还是只想借个方法，要看领域语义。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cls_003_protocol_composition` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cls_003_protocol_composition`：注入一个手写的小替身就能算总价，证明调用方没绑死具体类。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 11 · Files, Paths, Encoding, and Serialization"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "覆盖写配置、状态文件这类写一半会出事的文件；追加日志走追加模式，超大文件要评估双倍磁盘。"
+applicability_en = "Overwriting files where a half-written result hurts — config and state files; append logs use append mode, huge files need disk headroom checks."
 summary_en = "Write to a temp file in the same directory, fsync when durability matters, then os.replace over the target."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出这份文件丢了有多严重、要不要 fsync 到断电不丢的级别。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell how bad losing this file is or whether fsync-level durability is required.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "write_text_atomic"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "write_text_atomic 先写同目录临时文件再 os.replace，读者永远看到旧版或新版，失败还清理临时文件。"
+description_en = "write_text_atomic writes a same-directory temp file then os.replace, so readers see old or new, never half; failures clean up."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "write_text_direct_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "write_text_direct_unsafe 直接覆盖目标文件，写到一半崩溃原文件就毁了。"
+description_en = "write_text_direct_unsafe overwrites the target directly; a crash mid-write destroys the original."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_fio_002_atomic_write"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "原子写后内容是新版且目录里不留临时文件，反例直写也能写对、差别在崩溃时。"
 
 [[sources]]
 title = "Python Standard Library — os.replace / tempfile"
 url = "https://docs.python.org/3/library/os.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "os.replace 与 tempfile 文档：同目录替换是原子操作，临时文件要和目标同目录才成立。"
 [agent]
 priority = 2
 trigger_terms = ["PY-FIO-002", "文件写入应原子化：写临时文件后 os.replace，防半成品", "第11章 文件、路径、编码与序列化", "原子写", "os.replace", "临时文件写入", "atomic write", "写文件写一半崩了", "文件写坏了", "半成品文件", "先写临时文件再替换", "write to temp file", "原子替换文件", "断电文件损坏"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认临时文件和目标在同一目录（同一文件系统），跨目录 replace 就不原子了。", "这份文件要不要断电不丢先定：要的话替换前 fsync 文件、替换后 fsync 目录。"]
+required_evidence_zh = ["测试中模拟写一半失败，目标文件还是旧版完好，临时文件被清理干净。", "并发读者在替换前后读到的都是完整版本，没有中间态。"]
+stop_conditions_zh = ["文件大到双倍磁盘占用扛不住、或目标在只读/网络文件系统上时停下，先定分片或流式方案。"]
+human_decision_zh = ["耐久级别定到进程崩溃还是断电、临时文件保留多久便于排查，由负责人拍板。"]
 ```
 
 ---
@@ -122,13 +122,13 @@ def write_text_atomic(path: Path, content: str) -> None:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出这份文件丢了有多严重、要不要 fsync 到断电不丢的级别。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_fio_002_atomic_write` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_fio_002_atomic_write`：原子写后内容是新版且目录里不留临时文件，反例直写也能写对、差别在崩溃时。
 
 ---
 

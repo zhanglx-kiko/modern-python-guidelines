@@ -14,8 +14,8 @@ chapter_en = "Chapter 13 · Threads, Processes, and Shared State"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "线程或任务之间传工作的队列；确有界的小批量可用无界队列但要写明上界，可丢的遥测数据才许丢弃策略。"
+applicability_en = "Queues handing work between threads or tasks; provably bounded small batches may skip the bound if documented, and only droppable telemetry may use drop policies."
 summary_en = "Bound queue size, block or shed load explicitly when full, and monitor depth as a health signal."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出生产消费的速率差、满了该阻塞还是降级，队列深度监控有没有接也查不出来。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot see producer/consumer rate mismatch or whether full should block or shed; queue-depth monitoring is invisible to them.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "make_bounded_queue"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "make_bounded_queue 强制 maxsize 为正，0 这种无界写法直接报错，生产者能感受到背压。"
+description_en = "make_bounded_queue requires a positive maxsize and rejects 0-as-unbounded, so producers feel backpressure."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "make_unbounded_queue_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "make_unbounded_queue_unsafe 用默认无界队列，过载时任务无限堆积，最后从慢变成 OOM 崩。"
+description_en = "make_unbounded_queue_unsafe uses the default unbounded queue; under overload work piles up until slow becomes OOM."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_con_002_bounded_queue"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "有界队列装满后 full 为真且拒绝无界参数，反例的 maxsize 是 0 即无上限。"
 
 [[sources]]
 title = "Python Standard Library — queue"
 url = "https://docs.python.org/3/library/queue.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "queue 文档的 maxsize 语义：0 表示无界这个坑，正是本条要求显式设上限的原因。"
 [agent]
 priority = 2
 trigger_terms = ["PY-CON-002", "生产者消费者队列应有界，满时背压而非无限堆积", "第13章 线程、进程与共享状态", "有界队列", "背压", "queue maxsize", "backpressure", "生产者消费者", "队列无限堆积", "生产快消费慢", "队列越堆越多", "bounded queue", "队列爆内存", "消费跟不上生产"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先估生产和消费的速率差与突发量，队列上限设多少、满时阻塞降级还是丢低优先级，策略写明。", "关闭流程先想清：停生产、发哨兵或 join 等消费完，已接受的任务丢不丢。"]
+required_evidence_zh = ["压测或模拟过载运行时队列深度封顶、内存不涨，背压传回入口而不是堆积。", "队列深度有监控，持续打满能触发扩容或限流信号。"]
+stop_conditions_zh = ["业务数据不许丢又不许阻塞、还给不出容量上限时停下，先把过载策略谈定再写队列。"]
+human_decision_zh = ["上限数值、满时策略、遥测类数据丢弃比例，由负责人在可靠性与成本之间拍板。"]
 ```
 
 ---
@@ -117,13 +117,13 @@ def make_bounded_queue(maxsize: int = 100) -> queue.Queue[int]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出生产消费的速率差、满了该阻塞还是降级，队列深度监控有没有接也查不出来。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_con_002_bounded_queue` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_con_002_bounded_queue`：有界队列装满后 full 为真且拒绝无界参数，反例的 maxsize 是 0 即无上限。
 
 ---
 

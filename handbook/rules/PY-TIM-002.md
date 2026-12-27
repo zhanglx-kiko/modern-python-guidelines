@@ -14,8 +14,8 @@ chapter_en = "Chapter 12 · Time, Numbers, and Precision"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "跨时区存储、比较、按自然日分组的代码；纯本地单机工具可全程本地时间，但仍要用 aware datetime。"
+applicability_en = "Code storing, comparing, or grouping by calendar day across zones; purely local tools may stay local but still need aware datetimes."
 summary_en = "Persist aware UTC datetimes; convert to local zones for display/input parsing at the edges with zoneinfo."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能挑 naive datetime，但业务的自然日按哪个时区切、历史数据当初按什么存的，要人确认。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can flag naive datetimes, but which zone defines the business day and how legacy data was stored need human confirmation.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "to_shanghai_date"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "to_shanghai_date 在展示边界用 ZoneInfo(Asia/Shanghai) 转换，naive 时间直接拒绝不猜。"
+description_en = "to_shanghai_date converts at the display boundary with ZoneInfo(Asia/Shanghai) and rejects naive datetimes instead of guessing."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "to_local_date_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "to_local_date_unsafe 手加固定 8 小时冒充时区，没有夏令时时看似没事，一接海外业务就错。"
+description_en = "to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_tim_002_zoneinfo_boundary"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "UTC 傍晚时刻换算到上海已是次日，naive 输入被拒，反例固定偏移算出同样的日期但语义是假的。"
 
 [[sources]]
 title = "Python Standard Library — zoneinfo"
 url = "https://docs.python.org/3/library/zoneinfo.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "zoneinfo 文档：按 IANA 名称转换才有夏令时规则，固定偏移不等于时区。"
 [agent]
 priority = 3
 trigger_terms = ["PY-TIM-002", "时区转换只在系统边界做，内部统一 UTC 存储与计算", "第12章 时间、数值与精度", "时区转换", "zoneinfo", "UTC 存储", "转成本地时区", "显示时转时区", "入库存 UTC", "astimezone 转换", "北京时间转换", "内部统一 UTC"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先分清内部时间和边界时间：存储比较计算统一 UTC，本地时区只出现在输入解析和展示。", "按自然日分组先确认按谁的自然日、时区来源是用户设置还是业务约定，别默认服务器时区。"]
+required_evidence_zh = ["跨夏令时切换点的测试用例换算正确，内部存的全是带时区 UTC。", "naive datetime 进边界会被拒绝或按写明的假设补齐，不会悄悄当成本地时间。"]
+stop_conditions_zh = ["历史数据没时区信息、来源约定也查不到时停下，先定补齐假设并记录，别直接当 UTC 用。"]
+human_decision_zh = ["业务自然日按哪个时区、展示时区听用户还是听业务，由负责人定。"]
 ```
 
 ---
@@ -118,13 +118,13 @@ def to_shanghai_date(moment_utc: datetime) -> str:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能挑 naive datetime，但业务的自然日按哪个时区切、历史数据当初按什么存的，要人确认。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tim_002_zoneinfo_boundary` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tim_002_zoneinfo_boundary`：UTC 傍晚时刻换算到上海已是次日，naive 输入被拒，反例固定偏移算出同样的日期但语义是假的。
 
 ---
 

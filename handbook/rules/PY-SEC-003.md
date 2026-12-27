@@ -14,8 +14,8 @@ chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "凡是调外部命令的地方：subprocess 起工具、转码、调系统命令都算，构建脚本里的静态命令也建议照此写。"
+applicability_en = "Anywhere an external command runs — subprocess tools, transcoders, system commands; static build-script commands should follow suit."
 summary_en = "Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "静态检查能抓 shell=True 字面量，但抓不住参数里混进的秘密、选项注入和可执行文件路径来源。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Static checks catch a literal shell=True but not secrets in argv, option injection, or where the executable path came from.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "build_echo_argv"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "build_echo_argv 返回参数列表，message 始终是独立的一个参数，里面的分号管道不会被 shell 重新解析。"
+description_en = "build_echo_argv returns an argv list where the message stays one argument; semicolons and pipes are never re-parsed by a shell."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "build_echo_command_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "build_echo_command_unsafe 把 message 拼进 echo 命令字符串，交给 shell 后输入就变成了命令的一部分。"
+description_en = "build_echo_command_unsafe formats the message into an echo command string, turning input into part of the command."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_003_argv_keeps_input_as_data"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "把带分号和空格的载荷当参数传进去，子进程原样打印它，证明输入没被 shell 执行。"
 
 [[sources]]
 title = "Python Standard Library — subprocess (Security Considerations)"
 url = "https://docs.python.org/3/library/subprocess.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "subprocess 文档的安全注意事项：shell=True 时参数会被 shell 解析，这正是本条禁用拼接的出处。"
 [agent]
 priority = 1
 trigger_terms = ["PY-SEC-003", "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串", "第20章 安全编码及配置管理", "命令注入", "shell=True", "subprocess 安全", "command injection", "拼命令", "shell 注入", "os.system 调用", "命令行注入", "参数列表调用", "shell injection", "拼接 shell 命令"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认可执行文件路径是写死的还是白名单选的，外部参数里有没有以 - 开头、可能被当成选项的值。", "想清楚超时设多久、stdout/stderr 怎么收、环境变量只传哪几项，秘密一律不进命令行参数。"]
+required_evidence_zh = ["用带 ; 和 $(...) 的输入实际运行一次，输出里它只是普通文本、没有多执行任何命令。", "给出实际调用代码，能看到参数列表、shell=False（或默认）和明确的 timeout。"]
+stop_conditions_zh = ["需求确实离不开管道、重定向等 shell 特性、又拼不出等价的参数列表组合时停下，走安全评审再决定。"]
+human_decision_zh = ["确需 shell 时命令模板固定到什么程度、输入白名单放哪些值，由负责人评审拍板。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def build_echo_argv(message: str) -> list[str]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查能抓 shell=True 字面量，但抓不住参数里混进的秘密、选项注入和可执行文件路径来源。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_003_argv_keeps_input_as_data` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_003_argv_keeps_input_as_data`：把带分号和空格的载荷当参数传进去，子进程原样打印它，证明输入没被 shell 执行。
 
 ---
 

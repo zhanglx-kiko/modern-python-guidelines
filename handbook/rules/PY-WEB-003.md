@@ -14,8 +14,8 @@ chapter_en = "Chapter 21 · Web APIs and Framework Practices"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "对外 HTTP 接口的错误响应；内部服务间可多带诊断字段，但秘密和堆栈原文哪都不许带。"
+applicability_en = "Error responses of external HTTP APIs; internal service-to-service calls may carry more diagnostics but never secrets or raw tracebacks."
 summary_en = "Return a stable error envelope with machine-readable code and safe message; log internals server-side with correlation id."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出 message 里拼的变量会不会带出 SQL、路径或内网地址，错误码划分合不合理也得人审。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether a variable in the message leaks SQL, paths, or internal hosts, nor whether error codes are carved sensibly.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "error_envelope"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "error_envelope 只回 code、安全的 message 和 request_id，内部细节留在服务端日志里靠关联 ID 对照。"
+description_en = "error_envelope returns only code, a safe message, and request_id; internals stay in server logs, linked by the correlation id."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "error_envelope_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "error_envelope_unsafe 把异常类型和原文直接回给客户端，内网地址之类的细节全暴露了。"
+description_en = "error_envelope_unsafe echoes the exception type and text to the client, exposing details like internal addresses."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_web_003_error_envelope_is_safe"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "结构化错误体里只有 code/message/request_id，反例则把内网 IP 带进了响应。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：状态码管大类、业务 code 管细分，堆栈只进日志，这套分工是本手册定的。"
 [agent]
 priority = 2
 trigger_terms = ["PY-WEB-003", "错误响应应结构化且不泄露内部细节，状态码与错误码分工明确", "第21章 Web API 与框架实践", "错误响应", "错误码", "error response", "接口报错格式", "500 泄露", "堆栈返回给前端", "错误信息格式", "统一错误格式", "状态码怎么选", "报错泄露内部", "接口错误格式"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先列这个接口可能失败的方式，逐个定状态码和业务 code，校验错误要能定位到字段。", "确认未知异常的兜底文案和开发环境详细错误开关，生产必须关且开关有人审计。"]
+required_evidence_zh = ["测试里逐个触发主要错误路径，响应都是统一结构且搜不到堆栈、SQL、文件路径和内部主机名。", "拿响应里的 request_id 能在服务端日志找到对应堆栈，排障链路是通的。"]
+stop_conditions_zh = ["客户端要求把内部异常原文透传方便联调、且要带上生产时停下，先定联调开关和关闭时限。"]
+human_decision_zh = ["业务错误码的命名与粒度、校验错误细到什么程度，由负责人结合客户端需求定。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def error_envelope(code: str, message: str, request_id: str) -> dict[str, str]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出 message 里拼的变量会不会带出 SQL、路径或内网地址，错误码划分合不合理也得人审。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_003_error_envelope_is_safe` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_web_003_error_envelope_is_safe`：结构化错误体里只有 code/message/request_id，反例则把内网 IP 带进了响应。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 7 · Type Annotations and Public Interfaces"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "取值集合封闭、常量不想被误改、同为 str/int 的不同标识容易传错的地方；外部动态取值不用 Literal 锁死。"
+applicability_en = "Closed value sets, constants that must not be reassigned, and same-typed identifiers that are easy to swap; externally driven values stay unlocked."
 summary_en = "Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "静态检查能按 Literal/NewType 拦错，但取值域是不是真封闭、标识该不该区分，要人判断。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Type checkers enforce Literal/NewType, but whether a value set is truly closed or ids deserve distinction is a human call.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "status_label"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "status_label 的入参是 Literal[open, paid, shipped]，拼错状态在静态检查期就暴露，不等运行时。"
+description_en = "status_label takes Literal[open, paid, shipped], so a misspelled status fails type checking instead of runtime."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "status_label_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "status_label_unsafe 接受任意字符串，paied 这种拼写错误只会默默落到未知分支。"
+description_en = "status_label_unsafe accepts any string, so a typo like paied silently falls into the unknown branch."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_typ_003_literal_status"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "合法状态返回对应标签，反例传拼错的状态只得到未知，差别在错误暴露的时机。"
 
 [[sources]]
 title = "Python Typing Specification"
 url = "https://typing.python.org/en/latest/spec/"
 kind = "typing-spec"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "typing 规范里 Literal、Final、NewType 的定义：零运行时成本把取值域写进类型。"
 [agent]
 priority = 3
 trigger_terms = ["PY-TYP-003", "用 Literal、Final、NewType 把取值域与标识类型写进类型", "第7章 类型注解与公共接口", "Literal 类型", "NewType", "Final 常量", "类型别名", "字面量类型", "只能取几个值", "强类型 ID", "用户 ID 类型", "Literal 取值", "Final 不可变"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认取值集合是不是真封闭：会不会从配置或外部系统动态扩展，会的话改运行时校验别锁死。", "同为 str/int 的标识列一遍（用户 ID、订单 ID），公共接口上优先用 NewType 分开。"]
+required_evidence_zh = ["mypy 运行后对拼错的 Literal 值、传错位的 NewType 参数确实报错，有输出为证。", "模块常量标了 Final，读代码的人一眼知道它不是可配置项。"]
+stop_conditions_zh = ["取值域还在频繁增删、锁 Literal 会让每次加值都改一串签名时停下，先确认稳定程度。"]
+human_decision_zh = ["哪些标识值得 NewType、内部脚本省到什么程度，由负责人结合接口面定。"]
 ```
 
 ---
@@ -115,13 +115,13 @@ def status_label(status: OrderStatus) -> str:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查能按 Literal/NewType 拦错，但取值域是不是真封闭、标识该不该区分，要人判断。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_typ_003_literal_status` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_typ_003_literal_status`：合法状态返回对应标签，反例传拼错的状态只得到未知，差别在错误暴露的时机。
 
 ---
 

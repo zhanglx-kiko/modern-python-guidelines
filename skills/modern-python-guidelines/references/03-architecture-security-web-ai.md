@@ -75,7 +75,7 @@
 
 - **English Title**: CLIs Must Separate stdout from stderr and Encode Outcome Classes in Exit Codes
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第17章 项目结构与模块边界
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 会被脚本和管道消费的命令行工具；纯交互工具可放宽，但错误走 stderr 仍是好习惯。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -99,18 +99,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell result lines from progress lines, nor whether exit-code semantics are documented.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#cli_exit_code` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#cli_exit_code_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#cli_exit_code` — cli_exit_code splits outcomes into 0 success, 1 runtime failure, 2 usage error, so callers know what to do next.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#cli_exit_code_unsafe` — cli_exit_code_unsafe always returns 0, so scripts believe everything succeeded and failures vanish.
 - Test: `tests/test_extended_rules.py#test_py_cli_001_exit_code_classes`
 
 ### PY-CLI-002: CLI 参数应在入口快速校验并给出可行动的用法提示
 
 - **English Title**: Validate CLI Arguments Early with Actionable Usage Hints
 - **Level**: Reference (`【参考】`) | **Chapter**: 第17章 项目结构与模块边界
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 命令行入口的参数校验，配置文件驱动的工具把同一原则放在配置加载期；内部脚本可简化提示但校验不能省。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -134,11 +134,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot judge whether an error message is actionable for users or whether a dangerous operation needs confirmation.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#parse_positive_int` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_positive_int_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#parse_positive_int` — parse_positive_int plugs into argparse as a type callable, rejecting zero and negatives at entry with a clear expectation.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_positive_int_unsafe` — parse_positive_int_unsafe only calls int(), letting 0 and negatives through to fail later inside the logic.
 - Test: `tests/test_extended_rules.py#test_py_cli_002_argument_validation`
 
 ### PY-PKG-001: 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖
@@ -179,7 +179,7 @@
 
 - **English Title**: Minimize Dependencies: Prefer the Standard Library; Optional Features Get Optional Dependencies
 - **Level**: Reference (`【参考】`) | **Chapter**: 第18章 环境、包管理与构建发布
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 给项目加第三方依赖、或把重型小众功能做成可选依赖时；密码学、时区数据、HTTP 这类成熟库直接用不算违规。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -203,11 +203,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can list the dependency tree, but whether the stdlib suffices and a package is well maintained needs human judgment.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#optional_feature_hint` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#optional_feature_hint_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#optional_feature_hint` — optional_feature_hint gives an actionable install hint when an optional dependency is missing instead of a bare ImportError.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#optional_feature_hint_unsafe` — optional_feature_hint_unsafe returns just 'error' — users learn neither what is missing nor what to install.
 - Test: `tests/test_extended_rules.py#test_py_pkg_002_optional_dependency_hint`
 
 ### PY-TST-001: 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过
@@ -250,7 +250,7 @@
 
 - **English Title**: Tests Must Be Independent: No Shared Mutable State, Order, or Environment Dependence
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第19章 测试与工程质量门禁
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 所有自动化测试，尤其是会并行跑、会按标记筛选跑的套件；只读的昂贵资源会话级共享是例外。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -274,18 +274,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot see tests passing state through files, DB rows, or globals — it only shows when order changes.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#fresh_cart` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#shared_cart_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#fresh_cart` — fresh_cart returns a new list each call, so every test owns its state and cannot pollute others.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#shared_cart_unsafe` — shared_cart_unsafe returns a module-level shared list, so leftovers from one test leak into the next.
 - Test: `tests/test_extended_rules.py#test_py_tst_002_independent_state`
 
 ### PY-TST-003: 边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例
 
 - **English Title**: Cover Boundaries and Error Paths with Parametrized Cases: Empty, Zero, Extremes, Invalid Input
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第19章 测试与工程质量门禁
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 纯函数和校验逻辑的测试；探索性原型可先只测主路径，合入主干前要把边界表补上。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -309,18 +309,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Coverage numbers cannot tell whether the chosen boundaries are the right ones or expected values were copied from the code under test.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#clamp_page_size` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#clamp_page_size_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#clamp_page_size` — clamp_page_size clamps page size into [1, 100], giving the parameter table ready-made lower, upper, and middle cases.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#clamp_page_size_unsafe` — clamp_page_size_unsafe caps only the top end, so 0 and negatives slip through while happy-path tests stay green.
 - Test: `tests/test_extended_rules.py#test_py_tst_003_boundary_table`
 
 ### PY-TST-004: 替身只应替换外部边界，核心逻辑用真实对象验证
 
 - **English Title**: Mock Only External Boundaries; Verify Core Logic with Real Objects
 - **Level**: Reference (`【参考】`) | **Chapter**: 第19章 测试与工程质量门禁
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 给被测代码打替身的时候：网络、时钟、随机、第三方服务、慢 IO 是替身的地盘，核心逻辑不算。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -344,11 +344,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether a mock replaces an external boundary or your own logic, nor whether a fake has drifted from the real service.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#FakeClock` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#is_expired_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#FakeClock` — FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#is_expired_unsafe` — is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky.
 - Test: `tests/test_extended_rules.py#test_py_tst_004_fake_clock_boundary`
 
 ### PY-SEC-001: 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值
@@ -390,7 +390,7 @@
 
 - **English Title**: Use Parameterized SQL Queries; Never Interpolate External Input into SQL Text
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: Python 3.11–3.15 下一切拼 SQL 的地方：原生驱动、ORM 的 text()、动态条件与 IN 列表都算，纯静态 DDL 除外。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -414,18 +414,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Ruff/mypy cannot tell whether a value came from external input or a code constant, nor whether identifiers come from an allowlist mapping.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#find_user_name` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#find_user_name_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#find_user_name` — find_user_name binds user_id through a ? placeholder, so quotes in the input are compared as plain text.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#find_user_name_unsafe` — find_user_name_unsafe interpolates user_id with an f-string, letting input like ' OR '1'='1 change the statement's meaning.
 - Test: `tests/test_extended_rules.py#test_py_sec_002_parameterized_query_blocks_injection`
 
 ### PY-SEC-003: 子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串
 
 - **English Title**: Invoke Subprocesses with Argument Lists and No Shell; Never Build Command Strings from Input
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 凡是调外部命令的地方：subprocess 起工具、转码、调系统命令都算，构建脚本里的静态命令也建议照此写。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -449,18 +449,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Static checks catch a literal shell=True but not secrets in argv, option injection, or where the executable path came from.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#build_echo_argv` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#build_echo_command_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#build_echo_argv` — build_echo_argv returns an argv list where the message stays one argument; semicolons and pipes are never re-parsed by a shell.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#build_echo_command_unsafe` — build_echo_command_unsafe formats the message into an echo command string, turning input into part of the command.
 - Test: `tests/test_extended_rules.py#test_py_sec_003_argv_keeps_input_as_data`
 
 ### PY-SEC-004: 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入
 
 - **English Title**: Never Deserialize Untrusted Data with pickle or Unsafe YAML Loaders
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 处理外部字节流的地方：请求体、上传文件、消息队列、缓存里读回来的数据，凡是来源不可信的反序列化都归这条管。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -484,18 +484,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can grep for pickle.loads but cannot judge whether the bytes are trusted or signature checks truly run before parsing.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#parse_settings_json` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_settings_pickle_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#parse_settings_json` — parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_settings_pickle_unsafe` — parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing.
 - Test: `tests/test_extended_rules.py#test_py_sec_004_json_parsing_rejects_code_payload`
 
 ### PY-SEC-005: 外部路径必须规范化后校验仍在允许根目录内，防路径穿越
 
 - **English Title**: Normalize External Paths and Verify They Stay Under the Allowed Root
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 外部给路径、服务端拼路径的场景：按名下载、静态文件服务、解压归档、用户指定文件名落盘。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -519,18 +519,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Static checks cannot know where symlinks point at runtime or whether a link inside the root escapes it.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#resolve_under_root` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#join_under_root_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#resolve_under_root` — resolve_under_root resolves first, then checks containment with is_relative_to, rejecting .. and symlink escapes.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#join_under_root_unsafe` — join_under_root_unsafe does a bare root / user_path, so ../../etc/passwd lands outside the root.
 - Test: `tests/test_extended_rules.py#test_py_sec_005_traversal_rejected`
 
 ### PY-SEC-006: 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较
 
 - **English Title**: Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 自研存口令、发令牌验证码会话 ID、比对签名的地方；已有统一身份系统管口令时，本条只管自研的那部分。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -554,11 +554,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can flag random-based tokens, but iteration counts, salt storage, and legacy-hash migration need human judgment.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#hash_password` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#hash_password_fast_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#hash_password` — hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#hash_password_fast_unsafe` — hash_password_fast_unsafe stores passwords as unsalted SHA-256 — fast and precomputable, so a leaked DB cracks easily.
 - Test: `tests/test_extended_rules.py#test_py_sec_006_password_hash_and_token`
 
 ### PY-WEB-001: Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）
@@ -601,7 +601,7 @@
 
 - **English Title**: List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第21章 Web API 与框架实践
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 对外列表接口，尤其是数据会涨、会边写边读的集合；确有界的字典表可全量返回但要写明上界。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -625,18 +625,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot judge how large the table will grow or whether the sort key is stable; caps depend on data volume and callers.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#paginate` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#paginate_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#paginate` — paginate does keyset paging on (created_at, id), caps limit at 100, and returns the next cursor.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#paginate_unsafe` — paginate_unsafe returns whatever limit the client asks for, so one request can drag back the whole table.
 - Test: `tests/test_extended_rules.py#test_py_web_002_pagination_cap_and_cursor`
 
 ### PY-WEB-003: 错误响应应结构化且不泄露内部细节，状态码与错误码分工明确
 
 - **English Title**: Error Responses Must Be Structured Without Leaking Internals; Separate Status Codes from Error Codes
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第21章 Web API 与框架实践
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 对外 HTTP 接口的错误响应；内部服务间可多带诊断字段，但秘密和堆栈原文哪都不许带。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -660,18 +660,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether a variable in the message leaks SQL, paths, or internal hosts, nor whether error codes are carved sensibly.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#error_envelope` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#error_envelope_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#error_envelope` — error_envelope returns only code, a safe message, and request_id; internals stay in server logs, linked by the correlation id.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#error_envelope_unsafe` — error_envelope_unsafe echoes the exception type and text to the client, exposing details like internal addresses.
 - Test: `tests/test_extended_rules.py#test_py_web_003_error_envelope_is_safe`
 
 ### PY-WEB-004: 接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本
 
 - **English Title**: Evolve APIs Compatibly: Add Fields, Do Not Remove; Breaking Changes Need a New Version
 - **Level**: Reference (`【参考】`) | **Chapter**: 第21章 Web API 与框架实践
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 已经有外部消费者的接口演进；没对外发布的内部接口可直接改，但要同步全部调用方同批发布。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -695,11 +695,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot know who still consumes an old field or how much traffic remains; safe removal needs monitoring data.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#serialize_user_v1` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#serialize_user_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#serialize_user_v1` — serialize_user_v1 keeps id and name while adding display_name, so old and new clients both work.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#serialize_user_unsafe` — serialize_user_unsafe renames id to user_id, breaking old clients on the spot — a breaking change inside one version.
 - Test: `tests/test_extended_rules.py#test_py_web_004_additive_fields_keep_compatibility`
 
 ### PY-MEM-001: 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期
@@ -742,7 +742,7 @@
 
 - **English Title**: Measure Before Optimizing: Profile the Hotspot, Change, Then Re-measure
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第22章 数据工程、性能与内存
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 有人喊慢、要动手优化的时候；明显的数量级错误可直接修，但仍要补一组前后对比。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -766,18 +766,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot know hotspots under production data distribution; whether a profile sample represents real load is a human call.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#time_call` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#sum_squares_slow_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#time_call` — time_call runs the callable repeatedly with perf_counter and keeps the best time, giving comparable before/after numbers.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#sum_squares_slow_unsafe` — sum_squares_slow_unsafe is an unmeasured quadratic loop — optimizing by feel easily targets the wrong place.
 - Test: `tests/test_extended_rules.py#test_py_per_001_measurement_harness`
 
 ### PY-PER-002: 批量操作应合并往返：批量写、预取与连接复用优先于逐条调用
 
 - **English Title**: Batch Round Trips: Bulk Writes, Prefetching, and Connection Reuse over Per-item Calls
 - **Level**: Reference (`【参考】`) | **Chapter**: 第22章 数据工程、性能与内存
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 批量读写数据库或调 HTTP 的地方；个位数的小量操作不必为批量而批量，支付类逐条确认按契约来。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -801,11 +801,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot count runtime round trips; batch-size effects on lock hold time and redo cost depend on volume.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#insert_users_batched` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#insert_users_one_by_one_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#insert_users_batched` — insert_users_batched writes a batch of users with one executemany, collapsing N round trips into one.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#insert_users_one_by_one_unsafe` — insert_users_one_by_one_unsafe executes row by row in a loop, stacking round-trip latency as rows grow.
 - Test: `tests/test_extended_rules.py#test_py_per_002_batched_insert`
 
 ### PY-LLM-001: 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认
@@ -850,7 +850,7 @@
 
 - **English Title**: Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第23章 AI 应用工程实践
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 提示词和模型配置要上线的地方；探索阶段可快速试，用户自带提示词记录哈希与来源即可。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -874,11 +874,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether the eval set represents real traffic or a one-line prompt change regressed quality.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#PromptVersion` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#prompt_config_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#PromptVersion` — PromptVersion freezes prompt, model name, temperature, and version in one immutable object, so changes go through review.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#prompt_config_unsafe` — prompt_config_unsafe keeps the prompt in a loose dict with model 'latest', so a provider update silently changes production behavior.
 - Test: `tests/test_extended_rules.py#test_py_llm_002_prompt_versioning`
 
 ### PY-AGT-001: AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界
@@ -922,7 +922,7 @@
 
 - **English Title**: AI Edits Stay Minimal: Touch Only Task-Related Files; Propose Refactors Separately
 - **Level**: Reference (`【参考】`) | **Chapter**: 第24章 AI Coding Agent 协同规约
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: AI 代理改代码的每一次任务；任务本身是全仓格式化或批量迁移时按任务范围执行，仍单独提交。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -946,9 +946,9 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can measure diff size, but which hunks are task-essential versus drive-by refactoring needs checking against the task.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#diff_scope_ok` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#diff_scope_ok_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#diff_scope_ok` — diff_scope_ok checks every changed file against allowed prefixes and even rejects same-prefix impostors like src_evil.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#diff_scope_ok_unsafe` — diff_scope_ok_unsafe accepts any scope, so drive-by changes flood the diff beyond what reviewers can check.
 - Test: `tests/test_extended_rules.py#test_py_agt_002_diff_scope`

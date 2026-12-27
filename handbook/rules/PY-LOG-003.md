@@ -14,8 +14,8 @@ chapter_en = "Chapter 10 · Logging, Context, and Resource Lifecycles"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "给服务定日志级别和告警规则时用；审计日志独立成体系，不按这条分级。"
+applicability_en = "Setting log levels and alert rules for a service; audit logs are a separate system and not graded by this rule."
 summary_en = "Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具分不清一次失败到底要不要人爬起来处理，级别选得对不对只能靠值班体验和告警噪声回看。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether a failure truly needs a human; level choices are judged by on-call experience and alert noise.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "level_for_outcome"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "level_for_outcome 按可行动性分：要人处理才 ERROR、自动恢复了 WARNING、正常节点 INFO。"
+description_en = "level_for_outcome grades by actionability: ERROR only when a human must act, WARNING when auto-recovered, INFO for normal milestones."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "level_for_outcome_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "level_for_outcome_unsafe 不管什么情况都报 ERROR，告警迟早被噪声淹到没人看。"
+description_en = "level_for_outcome_unsafe returns ERROR for everything, so alerts drown in noise until nobody looks."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_log_003_levels_by_actionability"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "三种结局分别映射到 WARNING、ERROR，并对照反例把已恢复的情况也报成 ERROR。"
 
 [[sources]]
 title = "Python Standard Library — logging levels"
 url = "https://docs.python.org/3/library/logging.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "logging 文档的级别定义：ERROR 是严重问题、DEBUG 是诊断细节，本条把这套语义和告警绑在一起。"
 [agent]
 priority = 3
 trigger_terms = ["PY-LOG-003", "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭", "第10章 日志、上下文与资源生命周期", "日志级别", "ERROR 级别", "日志分级", "log level", "什么都打 ERROR", "DEBUG 日志刷屏", "日志太吵", "error 太多没人看", "log verbosity", "INFO 打太多"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先问这条日志半夜响起来要不要有人处理：要，才配 ERROR；能自动恢复或属预期拒绝的降到 WARNING/INFO。", "DEBUG 里会不会带敏感数据、生产默认关没关，先确认再决定记什么。"]
+required_evidence_zh = ["列出改动涉及的日志点及其级别，每条 ERROR 都能说清谁来处理、处理什么。", "生产配置里 DEBUG 默认关闭，临时调高某个模块有恢复记录，运行日志里能核对。"]
+stop_conditions_zh = ["某个失败到底算不算需要人介入、业务和运维说法不一致时停下，先把告警契约谈定再落级别。"]
+human_decision_zh = ["ERROR 的告警阈值和值班响应预期由负责人定，级别语义写进运维手册后不再各写各的。"]
 ```
 
 ---
@@ -119,13 +119,13 @@ def level_for_outcome(*, recovered: bool, needs_human: bool) -> int:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具分不清一次失败到底要不要人爬起来处理，级别选得对不对只能靠值班体验和告警噪声回看。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_log_003_levels_by_actionability` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_log_003_levels_by_actionability`：三种结局分别映射到 WARNING、ERROR，并对照反例把已恢复的情况也报成 ERROR。
 
 ---
 

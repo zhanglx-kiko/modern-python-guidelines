@@ -14,8 +14,8 @@ chapter_en = "Chapter 22 · Data Engineering, Performance, and Memory"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "有人喊慢、要动手优化的时候；明显的数量级错误可直接修，但仍要补一组前后对比。"
+applicability_en = "When something is called slow and optimization starts; obvious order-of-magnitude errors may be fixed directly but still need before/after numbers."
 summary_en = "Profile with cProfile/py-spy or timing on representative data; keep before/after numbers with the change."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具测不出生产数据分布下的热点，profile 样本代不代表真实负载要人判断。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot know hotspots under production data distribution; whether a profile sample represents real load is a human call.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "time_call"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "time_call 用 perf_counter 多跑几次取最好成绩，给优化前后留一对可比的数字。"
+description_en = "time_call runs the callable repeatedly with perf_counter and keeps the best time, giving comparable before/after numbers."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "sum_squares_slow_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "sum_squares_slow_unsafe 是个没人测过的平方级循环，凭感觉优化很容易改错地方。"
+description_en = "sum_squares_slow_unsafe is an unmeasured quadratic loop — optimizing by feel easily targets the wrong place."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_per_001_measurement_harness"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "计时工具能跑出结果和非负耗时，证明测量架子本身可用（优化结论仍靠真实数据）。"
 
 [[sources]]
 title = "Python Standard Library — profile / cProfile"
 url = "https://docs.python.org/3/library/profile.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "profile/cProfile 文档：先定位热点再动手，本条把测量、基线、复测串成闭环。"
 [agent]
 priority = 2
 trigger_terms = ["PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "第22章 数据工程、性能与内存", "性能优化", "热点", "cProfile", "先测量", "哪里最耗时", "性能瓶颈", "先测再优化", "profiling", "耗时分析"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先拿代表性数据测基线：cProfile 或分段计时定位热点，数字记下来再谈改哪。", "分清慢在算法复杂度、IO 次数还是微观开销，前两类没排掉之前不碰微优化。"]
+required_evidence_zh = ["提交说明里有同条件运行的前后数字和数据规模，无收益或伤可读性的改动已经回退。", "一次只改了一个变量，收益能归因到具体改动而不是一锅烩。"]
+stop_conditions_zh = ["拿不到代表性数据、只能凭直觉猜热点时停下，先补观测手段，别把猜测当优化合入。"]
+human_decision_zh = ["优化目标定多快、为速度牺牲多少可读性，由负责人结合收益数字拍板。"]
 ```
 
 ---
@@ -125,13 +125,13 @@ def time_call(fn: Callable[[], int], *, repeat: int = 3) -> tuple[int, float]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具测不出生产数据分布下的热点，profile 样本代不代表真实负载要人判断。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_per_001_measurement_harness` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_per_001_measurement_harness`：计时工具能跑出结果和非负耗时，证明测量架子本身可用（优化结论仍靠真实数据）。
 
 ---
 

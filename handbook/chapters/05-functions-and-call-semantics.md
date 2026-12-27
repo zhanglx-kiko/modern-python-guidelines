@@ -74,7 +74,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 
 - 违规源码 [`fixtures/violations/mutable_default.py`](../../fixtures/violations/mutable_default.py)（`collect_boxes_violation`）在连续两次省略 `items` 调用时返回同一列表对象并篡改前一次结果，Ruff `B006` 精确拦截；
 - 反例源码 [`fixtures/counterexamples/runtime_validation_gaps.py`](../../fixtures/counterexamples/runtime_validation_gaps.py)（`collect_boxes_truthy_fallback`）证明 `items or []` 能绕过 `B006` 却破坏显式空列表身份；
-- 合规源码 [`examples/replenishment/importer.py`](../../examples/replenishment/importer.py)（`collect_box_quantities`）与测试 [`tests/test_rule_py_fun_001.py`](../../tests/test_rule_py_fun_001.py) 完整闭环验证。
+- 合规源码 [`examples/replenishment/importer.py`](../../examples/replenishment/importer.py)（`collect_box_quantities`）与测试 [`tests/test_rule_py_fun_001.py`](../../tests/test_rule_py_fun_001.py) 完整验证。
 
 ### 4.2 案例二：批量创建补货回调全部读取最后一个 SKU（`PY-FUN-002`）
 
@@ -123,6 +123,8 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 
 ## 补充：常用写法与取舍
 
-一个函数里既算价格又读配置又写日志，测试时只能把 IO 全 mock 掉，测出来的多半是 mock 本身。把判断和计算抽成纯函数：输入进来、结果出去，时间和随机都当参数传。IO 留在边缘的薄适配层。好处很实在——出问题时先能分清是算错了还是读写错了，定位范围直接小一半。
+算优惠价的函数里顺手读了配置、取了 `datetime.now()`、还写了日志。平时没事，一到月底跨月那天测试就红——优惠券过期判断跟真实日期绑死了，半夜的 CI 红一次，第二天早上又自己好了，这种 flaky 最磨人。把判断和计算抽成纯函数，时间、随机数都当参数传进来，IO 留在边缘的薄适配层。定位问题时也省事：先分清是算错了还是读写错了，排查范围直接小一半。
+
+但别拆过头。一个只有几十行的一次性脚本，硬分纯核心和适配层就是自找麻烦；参数一个个往里传、传到签名有八个参数时，也该收成一个配置对象了。还有个容易忘的：纯函数测得再全，也证明不了边缘层是对的——数据库的舍入、接口的字段名，照样需要一两条真实的集成测试兜底。
 
 相关正式规则：[PY-FUN-003](../rules/PY-FUN-003.md)。

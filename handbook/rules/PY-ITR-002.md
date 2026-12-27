@@ -14,8 +14,8 @@ chapter_en = "Chapter 4 · Collections, Iterators, and Generators"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "持有文件、连接、锁的生成器和迭代器；纯内存计算的生成器不用搞关闭仪式。"
+applicability_en = "Generators and iterators holding files, connections, or locks; pure in-memory generators need no closing ceremony."
 summary_en = "Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出消费方会不会提前 break、框架托管的生命周期到底谁负责关。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether consumers break early or who owns closing under a framework-managed lifecycle.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "iter_lines_closing"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "iter_lines_closing 在 finally 里把关闭传给内层迭代器，消费方提前停也能释放资源。"
+description_en = "iter_lines_closing propagates close to the inner iterator in a finally block, so early stops still release resources."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "iter_lines_unclosed_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "iter_lines_unclosed_unsafe 只管 yield 不管关，提前 break 后内层资源悬在那等 GC。"
+description_en = "iter_lines_unclosed_unsafe yields without closing; after an early break the inner resource dangles until GC."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_itr_002_generator_closing"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "取一行后显式 close，内层迭代器的关闭标志被置上；反例同样操作则没关。"
 
 [[sources]]
 title = "Python Standard Library — contextlib"
 url = "https://docs.python.org/3/library/contextlib.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "contextlib 文档的 closing：把生成器交给 with 管理，是本条最省事的确定关闭路径。"
 [agent]
 priority = 2
 trigger_terms = ["PY-ITR-002", "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期", "第4章 集合、迭代器与生成器", "生成器关闭", "closing", "迭代器资源", "generator close", "生成器没关闭", "GeneratorExit", "yield 后清理", "关闭迭代器", "generator cleanup", "关闭生成器"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认这个生成器握着什么资源、谁负责关：生产方 finally、消费方 with，还是框架托管。", "消费方有没有提前 break、异常跳出的路径，这些路径上关闭还走不走得到。"]
+required_evidence_zh = ["提前 break 和抛异常两种情况下资源都被释放，测试里有标志或句柄状态能证明，不靠等 GC。", "生成器内部 try/finally 释放自有资源，GeneratorExit 时不再 yield。"]
+stop_conditions_zh = ["资源所有权在框架和自家代码之间说不清、关早了怕断流关晚了怕泄漏时停下，先确认托管约定。"]
+human_decision_zh = ["接口是返回生成器还是直接收回调/上下文管理器，由负责人结合调用方习惯定。"]
 ```
 
 ---
@@ -127,13 +127,13 @@ def iter_lines_closing(lines: Iterable[str]) -> Generator[str, None, None]:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出消费方会不会提前 break、框架托管的生命周期到底谁负责关。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_itr_002_generator_closing` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_itr_002_generator_closing`：取一行后显式 close，内层迭代器的关闭标志被置上；反例同样操作则没关。
 
 ---
 

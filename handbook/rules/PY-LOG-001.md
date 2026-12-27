@@ -14,8 +14,8 @@ chapter_en = "Chapter 10 · Logging, Context, and Resource Lifecycles"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "长期运行的服务和批处理里打日志的地方；一次性脚本用 print 不归这条管。"
+applicability_en = "Logging in long-running services and batch jobs; one-off scripts using print are out of scope."
 summary_en = "Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具能挑出 f-string 拼日志的写法，但字段名有没有全项目统一、关联 ID 在异步链路里丢没丢，查不出来。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools can spot f-string log calls, but not whether field names are consistent project-wide or correlation IDs survive async hops.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "log_order_done"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "log_order_done 消息只写 order completed，order_id 和 duration_ms 走 extra 结构化字段，方便按字段检索聚合。"
+description_en = "log_order_done keeps the message as 'order completed' and puts order_id/duration_ms in extra fields for search and aggregation."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "log_order_done_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "log_order_done_unsafe 先用 f-string 把订单号拼进整串再记，级别关着也白拼，事后只能全文搜。"
+description_en = "log_order_done_unsafe pre-formats the order id into the string — wasted work when disabled, and only full-text search afterwards."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_log_001_template_keeps_fields"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "捕获日志记录后断言 order_id、duration_ms 字段都在记录上，反例那条则没有这些字段。"
 
 [[sources]]
 title = "Python Standard Library — logging"
 url = "https://docs.python.org/3/library/logging.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "logging 文档的模板加参数与 extra 机制：字段分离是日志系统能聚合的前提。"
 [agent]
 priority = 2
 trigger_terms = ["PY-LOG-001", "日志应带结构化上下文与关联 ID，消息模板与参数分离", "第10章 日志、上下文与资源生命周期", "结构化日志", "日志上下文", "关联 ID", "logging extra", "日志没上下文", "日志查不到是哪次请求", "request_id 日志", "trace_id 日志", "structured logging", "logger.bind", "日志拼字符串"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先看项目现有的字段词表：订单号叫 order_id 还是 oid、耗时单位是 ms 还是 s，别新造一套叫法。", "关联 ID 从哪来、怎么进每条日志先定好：LoggerAdapter、extra 还是 contextvars 加 Filter，别靠手写前缀。"]
+required_evidence_zh = ["测试中实际抓一条日志记录，能看到模板消息和结构化字段分开，关联 ID 在跨函数调用后还在。", "同一事件在日志平台能按字段过滤计数，而不是靠全文匹配拼出来的句子。"]
+stop_conditions_zh = ["日志平台的字段规范还没定、或者关联 ID 的来源（网关头还是自生成）没谈拢时停下，先定词表再改代码。"]
+human_decision_zh = ["字段词表和关联 ID 的生成规则由谁维护、改名怎么过渡，由负责人定。"]
 ```
 
 ---
@@ -118,13 +118,13 @@ def log_order_done(logger: logging.Logger, order_id: str, duration_ms: int) -> N
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具能挑出 f-string 拼日志的写法，但字段名有没有全项目统一、关联 ID 在异步链路里丢没丢，查不出来。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_log_001_template_keeps_fields` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_log_001_template_keeps_fields`：捕获日志记录后断言 order_id、duration_ms 字段都在记录上，反例那条则没有这些字段。
 
 ---
 

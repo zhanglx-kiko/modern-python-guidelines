@@ -14,8 +14,8 @@ chapter_en = "Chapter 14 · Async Programming and Structured Concurrency"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "Python 3.11+ 的异步调用设期限时；无期限长连接靠心跳和空闲超时，不套总期限。"
+applicability_en = "Setting deadlines on async calls on Python 3.11+; indefinite long connections use heartbeats and idle timeouts, not a total deadline."
 summary_en = "Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具分不清捕获的 CancelledError 是自家超时还是外部取消，超时预算逐层怎么分也要人算。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether a caught CancelledError is your own timeout or external cancellation, nor how budgets nest.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "fetch_with_deadline"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "fetch_with_deadline 用 asyncio.timeout 包住等待，期限到抛 TimeoutError，外部取消仍原样向上传播。"
+description_en = "fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "fetch_no_deadline_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "fetch_no_deadline_unsafe 干等对方返回，对端卡住这边就无限挂着，关停也关不掉。"
+description_en = "fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_asy_003_timeout_distinguished"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "快任务正常返回、慢任务触发 TimeoutError、外部取消仍是 CancelledError，三种结局分得清。"
 
 [[sources]]
 title = "Python Standard Library — asyncio.timeout"
 url = "https://docs.python.org/3/library/asyncio-task.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "asyncio.timeout 文档（3.11+）：与结构化并发配合，比 wait_for 包任务少一层竞态。"
 [agent]
 priority = 2
 trigger_terms = ["PY-ASY-003", "异步超时应用 asyncio.timeout 并区分超时与外部取消", "第14章 异步编程与结构化并发", "asyncio.timeout", "异步超时", "wait_for", "超时取消区分", "超时还是被取消", "超时别当取消", "asyncio.TimeoutError", "超时异常分不清", "timed out or cancelled", "区分超时和取消"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先算超时预算怎么逐层分：串行内层按耗时求和、并行按最慢的一个留余量，别让内层耗光外层。", "分清哪类是自家期限、哪类是调用方取消，后者必须向上传播不能吞成超时处理。"]
+required_evidence_zh = ["超时、外部取消、正常完成三个测试用例各有断言，取消没有被误报成超时。", "关停时正在等的任务能被取消干净，服务关得掉。"]
+stop_conditions_zh = ["下游本身没有期限概念、超时后请求在对方还会继续执行且有副作用时停下，先谈幂等和取消语义。"]
+human_decision_zh = ["各层期限定多少、超时后重试还是直接失败，由负责人结合用户可等时长拍板。"]
 ```
 
 ---
@@ -116,13 +116,13 @@ async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具分不清捕获的 CancelledError 是自家超时还是外部取消，超时预算逐层怎么分也要人算。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_asy_003_timeout_distinguished` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_asy_003_timeout_distinguished`：快任务正常返回、慢任务触发 TimeoutError、外部取消仍是 CancelledError，三种结局分得清。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "Python 3.11–3.15 下一切拼 SQL 的地方：原生驱动、ORM 的 text()、动态条件与 IN 列表都算，纯静态 DDL 除外。"
+applicability_en = "Any Python 3.11–3.15 code that builds SQL — raw drivers, ORM text(), dynamic conditions and IN lists; purely static DDL is exempt."
 summary_en = "Bind every external value as a query parameter; table/column identifiers come from a fixed allowlist, never from input."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "ruff/mypy 看不出某个值到底来自外部输入还是代码常量，表名列名是不是白名单映射也要人盯着数据流核。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Ruff/mypy cannot tell whether a value came from external input or a code constant, nor whether identifiers come from an allowlist mapping.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "find_user_name"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "find_user_name 把 user_id 用 ? 占位符绑进查询，输入里带引号也只当普通字符串比对。"
+description_en = "find_user_name binds user_id through a ? placeholder, so quotes in the input are compared as plain text."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "find_user_name_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "find_user_name_unsafe 用 f-string 把 user_id 拼进 SQL，' OR '1'='1 这类输入能改掉语句语义。"
+description_en = "find_user_name_unsafe interpolates user_id with an f-string, letting input like ' OR '1'='1 change the statement's meaning."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_002_parameterized_query_blocks_injection"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "用注入字符串查不到人、正常 id 能查到 alice，并对照反例被同一载荷骗出 alice。"
 
 [[sources]]
 title = "Python Standard Library — sqlite3 (placeholders)"
 url = "https://docs.python.org/3/library/sqlite3.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "sqlite3 文档的占位符一节：? 绑定把值和语句结构分开，是本条参数化写法的依据。"
 [agent]
 priority = 1
 trigger_terms = ["PY-SEC-002", "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本", "第20章 安全编码及配置管理", "SQL 注入", "参数化查询", "拼接 SQL", "sql injection", "parameterized query", "execute 拼接", "SQL 拼接", "拼 SQL 语句", "f-string 拼 SQL", "字符串拼查询", "占位符查询", "绑定参数查询"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先分清这条 SQL 里哪些是外部进来的值、哪些是表名列名排序方向这类标识符，后者只能查代码里的白名单映射。", "动态条件先列全：哪些 WHERE 片段会出现、IN 列表最长多少，骨架固定后每个值仍逐个绑定。"]
+required_evidence_zh = ["在测试里拿 ' OR '1'='1 之类的注入串跑一遍查询，返回空或无匹配才算过，正常 id 还得查得到。", "贴出改完的 SQL 文本，肉眼能确认里面只有占位符和白名单标识符、没有外部值。"]
+stop_conditions_zh = ["业务非要让用户自选表名或排序列、又给不出可枚举的白名单时停下，先请人定白名单范围再写代码。"]
+human_decision_zh = ["排序字段、表名这类标识符开放到什么程度由负责人拍板，开放清单定了才好做映射。"]
 ```
 
 ---
@@ -118,13 +118,13 @@ def find_user_name(conn: sqlite3.Connection, user_id: str) -> str | None:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。ruff/mypy 看不出某个值到底来自外部输入还是代码常量，表名列名是不是白名单映射也要人盯着数据流核。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_002_parameterized_query_blocks_injection` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_002_parameterized_query_blocks_injection`：用注入字符串查不到人、正常 id 能查到 alice，并对照反例被同一载荷骗出 alice。
 
 ---
 

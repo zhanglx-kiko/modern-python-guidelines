@@ -14,8 +14,8 @@ chapter_en = "Chapter 19 · Testing and Quality Gates"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "给被测代码打替身的时候：网络、时钟、随机、第三方服务、慢 IO 是替身的地盘，核心逻辑不算。"
+applicability_en = "When stubbing dependencies: network, clock, randomness, third-party services, and slow IO are fair game; core logic is not."
 summary_en = "Fake network/clock/filesystem boundaries; avoid mocking the unit under test or its internal collaborators."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具分不清 mock 的是外部边界还是自家逻辑，替身行为和真实服务漂移了也报不出来。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether a mock replaces an external boundary or your own logic, nor whether a fake has drifted from the real service.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "FakeClock"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "FakeClock 是手写的时钟替身，能手动 advance 推进时间，被测的过期判断跑的是真实逻辑。"
+description_en = "FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "is_expired_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "is_expired_unsafe 直接读真实时钟，想测临界点只能等或改系统时间，测试又慢又飘。"
+description_en = "is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_tst_004_fake_clock_boundary"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "把 FakeClock 推过截止点前后各验一次过期判断，结果完全由测试掌控不看墙上时钟。"
 
 [[sources]]
 title = "pytest documentation — monkeypatch"
 url = "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
 kind = "tool-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "pytest 文档的 monkeypatch 一节：替换边界依赖的正当姿势，本条在此基础上再划清别 mock 自家逻辑。"
 [agent]
 priority = 3
 trigger_terms = ["PY-TST-004", "替身只应替换外部边界，核心逻辑用真实对象验证", "第19章 测试与工程质量门禁", "mock 边界", "测试替身", "mock 过度", "fake 对象", "mock 掉数据库", "全都 mock 了", "打桩测试", "mock 外部接口", "过度 mock", "替身对象测试"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先分清哪层是外部边界、哪层是自家逻辑：替身只许出现在前者，后者用真实对象。", "替身的行为依据是什么先确认：真实服务的契约文档、录制样本还是凭印象，凭印象的要补契约测试。"]
+required_evidence_zh = ["断言落在结果和状态上，测试里没有一串对内部调用顺序的 mock 校验（顺序即契约的除外）。", "替身与真实边界有契约测试或定期真实环境验证，漂移能被发现而不是掩盖 bug。"]
+stop_conditions_zh = ["遗留代码没有接缝、不 mock 内部就测不了时停下，先谈解耦步骤，别把层层 mock 当长期方案合入。"]
+human_decision_zh = ["哪些第三方服务值得养长期 fake、契约测试多久跑一次真实环境，由负责人定。"]
 ```
 
 ---
@@ -123,13 +123,13 @@ class FakeClock:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具分不清 mock 的是外部边界还是自家逻辑，替身行为和真实服务漂移了也报不出来。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tst_004_fake_clock_boundary` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_tst_004_fake_clock_boundary`：把 FakeClock 推过截止点前后各验一次过期判断，结果完全由测试掌控不看墙上时钟。
 
 ---
 

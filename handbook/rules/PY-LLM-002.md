@@ -14,8 +14,8 @@ chapter_en = "Chapter 23 · AI Application Engineering"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "提示词和模型配置要上线的地方；探索阶段可快速试，用户自带提示词记录哈希与来源即可。"
+applicability_en = "Prompts and model configs going to production; exploration may move fast, and user-supplied prompts need only hash and source recorded."
 summary_en = "Treat prompts as code: version, review, and evaluate against a frozen set before rollout; record model and parameters."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具判断不了评测集代不代表真实流量、改一句话提示词的回归有没有被测出来。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether the eval set represents real traffic or a one-line prompt change regressed quality.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "PromptVersion"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "PromptVersion 把提示词、模型名、温度和版本号冻在一个不可变对象里，变更走代码评审。"
+description_en = "PromptVersion freezes prompt, model name, temperature, and version in one immutable object, so changes go through review."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "prompt_config_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "prompt_config_unsafe 提示词散在字典里、模型写 latest，供应商一更新就不知道线上跑的是哪版。"
+description_en = "prompt_config_unsafe keeps the prompt in a loose dict with model 'latest', so a provider update silently changes production behavior."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_llm_002_prompt_versioning"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "版本化配置的版本号、提示词、模型都可断言，反例的模型是 latest 这种不可追溯写法。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：提示词与模型配置进版本库、变更跑固定评测集、线上记录版本，是本手册的 LLM 变更纪律。"
 [agent]
 priority = 2
 trigger_terms = ["PY-LLM-002", "提示词与模型配置应版本化管理，变更须跑固定评测集", "第23章 AI 应用工程实践", "提示词版本", "prompt 版本管理", "模型评测集", "prompt evaluation", "提示词改版", "改提示词没跑评测", "提示词回归测试", "模型配置版本化", "固定评测集", "eval dataset"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认评测集在哪、和调参集分没分开，改之前先跑一遍拿到基线通过率。", "线上请求记录提示词版本和模型版本没有，没记录先补记录再改提示词。"]
+required_evidence_zh = ["变更说明里有运行固定评测集得到的前后通过率和典型失败样本，不是只说感觉变好了。", "出问题时能从日志定位到是哪一版提示词和模型引入的。"]
+stop_conditions_zh = ["没有固定评测集就想换模型或大改提示词上线时停下，先建最小评测集再改。"]
+human_decision_zh = ["评测通过率门槛、模型升级节奏、温度等参数谁能改，由负责人拍板。"]
 ```
 
 ---
@@ -121,13 +121,13 @@ class PromptVersion:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具判断不了评测集代不代表真实流量、改一句话提示词的回归有没有被测出来。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_llm_002_prompt_versioning` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_llm_002_prompt_versioning`：版本化配置的版本号、提示词、模型都可断言，反例的模型是 latest 这种不可追溯写法。
 
 ---
 

@@ -14,8 +14,8 @@ chapter_en = "Chapter 15 · Networking and External Calls"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "长期运行服务里调 HTTP 的地方；一次性脚本可单请求单客户端，多租户隔离分池要设总上限。"
+applicability_en = "HTTP calls from long-running services; one-off scripts may use a client per request, and per-tenant pools need a total cap."
 summary_en = "Create one client/session per service with pool limits and timeouts; do not create a client per request."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "工具看不出客户端是不是被每请求新建、池上限和下游容量对不对得上。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Tools cannot tell whether clients are recreated per request or whether pool limits match downstream capacity.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "ClientPoolConfig"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "ClientPoolConfig 把 max_connections 显式定为正数上限，池大小不再是没人管的默认值。"
+description_en = "ClientPoolConfig makes max_connections an explicit positive bound instead of an unmanaged default."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "pool_config_unbounded_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "pool_config_unbounded_unsafe 池上限留空等于无界，下游一慢连接数就堆到失控。"
+description_en = "pool_config_unbounded_unsafe leaves the pool bound unset — effectively unbounded, so a slow downstream piles up connections."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_net_002_pool_limits"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "默认配置有明确正数上限，反例的上限是 None 即无界。"
 
 [[sources]]
 title = "凌霄版工程约定"
 ref = "examples/patterns/extended_rules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
+note_zh = "凌霄版约定：会话复用加显式池上限、池满行为写明，是本手册对 HTTP 客户端的默认配置。"
 [agent]
 priority = 2
 trigger_terms = ["PY-NET-002", "HTTP 客户端应复用会话与连接池并显式配置池上限", "第15章 网络请求与外部调用", "连接池", "httpx Client 复用", "session 复用", "http 连接复用", "每次新建连接", "反复创建连接", "requests.Session", "connection pool", "max_connections", "客户端复用"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先确认客户端生命周期跟应用一致、按服务单例复用，关停时谁负责显式关闭释放连接。", "池上限、连接超时、读取超时和池满行为（等待还是报错）先定数值依据，别全用默认。"]
+required_evidence_zh = ["压测运行下连接数封顶在配置值，复用率看得见，没有每请求新建客户端的握手开销。", "关停时连接被显式释放，没有悬挂的会话警告。"]
+stop_conditions_zh = ["下游容量和限流额度没人说得清、池上限只能拍脑袋时停下，先查配额或压测再定。"]
+human_decision_zh = ["池上限与超时数值、多租户分池粒度，由负责人在吞吐与下游压力之间拍板。"]
 ```
 
 ---
@@ -119,13 +119,13 @@ class ClientPoolConfig:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。工具看不出客户端是不是被每请求新建、池上限和下游容量对不对得上。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_net_002_pool_limits` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_net_002_pool_limits`：默认配置有明确正数上限，反例的上限是 None 即无界。
 
 ---
 

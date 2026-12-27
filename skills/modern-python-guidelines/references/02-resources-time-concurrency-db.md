@@ -40,7 +40,7 @@
 
 - **English Title**: Log with Structured Context and Correlation IDs; Keep Message Templates Separate from Arguments
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 长期运行的服务和批处理里打日志的地方；一次性脚本用 print 不归这条管。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -64,18 +64,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can spot f-string log calls, but not whether field names are consistent project-wide or correlation IDs survive async hops.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#log_order_done` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_order_done_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#log_order_done` — log_order_done keeps the message as 'order completed' and puts order_id/duration_ms in extra fields for search and aggregation.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_order_done_unsafe` — log_order_done_unsafe pre-formats the order id into the string — wasted work when disabled, and only full-text search afterwards.
 - Test: `tests/test_extended_rules.py#test_py_log_001_template_keeps_fields`
 
 ### PY-LOG-002: 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志
 
 - **English Title**: Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 凡是会把异常和用户数据写进日志的地方，尤其是处理异常的边界层；本地调试的临时日志合入前要删掉。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -99,18 +99,18 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether a variable holds a token or ID number, nor whether the same exception got logged repeatedly.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#mask_secret` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#describe_secret_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#mask_secret` — mask_secret keeps only the length (*** plus length) — enough to locate, with no fragment of the original in the log.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#describe_secret_unsafe` — describe_secret_unsafe formats the raw token into the string; once logged, the secret is copied to everyone with log access.
 - Test: `tests/test_extended_rules.py#test_py_log_002_masking_hides_secret`
 
 ### PY-LOG-003: 按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭
 
 - **English Title**: Choose Log Levels by Actionability: ERROR Requires Action, DEBUG Stays Off by Default
 - **Level**: Reference (`【参考】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 给服务定日志级别和告警规则时用；审计日志独立成体系，不按这条分级。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -134,11 +134,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether a failure truly needs a human; level choices are judged by on-call experience and alert noise.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#level_for_outcome` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#level_for_outcome_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#level_for_outcome` — level_for_outcome grades by actionability: ERROR only when a human must act, WARNING when auto-recovered, INFO for normal milestones.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#level_for_outcome_unsafe` — level_for_outcome_unsafe returns ERROR for everything, so alerts drown in noise until nobody looks.
 - Test: `tests/test_extended_rules.py#test_py_log_003_levels_by_actionability`
 
 ### PY-RES-001: 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源
@@ -211,7 +211,7 @@
 
 - **English Title**: Write Files Atomically via Temp File plus os.replace
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第11章 文件、路径、编码与序列化
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 覆盖写配置、状态文件这类写一半会出事的文件；追加日志走追加模式，超大文件要评估双倍磁盘。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -235,11 +235,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell how bad losing this file is or whether fsync-level durability is required.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#write_text_atomic` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#write_text_direct_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#write_text_atomic` — write_text_atomic writes a same-directory temp file then os.replace, so readers see old or new, never half; failures clean up.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#write_text_direct_unsafe` — write_text_direct_unsafe overwrites the target directly; a crash mid-write destroys the original.
 - Test: `tests/test_extended_rules.py#test_py_fio_002_atomic_write`
 
 ### PY-NUM-001: 金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略
@@ -311,7 +311,7 @@
 
 - **English Title**: Convert Time Zones Only at System Boundaries; Store and Compute in UTC Internally
 - **Level**: Reference (`【参考】`) | **Chapter**: 第12章 时间、数值与精度
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 跨时区存储、比较、按自然日分组的代码；纯本地单机工具可全程本地时间，但仍要用 aware datetime。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -335,11 +335,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools can flag naive datetimes, but which zone defines the business day and how legacy data was stored need human confirmation.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#to_shanghai_date` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#to_local_date_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#to_shanghai_date` — to_shanghai_date converts at the display boundary with ZoneInfo(Asia/Shanghai) and rejects naive datetimes instead of guessing.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#to_local_date_unsafe` — to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up.
 - Test: `tests/test_extended_rules.py#test_py_tim_002_zoneinfo_boundary`
 
 ### PY-CON-001: 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证
@@ -379,7 +379,7 @@
 
 - **English Title**: Producer-Consumer Queues Must Be Bounded with Backpressure
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第13章 线程、进程与共享状态
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 线程或任务之间传工作的队列；确有界的小批量可用无界队列但要写明上界，可丢的遥测数据才许丢弃策略。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -403,11 +403,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot see producer/consumer rate mismatch or whether full should block or shed; queue-depth monitoring is invisible to them.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#make_bounded_queue` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#make_unbounded_queue_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#make_bounded_queue` — make_bounded_queue requires a positive maxsize and rejects 0-as-unbounded, so producers feel backpressure.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#make_unbounded_queue_unsafe` — make_unbounded_queue_unsafe uses the default unbounded queue; under overload work piles up until slow becomes OOM.
 - Test: `tests/test_extended_rules.py#test_py_con_002_bounded_queue`
 
 ### PY-ASY-001: 异步任务被取消时必须完成必要资源清理并允许取消向上传播
@@ -492,7 +492,7 @@
 
 - **English Title**: Use asyncio.timeout for Async Deadlines and Distinguish Timeout from External Cancellation
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第14章 异步编程与结构化并发
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: Python 3.11+ 的异步调用设期限时；无期限长连接靠心跳和空闲超时，不套总期限。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -516,11 +516,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether a caught CancelledError is your own timeout or external cancellation, nor how budgets nest.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#fetch_with_deadline` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_no_deadline_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#fetch_with_deadline` — fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_no_deadline_unsafe` — fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it.
 - Test: `tests/test_extended_rules.py#test_py_asy_003_timeout_distinguished`
 
 ### PY-NET-001: 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试
@@ -566,7 +566,7 @@
 
 - **English Title**: Reuse HTTP Sessions and Connection Pools with Explicit Limits
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第15章 网络请求与外部调用
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 长期运行服务里调 HTTP 的地方；一次性脚本可单请求单客户端，多租户隔离分池要设总上限。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -590,11 +590,11 @@
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot tell whether clients are recreated per request or whether pool limits match downstream capacity.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#ClientPoolConfig` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#pool_config_unbounded_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#ClientPoolConfig` — ClientPoolConfig makes max_connections an explicit positive bound instead of an unmanaged default.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#pool_config_unbounded_unsafe` — pool_config_unbounded_unsafe leaves the pool bound unset — effectively unbounded, so a slow downstream piles up connections.
 - Test: `tests/test_extended_rules.py#test_py_net_002_pool_limits`
 
 ### PY-DBT-001: 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态
@@ -711,7 +711,7 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 
 - **English Title**: Queries Should Use Indexes and Avoid N+1: Batch Fetch, Select Needed Columns, Stable Ordering
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 查数据库的热点路径：列表拼关联数据、分页、导出；小字典表全量进内存和一次性修复脚本是例外。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -735,18 +735,18 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot count queries actually issued at runtime or whether the plan uses an index under real data distribution.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#fetch_names_batched` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_names_n_plus_1_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#fetch_names_batched` — fetch_names_batched fetches all names for a batch of ids in one IN query, then assembles a dict in memory.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_names_n_plus_1_unsafe` — fetch_names_n_plus_1_unsafe queries once per id in a loop, so round trips and latency grow linearly with the batch.
 - Test: `tests/test_extended_rules.py#test_py_dbt_003_batched_fetch`
 
 ### PY-DBT-004: 数据库迁移应可回滚或向前修复，结构变更走 expand-contract
 
 - **English Title**: Migrations Must Be Reversible or Forward-Fixable; Use Expand-Contract for Schema Changes
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 已上线数据库的结构变更：改名、删列、拆表；还没上线的表随便调整，不归这条管。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -770,18 +770,18 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot judge which code versions run during a rolling deploy, how long backfill takes, or lock impact.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#migration_plan` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#migration_plan_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#migration_plan` — migration_plan splits a rename into add column, backfill with dual-write, switch reads, then drop the old column, with a failure stop point.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#migration_plan_unsafe` — migration_plan_unsafe renames in place in the same release as new code, so old instances break during rolling deploy.
 - Test: `tests/test_extended_rules.py#test_py_dbt_004_expand_contract_order`
 
 ### PY-DBT-005: 缓存应有失效策略与容量上限，防穿透、击穿与雪崩
 
 - **English Title**: Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
-- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 给热点数据加缓存的时候：进程内缓存、Redis 之类都算；强一致读要么不走缓存要么读穿透校验。
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
@@ -805,9 +805,9 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
 
 **Blind Spots (Must Check Manually / In Tests)**:
-- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+- Tools cannot see stampede pressure on hot keys or whether the invalidation policy matches freshness requirements.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#ttl_with_jitter` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#ttl_fixed_unsafe` — Counterexample; see the violation example.
+- Compliant: `examples/patterns/extended_rules.py#ttl_with_jitter` — ttl_with_jitter spreads TTL by ±20% so keys written together do not expire in the same second.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#ttl_fixed_unsafe` — ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database.
 - Test: `tests/test_extended_rules.py#test_py_dbt_005_ttl_jitter_spreads_expiry`

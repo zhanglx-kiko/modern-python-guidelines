@@ -14,8 +14,8 @@ chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
 python_scope = "Python 3.11–3.15"
 min_python = "3.11"
 max_target_python = "3.15"
-applicability_zh = "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。"
-applicability_en = "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+applicability_zh = "外部给路径、服务端拼路径的场景：按名下载、静态文件服务、解压归档、用户指定文件名落盘。"
+applicability_en = "Scenarios where outsiders supply a path and the server joins it: downloads by name, static files, archive extraction, user-named uploads."
 summary_en = "Resolve the joined path and require it to be relative to the allowed root before reading or writing."
 verified_date = "2026-12-27"
 
@@ -23,42 +23,42 @@ verified_date = "2026-12-27"
 coverage = "manual"
 requires_human_review = true
 not_covered_zh = [
-  "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。",
+  "静态检查判断不了运行时的符号链接指向哪、根目录里有没有被人放了指向外面的链接。",
 ]
 not_covered_en = [
-  "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.",
+  "Static checks cannot know where symlinks point at runtime or whether a link inside the root escapes it.",
 ]
 
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "resolve_under_root"
-description_zh = "合规实现，见合规正例。"
-description_en = "Compliant implementation; see the compliant example."
+description_zh = "resolve_under_root 先 resolve() 规范化再用 is_relative_to 校验落点，.. 和符号链接绕出去都会被拒。"
+description_en = "resolve_under_root resolves first, then checks containment with is_relative_to, rejecting .. and symlink escapes."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "join_under_root_unsafe"
-description_zh = "对照反例，见违规反例。"
-description_en = "Counterexample; see the violation example."
+description_zh = "join_under_root_unsafe 直接 root / user_path，传 ../../etc/passwd 就能拼到根目录外面去。"
+description_en = "join_under_root_unsafe does a bare root / user_path, so ../../etc/passwd lands outside the root."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_005_traversal_rejected"
-description_zh = "行为测试覆盖合规路径与反例差异。"
+description_zh = "正常文件名能拼到根内，../ 逃逸路径被拒绝，反例则确实拼到了根外。"
 
 [[sources]]
 title = "Python Standard Library — pathlib"
 url = "https://docs.python.org/3/library/pathlib.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "核验本规则所依据的标准库行为与安全边界。"
+note_zh = "pathlib 文档里 resolve() 与 is_relative_to 的语义：先规范化再判包含，本条的校验顺序就靠这两步。"
 [agent]
 priority = 1
 trigger_terms = ["PY-SEC-005", "外部路径必须规范化后校验仍在允许根目录内，防路径穿越", "第20章 安全编码及配置管理", "路径穿越", "path traversal", "目录穿越", "../ 校验", "路径校验", "跳出允许目录", "路径逃逸", "directory traversal", "任意文件读取", "用户传文件名", "文件名带 ../"]
-preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
-required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
-stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
-human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人裁决。"]
+preflight_zh = ["先定死允许的根目录是哪一个、由谁配置，根目录本身是符号链接时以 resolve 后的真实路径为准。", "想清楚写入场景的竞态：校验完到落盘之间父目录会不会被换成符号链接，高风险就得上目录 fd 约束。"]
+required_evidence_zh = ["../、绝对路径、指向根外的符号链接三种输入各在测试里试一次，都被拒绝；正常相对路径照常放行。", "同前缀兄弟目录（如 root_evil）拼不进来，证明用的是路径包含判断而不是字符串前缀。"]
+stop_conditions_zh = ["业务说不清允许根目录、或者要求任意路径都能读时停下，先把信任假设写进接口文档再动手。"]
+human_decision_zh = ["公开只读目录是否放宽符号链接跟随、放宽到哪一层，由负责人结合暴露面拍板。"]
 ```
 
 ---
@@ -119,13 +119,13 @@ def resolve_under_root(root: Path, user_path: str) -> Path:
 
 ## 检查工具与覆盖边界
 
-- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查无法完整判定本规则语义，须以行为测试与代码评审闭环；不得宣称工具已完整覆盖。
+- **覆盖程度**：`manual`（人工与测试覆盖）。静态检查判断不了运行时的符号链接指向哪、根目录里有没有被人放了指向外面的链接。不得宣称工具已完整覆盖。
 
 ---
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_005_traversal_rejected` 覆盖合规路径与反例差异。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_005_traversal_rejected`：正常文件名能拼到根内，../ 逃逸路径被拒绝，反例则确实拼到了根外。
 
 ---
 
