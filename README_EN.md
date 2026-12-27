@@ -48,38 +48,76 @@ The table lists formal rules in ID order. Each rule has a single source of truth
 | Rule ID | Level | Chapter | Scope | Summary | Automation & Review Boundary |
 | --- | --- | --- | --- | --- | --- |
 | [PY-AGT-001](./handbook/rules/PY-AGT-001.md) | Reference | Ch. 24 | Python 3.11–3.15 | Verify Target Python Version and Workspace State Before Edits; Report Tested Evidence Separately from Unverified Scope | Behavioral tests + review |
+| [PY-AGT-002](./handbook/rules/PY-AGT-002.md) | Reference | Ch. 24 | Python 3.11–3.15 | AI Edits Stay Minimal: Touch Only Task-Related Files; Propose Refactors Separately | Behavioral tests + review |
 | [PY-ARC-001](./handbook/rules/PY-ARC-001.md) | Recommended | Ch. 17 | Python 3.11–3.15 | Decouple Core Business Logic from CLI/Web Adapters and Infrastructure via Structured Return Values or `Protocol` | Behavioral tests + review |
 | [PY-ASY-001](./handbook/rules/PY-ASY-001.md) | Mandatory | Ch. 14 | Python 3.11–3.15 | Complete Necessary Cleanup and Propagate Cancellation When Async Tasks Are Cancelled | Behavioral tests + review |
 | [PY-ASY-002](./handbook/rules/PY-ASY-002.md) | Recommended | Ch. 14 | Python 3.11–3.15 | Bound Both Active Concurrency and Created Task Count in Async Batches; Avoid Event-Loop Blocking | Behavioral tests + review |
+| [PY-ASY-003](./handbook/rules/PY-ASY-003.md) | Recommended | Ch. 14 | Python 3.11–3.15 | Use asyncio.timeout for Async Deadlines and Distinguish Timeout from External Cancellation | Behavioral tests + review |
+| [PY-CLI-001](./handbook/rules/PY-CLI-001.md) | Recommended | Ch. 17 | Python 3.11–3.15 | CLIs Must Separate stdout from stderr and Encode Outcome Classes in Exit Codes | Behavioral tests + review |
+| [PY-CLI-002](./handbook/rules/PY-CLI-002.md) | Reference | Ch. 17 | Python 3.11–3.15 | Validate CLI Arguments Early with Actionable Usage Hints | Behavioral tests + review |
 | [PY-CLS-001](./handbook/rules/PY-CLS-001.md) | Mandatory | Ch. 6 | Python 3.11–3.15 | Never Share Mutable Objects as Class Attributes; Use `default_factory` for Mutable Dataclass Fields | Behavioral tests + review |
 | [PY-CLS-002](./handbook/rules/PY-CLS-002.md) | Reference | Ch. 6 | Python 3.11–3.15 | Choose `dataclass`, `NamedTuple`, `TypedDict`, or `Protocol` by Data Role and Decoupling Needs | Behavioral tests + review |
+| [PY-CLS-003](./handbook/rules/PY-CLS-003.md) | Recommended | Ch. 6 | Python 3.11–3.15 | Prefer Composition and Protocol Interfaces; Deep Inheritance Needs Justification | Behavioral tests + review |
 | [PY-CON-001](./handbook/rules/PY-CON-001.md) | Mandatory | Ch. 13 | Python 3.11–3.15 | Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety | Behavioral tests + review |
+| [PY-CON-002](./handbook/rules/PY-CON-002.md) | Recommended | Ch. 13 | Python 3.11–3.15 | Producer-Consumer Queues Must Be Bounded with Backpressure | Behavioral tests + review |
 | [PY-DBT-001](./handbook/rules/PY-DBT-001.md) | Mandatory | Ch. 16 | Python 3.11–3.15 | Ensure Multi-Step Database Writes Roll Back Completely on Failure and Verify Final Persisted State | Behavioral tests + review |
 | [PY-DBT-002](./handbook/rules/PY-DBT-002.md) | Mandatory | Ch. 16 | Python 3.11–3.15 | Enforce Uniqueness and Idempotency via Database Constraints and Verify SQLite `PRAGMA foreign_keys` Outside Active Transactions | Behavioral tests + review |
+| [PY-DBT-003](./handbook/rules/PY-DBT-003.md) | Recommended | Ch. 16 | Python 3.11–3.15 | Queries Should Use Indexes and Avoid N+1: Batch Fetch, Select Needed Columns, Stable Ordering | Behavioral tests + review |
+| [PY-DBT-004](./handbook/rules/PY-DBT-004.md) | Recommended | Ch. 16 | Python 3.11–3.15 | Migrations Must Be Reversible or Forward-Fixable; Use Expand-Contract for Schema Changes | Behavioral tests + review |
+| [PY-DBT-005](./handbook/rules/PY-DBT-005.md) | Recommended | Ch. 16 | Python 3.11–3.15 | Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche | Behavioral tests + review |
 | [PY-EXC-001](./handbook/rules/PY-EXC-001.md) | Mandatory | Ch. 9 | Python 3.11–3.15 | Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors | ruff `B904` (configured) + behavioral tests + review |
 | [PY-EXC-002](./handbook/rules/PY-EXC-002.md) | Mandatory | Ch. 9 | Python 3.11–3.15 | Forbid Bare `except:` Clauses and Silent Suppression of Business Errors or Control Signals | ruff `E722` (configured) + behavioral tests + review |
+| [PY-EXC-003](./handbook/rules/PY-EXC-003.md) | Recommended | Ch. 9 | Python 3.11–3.15 | Domain Exceptions Form a Hierarchy: One Base to Catch, Subtypes for Retryability | Behavioral tests + review |
 | [PY-FIO-001](./handbook/rules/PY-FIO-001.md) | Mandatory | Ch. 11 | Python 3.11–3.15 | Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors="ignore"` | ruff `PLW1514` (candidate) + behavioral tests + review |
+| [PY-FIO-002](./handbook/rules/PY-FIO-002.md) | Recommended | Ch. 11 | Python 3.11–3.15 | Write Files Atomically via Temp File plus os.replace | Behavioral tests + review |
 | [PY-FUN-001](./handbook/rules/PY-FUN-001.md) | Mandatory | Ch. 5 | Python 3.11–3.15 | Avoid Accidental Shared Mutable State via Default Parameter Values | ruff `B006` (configured) + behavioral tests + review |
 | [PY-FUN-002](./handbook/rules/PY-FUN-002.md) | Mandatory | Ch. 5 | Python 3.11–3.15 | Explicitly Capture Per-Iteration Values When Building Deferred Closures Inside Loops | ruff `B023` (configured) + behavioral tests + review |
+| [PY-FUN-003](./handbook/rules/PY-FUN-003.md) | Recommended | Ch. 5 | Python 3.11–3.15 | Separate Pure Computation from Side Effects: Testable Core, IO at the Edges | Behavioral tests + review |
 | [PY-ITR-001](./handbook/rules/PY-ITR-001.md) | Mandatory | Ch. 4 | Python 3.11–3.15 | Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay | Behavioral tests + review |
+| [PY-ITR-002](./handbook/rules/PY-ITR-002.md) | Recommended | Ch. 4 | Python 3.11–3.15 | Close Generators and Iterators Explicitly; Prefer Context Managers for Lifecycles | Behavioral tests + review |
 | [PY-LLM-001](./handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | Python 3.11–3.15 | Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions | Behavioral tests + review |
+| [PY-LLM-002](./handbook/rules/PY-LLM-002.md) | Recommended | Ch. 23 | Python 3.11–3.15 | Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set | Behavioral tests + review |
+| [PY-LOG-001](./handbook/rules/PY-LOG-001.md) | Recommended | Ch. 10 | Python 3.11–3.15 | Log with Structured Context and Correlation IDs; Keep Message Templates Separate from Arguments | Behavioral tests + review |
+| [PY-LOG-002](./handbook/rules/PY-LOG-002.md) | Recommended | Ch. 10 | Python 3.11–3.15 | Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data | Behavioral tests + review |
+| [PY-LOG-003](./handbook/rules/PY-LOG-003.md) | Reference | Ch. 10 | Python 3.11–3.15 | Choose Log Levels by Actionability: ERROR Requires Action, DEBUG Stays Off by Default | Behavioral tests + review |
 | [PY-MEM-001](./handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | Python 3.11–3.15 | Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly | Behavioral tests + review |
 | [PY-MOD-001](./handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Avoid Uncontrolled External Side Effects at Module Import Time | Behavioral tests + review |
 | [PY-MOD-002](./handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Forbid Wildcard Imports in Production Code and Declare Explicit `__all__` Exports | ruff `F403` (configured) + behavioral tests + review |
+| [PY-MOD-003](./handbook/rules/PY-MOD-003.md) | Recommended | Ch. 2 | Python 3.11–3.15 | Break Import Cycles by Extracting Shared Modules or Inverting Dependencies | Behavioral tests + review |
 | [PY-NAM-001](./handbook/rules/PY-NAM-001.md) | Recommended | Ch. 1 | Python 3.11–3.15 | Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs | Behavioral tests + review |
+| [PY-NAM-002](./handbook/rules/PY-NAM-002.md) | Reference | Ch. 1 | Python 3.11–3.15 | Name Booleans with is/has/can and Collections in the Plural | Behavioral tests + review |
 | [PY-NET-001](./handbook/rules/PY-NET-001.md) | Mandatory | Ch. 15 | Python 3.11–3.15 | Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome | Behavioral tests + review |
+| [PY-NET-002](./handbook/rules/PY-NET-002.md) | Recommended | Ch. 15 | Python 3.11–3.15 | Reuse HTTP Sessions and Connection Pools with Explicit Limits | Behavioral tests + review |
 | [PY-NUM-001](./handbook/rules/PY-NUM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use `Decimal` or Integer Minor Units with Explicit Contract Rounding for Money and Tax Calculations | Behavioral tests + review |
 | [PY-OBJ-001](./handbook/rules/PY-OBJ-001.md) | Mandatory | Ch. 3 | Python 3.11–3.15 | Ensure Explicit Isolation Boundaries When Copying Objects with Nested Mutable State | Behavioral tests + review |
 | [PY-OBJ-002](./handbook/rules/PY-OBJ-002.md) | Mandatory | Ch. 3 | Python 3.11–3.15 | Use `is None` / `is not None` for None Checks and Avoid Truthiness Confusion with `0` or Empty Containers | ruff `E711` (configured) + behavioral tests + review |
+| [PY-OBJ-003](./handbook/rules/PY-OBJ-003.md) | Recommended | Ch. 3 | Python 3.11–3.15 | Keep __eq__ and __hash__ Consistent; Be Careful Putting Mutable Objects in Sets | Behavioral tests + review |
+| [PY-PER-001](./handbook/rules/PY-PER-001.md) | Recommended | Ch. 22 | Python 3.11–3.15 | Measure Before Optimizing: Profile the Hotspot, Change, Then Re-measure | Behavioral tests + review |
+| [PY-PER-002](./handbook/rules/PY-PER-002.md) | Reference | Ch. 22 | Python 3.11–3.15 | Batch Round Trips: Bulk Writes, Prefetching, and Connection Reuse over Per-item Calls | Behavioral tests + review |
 | [PY-PKG-001](./handbook/rules/PY-PKG-001.md) | Recommended | Ch. 18 | Python 3.11–3.15 | Lock Reproducible Environments for Apps; Avoid Arbitrary `requires-python` Caps or Hard-Pinned Deps in Public Libraries | Behavioral tests + review |
+| [PY-PKG-002](./handbook/rules/PY-PKG-002.md) | Reference | Ch. 18 | Python 3.11–3.15 | Minimize Dependencies: Prefer the Standard Library; Optional Features Get Optional Dependencies | Behavioral tests + review |
 | [PY-RES-001](./handbook/rules/PY-RES-001.md) | Mandatory | Ch. 10 | Python 3.11–3.15 | Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles | Behavioral tests + review |
 | [PY-SEC-001](./handbook/rules/PY-SEC-001.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Fail Fast on Startup Config Validation Without Leaking Raw Values in Errors, Logs, or Default Tracebacks | Behavioral tests + review |
+| [PY-SEC-002](./handbook/rules/PY-SEC-002.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Use Parameterized SQL Queries; Never Interpolate External Input into SQL Text | Behavioral tests + review |
+| [PY-SEC-003](./handbook/rules/PY-SEC-003.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Invoke Subprocesses with Argument Lists and No Shell; Never Build Command Strings from Input | Behavioral tests + review |
+| [PY-SEC-004](./handbook/rules/PY-SEC-004.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Never Deserialize Untrusted Data with pickle or Unsafe YAML Loaders | Behavioral tests + review |
+| [PY-SEC-005](./handbook/rules/PY-SEC-005.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Normalize External Paths and Verify They Stay Under the Allowed Root | Behavioral tests + review |
+| [PY-SEC-006](./handbook/rules/PY-SEC-006.md) | Recommended | Ch. 20 | Python 3.11–3.15 | Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time | Behavioral tests + review |
 | [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts | ruff `DTZ005` (configured) + behavioral tests + review |
+| [PY-TIM-002](./handbook/rules/PY-TIM-002.md) | Reference | Ch. 12 | Python 3.11–3.15 | Convert Time Zones Only at System Boundaries; Store and Compute in UTC Internally | Behavioral tests + review |
 | [PY-TST-001](./handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | Python 3.11–3.15 | Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing | Behavioral tests + review |
+| [PY-TST-002](./handbook/rules/PY-TST-002.md) | Recommended | Ch. 19 | Python 3.11–3.15 | Tests Must Be Independent: No Shared Mutable State, Order, or Environment Dependence | Behavioral tests + review |
+| [PY-TST-003](./handbook/rules/PY-TST-003.md) | Recommended | Ch. 19 | Python 3.11–3.15 | Cover Boundaries and Error Paths with Parametrized Cases: Empty, Zero, Extremes, Invalid Input | Behavioral tests + review |
+| [PY-TST-004](./handbook/rules/PY-TST-004.md) | Reference | Ch. 19 | Python 3.11–3.15 | Mock Only External Boundaries; Verify Core Logic with Real Objects | Behavioral tests + review |
 | [PY-TYP-001](./handbook/rules/PY-TYP-001.md) | Mandatory | Ch. 7 | Python 3.11–3.15 | Calls with Statically Known Types Must Satisfy Declared Parameter Contracts | mypy `arg-type` (configured) + behavioral tests + review |
 | [PY-TYP-002](./handbook/rules/PY-TYP-002.md) | Recommended | Ch. 7 | Python 3.11–3.15 | Annotate Unknown External Payloads as `object` and Narrow Explicitly Instead of Spreading `Any` | Behavioral tests + review |
+| [PY-TYP-003](./handbook/rules/PY-TYP-003.md) | Reference | Ch. 7 | Python 3.11–3.15 | Encode Value Domains and Identifier Types with Literal, Final, and NewType | Behavioral tests + review |
 | [PY-VAL-001](./handbook/rules/PY-VAL-001.md) | Mandatory | Ch. 8 | Python 3.11–3.15 | Validate External Inputs Against Explicit Contracts Before Business Logic | Behavioral tests + review |
+| [PY-VAL-002](./handbook/rules/PY-VAL-002.md) | Recommended | Ch. 8 | Python 3.11–3.15 | Aggregate Validation Errors for Batch Input; Fail Fast for Single Commands | Behavioral tests + review |
 | [PY-WEB-001](./handbook/rules/PY-WEB-001.md) | Recommended | Ch. 21 | Python 3.11–3.15 | Separate Web API Schemas and Distinguish HTTP `If-Match` Precondition Failures (`412`) from Business Conflicts (`409`) | Behavioral tests + review |
+| [PY-WEB-002](./handbook/rules/PY-WEB-002.md) | Recommended | Ch. 21 | Python 3.11–3.15 | List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets | Behavioral tests + review |
+| [PY-WEB-003](./handbook/rules/PY-WEB-003.md) | Recommended | Ch. 21 | Python 3.11–3.15 | Error Responses Must Be Structured Without Leaking Internals; Separate Status Codes from Error Codes | Behavioral tests + review |
+| [PY-WEB-004](./handbook/rules/PY-WEB-004.md) | Reference | Ch. 21 | Python 3.11–3.15 | Evolve APIs Compatibly: Add Fields, Do Not Remove; Breaking Changes Need a New Version | Behavioral tests + review |
 <!-- /derived -->
 
 ---

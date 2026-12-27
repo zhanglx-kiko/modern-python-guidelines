@@ -146,3 +146,11 @@ def count_non_empty_lines(source: Path | TextIO) -> int:
 3. 日志与错误消息中是否可能输出原始凭据、Token、完整请求体或未脱敏的环境变量值？
 4. 异步或并发请求上下文是否使用了 `ContextVar` 并在 `finally` 中 `reset(token)`？
 5. 所有文件、连接、临时目录与客户端会话是否都在明确的 `with`/`ExitStack` 中释放，且没有误关闭调用方借入的资源？
+
+---
+
+## 补充：常用写法与取舍
+
+日志最常见的两个毛病：一是拼字符串，`logger.info(f"order {oid} done")` 级别关着也照样拼，聚合检索也无从下手；模板加参数、字段名全项目统一，查问题时才有抓手。二是级别乱用，什么都 ERROR，真出事时告警早被噪声淹没了。ERROR 就该是需要人爬起来处理的事。异常在处理边界记一次并带堆栈，秘密和个人数据永远不进日志，要定位就记掩码。
+
+相关正式规则：[PY-LOG-001](../rules/PY-LOG-001.md)、[PY-LOG-002](../rules/PY-LOG-002.md)、[PY-LOG-003](../rules/PY-LOG-003.md)。

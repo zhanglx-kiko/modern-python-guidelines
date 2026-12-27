@@ -144,3 +144,35 @@ def test_maintenance_wrapper_runs_as_direct_script() -> None:
     )
     assert completed.returncode == 0
     assert "PY-FUN-001" in completed.stdout
+
+
+def test_profile_signals_cover_previously_missed_scenarios() -> None:
+    route = _router_module()
+    library = route.route_task(
+        REPO_ROOT,
+        "Our Python package is on PyPI. Extend the exported format_price function.",
+        ("src/pricekit/formatting.py",),
+    )
+    assert "library" in library.profiles
+    data = route.route_task(
+        REPO_ROOT,
+        "把销售明细按门店分组汇总，金额精确到分",
+        ("pipelines/daily_sales.py",),
+    )
+    assert "data_processing" in data.profiles
+    assert "PY-NUM-001" in data.rules
+    ai = route.route_task(
+        REPO_ROOT,
+        "模型流式输出时用户取消生成，要释放连接",
+        ("assistant/stream.py",),
+    )
+    assert "ai_application" in ai.profiles
+    assert "PY-ASY-001" in ai.rules
+    null_patch = route.route_task(
+        REPO_ROOT,
+        "PATCH 时区分字段省略与显式 null 清空",
+        ("app/routes/profiles.py",),
+    )
+    assert "PY-OBJ-002" in null_patch.rules
+    unrelated = route.route_task(REPO_ROOT, "调整按钮颜色", ("ui/theme.py",))
+    assert unrelated.profiles == ()

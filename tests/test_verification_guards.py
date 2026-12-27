@@ -933,7 +933,7 @@ def test_stage2_handbook_24_chapters_and_dynamic_rules_index(tmp_path: Path) -> 
     repo_bad_ch_rule = _copy_docs_repo(tmp_path / "bad_ch_rule")
     _replace_once_strict(
         repo_bad_ch_rule / "handbook" / "README.md",
-        "| [PY-DBT-001](./rules/PY-DBT-001.md)、[PY-DBT-002](./rules/PY-DBT-002.md) |",
+        "| [PY-DBT-001](./rules/PY-DBT-001.md)、[PY-DBT-002](./rules/PY-DBT-002.md)、[PY-DBT-003](./rules/PY-DBT-003.md)、[PY-DBT-004](./rules/PY-DBT-004.md)、[PY-DBT-005](./rules/PY-DBT-005.md) |",
         "| [PY-DBT-999](./rules/PY-DBT-999.md) |",
     )
     errs_ch_rule = verify_docs_contracts(repo_bad_ch_rule)

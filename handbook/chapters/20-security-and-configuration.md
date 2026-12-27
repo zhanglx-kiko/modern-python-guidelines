@@ -163,3 +163,11 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
 3. 所有外部子进程调用是否禁用 `shell=True` 并校验参数与环境？
 4. 是否对不可信数据严禁了 `pickle`/`eval`/`yaml.load`（非 safe）和字符串拼接 SQL？
 5. 错误消息、标准格式化异常链、对外日志与 `dataclass` 序列化是否均经过脱敏，不回显敏感配置值或不可信输入原串？
+
+---
+
+## 补充：常用写法与取舍
+
+安全底线其实就几条，但每条都是血的教训。SQL 参数化，别拼字符串；子进程传参数列表、禁用 shell；不可信数据绝不 pickle 反序列化，那等于执行对方代码；外部路径规范化后校验还在根目录内；口令用慢哈希加盐，令牌用 `secrets` 生成、恒定时间比较。这几条没有商量余地，评审时看到拼接、看到 `shell=True`、看到 `pickle.loads` 处理外部输入，直接打回。
+
+相关正式规则：[PY-SEC-002](../rules/PY-SEC-002.md)、[PY-SEC-003](../rules/PY-SEC-003.md)、[PY-SEC-004](../rules/PY-SEC-004.md)、[PY-SEC-005](../rules/PY-SEC-005.md)、[PY-SEC-006](../rules/PY-SEC-006.md)。

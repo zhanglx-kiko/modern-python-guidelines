@@ -5,7 +5,7 @@
 - **Handbook version** `1.0.0`
 - **Source of Truth**: `handbook/rules/*.md` in *Modern Python Guidelines (Lingxiao Edition)*
 - **Chapter Range**: Ch. 1–9
-- **Rules in Slice**: 15
+- **Rules in Slice**: 24
 - **Back to Entry**: [SKILL.md](../SKILL.md) · [Full Rule & Chapter Index](./04-rule-index-and-chapters.md)
 
 ## Quick Summary Table
@@ -13,20 +13,29 @@
 | Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |
 | --- | --- | --- | --- | --- | --- | --- |
 | `PY-NAM-001` | P2 | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
+| `PY-NAM-002` | P3 | Reference (`【参考】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Boolean names read as predicates; collection names are plural; avoid negated boolean names. |
 | `PY-MOD-001` | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
 | `PY-MOD-002` | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
+| `PY-MOD-003` | P2 | Recommended (`【推荐】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment. |
 | `PY-OBJ-001` | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
 | `PY-OBJ-002` | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
+| `PY-OBJ-003` | P2 | Recommended (`【推荐】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members. |
 | `PY-ITR-001` | P1 | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
+| `PY-ITR-002` | P2 | Recommended (`【推荐】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically. |
 | `PY-FUN-001` | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
 | `PY-FUN-002` | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
+| `PY-FUN-003` | P2 | Recommended (`【推荐】`) | Ch. 5 | `Python 3.11–3.15` | `manual` | Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters. |
 | `PY-CLS-001` | P1 | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
 | `PY-CLS-002` | P3 | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
+| `PY-CLS-003` | P2 | Recommended (`【推荐】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes. |
 | `PY-TYP-001` | P1 | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
 | `PY-TYP-002` | P2 | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
+| `PY-TYP-003` | P3 | Reference (`【参考】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs. |
 | `PY-VAL-001` | P1 | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
+| `PY-VAL-002` | P2 | Recommended (`【推荐】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | Collect per-field/per-row errors for imports and forms; fail fast where continuing is meaningless or unsafe. |
 | `PY-EXC-001` | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
 | `PY-EXC-002` | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
+| `PY-EXC-003` | P2 | Recommended (`【推荐】`) | Ch. 9 | `Python 3.11–3.15` | `manual` | Define a domain base exception; mark transient vs permanent failures so callers retry only what can succeed. |
 
 ## Detailed Guardrails
 
@@ -62,6 +71,41 @@
 - Compliant: `examples/patterns/api_and_modules.py#fetch_order_payload` — Uses explicit units (`timeout_seconds`) and enforces keyword-only options via `*`.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#fetch_ambiguous_positional` — Uses opaque abbreviations (`u`, `t`, `f`) without units and accepts error-prone positional flags.
 - Test: `tests/test_stage3_foundations.py#test_py_nam_001_keyword_only_explicit_units_and_deprecation_shim`
+
+### PY-NAM-002: 布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数
+
+- **English Title**: Name Booleans with is/has/can and Collections in the Plural
+- **Level**: Reference (`【参考】`) | **Chapter**: 第1章 命名、布局与格式
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Boolean names read as predicates; collection names are plural; avoid negated boolean names.
+
+
+**正式条款** (`handbook/rules/PY-NAM-002.md`)
+
+**【参考】** 布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数。
+
+1. 布尔变量/属性用 `is_`、`has_`、`can_`、`should_` 前缀，读起来像判断句；避免 `not_ready` 这类否定命名，取反时双重否定极易读错。
+2. 集合用复数（`users`、`order_ids`），单元素用单数；字典可带键值提示如 `name_by_id`。
+3. 函数名用动词短语，查询不带副作用的函数不以 `update_`/`process_` 命名误导调用方。
+
+**适用边界与例外**
+
+1. 与外部协议字段同名时保留原名，在内部转换层映射。
+2. 数学/算法代码可沿用领域记号，但对外接口仍用自明命名。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#can_checkout` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#checkout_flag_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_nam_002_boolean_naming`
 
 ### PY-MOD-001: 公共与可复用模块在导入阶段不得产生不可控的外部副作用
 
@@ -132,6 +176,41 @@
 - Compliant: `examples/patterns/api_and_modules.py#list_explicit_public_exports` — Requires public modules to declare an explicit `__all__` sequence separating public symbols from imported helpers.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#inspect_public_exports_without_all` — Shows how omitting `__all__` leaks imported helper modules (`json`, `Path`) into the implicit public namespace.
 - Test: `tests/test_stage3_foundations.py#test_py_mod_002_explicit_all_exports_boundary`
+
+### PY-MOD-003: 循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖
+
+- **English Title**: Break Import Cycles by Extracting Shared Modules or Inverting Dependencies
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第2章 模块、导入与文档字符串
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment.
+
+
+**正式条款** (`handbook/rules/PY-MOD-003.md`)
+
+**【推荐】** 循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖。
+
+1. 出现循环导入先看结构：把双方共享的类型、常量、异常抽到无依赖的叶子模块，两边都依赖它。
+2. 行为互相调用时用依赖倒置：上层定义 `Protocol` 或回调，下层实现，运行时注入。
+3. 函数内延迟导入只作最后手段并注释原因；它把问题推迟到运行期，掩盖结构问题且拖慢首次调用。
+
+**适用边界与例外**
+
+1. 插件/注册表模式下框架要求的延迟加载可接受，写明机制。
+2. 仅类型标注的循环用 `TYPE_CHECKING` 导入是正当做法，不算掩盖。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#shared_status_label` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_with_local_import_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_mod_003_shared_helper`
 
 ### PY-OBJ-001: 复制含嵌套可变状态的业务对象时必须明确保证隔离边界
 
@@ -209,6 +288,41 @@
 - Test: `tests/test_stage3_foundations.py#test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes`
 - Test: `tests/test_stage3_foundations.py#test_py_obj_002_overloaded_equality_does_not_mean_absence`
 
+### PY-OBJ-003: 定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合
+
+- **English Title**: Keep __eq__ and __hash__ Consistent; Be Careful Putting Mutable Objects in Sets
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第3章 对象模型、数据类型与引用语义
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members.
+
+
+**正式条款** (`handbook/rules/PY-OBJ-003.md`)
+
+**【推荐】** 定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合。
+
+1. 重写 `__eq__` 必须同步考虑 `__hash__`：相等对象哈希必须相等，否则 dict/set 查找行为错乱。优先用 `@dataclass(frozen=True)` 一并生成。
+2. 可变对象不要作 dict 键/set 元素：字段改了哈希变了，对象在集合里就找不回来了。
+3. `__eq__` 对不相关类型返回 `NotImplemented` 而非直接 False，保留对方类型的比较机会。
+
+**适用边界与例外**
+
+1. 按身份比较的实体对象不重写 `__eq__`，默认身份语义即正确。
+2. 确需可变且可哈希时，哈希只基于不可变标识字段并文档化。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#MoneyKey` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#MoneyKeyUnsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_obj_003_eq_hash_consistency`
+
 ### PY-ITR-001: 一次性迭代器不得在未明确物化或重放契约下被重复消费
 
 - **English Title**: Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay
@@ -249,6 +363,41 @@
 - Test: `tests/test_rule_py_itr_001.py#test_counterexample_silently_drops_records_when_given_single_pass_iterator`
 - Test: `tests/test_rule_py_itr_001.py#test_compliant_single_pass_handles_generator_and_sequence_identically`
 - Test: `tests/test_rule_py_itr_001.py#test_compliant_single_pass_handles_empty_and_blank_iterators`
+
+### PY-ITR-002: 生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期
+
+- **English Title**: Close Generators and Iterators Explicitly; Prefer Context Managers for Lifecycles
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第4章 集合、迭代器与生成器
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically.
+
+
+**正式条款** (`handbook/rules/PY-ITR-002.md`)
+
+**【推荐】** 生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期。
+
+1. 持有文件、连接、锁的生成器必须有确定关闭路径：用 `contextlib.closing`、上下文管理器，或在 `finally` 中 `close()`，不靠垃圾回收时机。
+2. 消费方提前 break 时同样要关闭；把生成器交给 `with` 管理是最省事的写法。
+3. 生成器内部用 `try/finally` 释放自有资源，`GeneratorExit` 时不得再 yield。
+
+**适用边界与例外**
+
+1. 纯内存计算的生成器无需关闭仪式。
+2. 框架托管生命周期的迭代器（如请求上下文内）按框架约定。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#iter_lines_closing` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#iter_lines_eager_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_itr_002_generator_closing`
 
 ### PY-FUN-001: 避免默认参数导致意外共享可变状态
 
@@ -338,6 +487,41 @@
 - Test: `tests/test_rule_py_fun_002.py#test_compliant_factory_captures_each_iteration_sku_independently`
 - Test: `tests/test_rule_py_fun_002.py#test_compliant_partial_alternative_and_empty_input`
 
+### PY-FUN-003: 纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘
+
+- **English Title**: Separate Pure Computation from Side Effects: Testable Core, IO at the Edges
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第5章 函数、参数与调用语义
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters.
+
+
+**正式条款** (`handbook/rules/PY-FUN-003.md`)
+
+**【推荐】** 纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘。
+
+1. 业务判断、金额计算、状态转移写成纯函数：给定输入返回结果，不读文件、不发请求、不看时钟。
+2. IO 放在边缘适配层：读进来、调纯逻辑、写出去。时间/随机/配置作为参数传入。
+3. 副作用函数保持薄：只做搬运与调用，不藏业务分支。
+
+**适用边界与例外**
+
+1. 脚本型胶水代码可直接写，但核心判断仍建议抽纯函数。
+2. 性能热路径的原地修改可保留，边界上仍保持输入输出清晰。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#discount_cents` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#discount_with_clock_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_fun_003_pure_logic`
+
 ### PY-CLS-001: 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`
 
 - **English Title**: Never Share Mutable Objects as Class Attributes; Use `default_factory` for Mutable Dataclass Fields
@@ -405,6 +589,41 @@
 - Compliant: `examples/patterns/api_and_modules.py#summarize_order_value` — Combines `Protocol` for structural decoupling, `NamedTuple` for immutable quotes, and `TypedDict` for dict-shaped boundary output.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#summarize_order_with_untyped_tuples` — Contrast approach using raw positional tuples (`item[1] * item[2]`) and an untyped dict, which stays valid Python yet becomes brittle as fields evolve.
 - Test: `tests/test_stage3_foundations.py#test_py_cls_002_protocol_typeddict_namedtuple_role_selection`
+
+### PY-CLS-003: 优先组合与 Protocol 接口，深继承层级须有明确理由
+
+- **English Title**: Prefer Composition and Protocol Interfaces; Deep Inheritance Needs Justification
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第6章 类、数据模型与组合设计
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes.
+
+
+**正式条款** (`handbook/rules/PY-CLS-003.md`)
+
+**【推荐】** 优先组合与 Protocol 接口，深继承层级须有明确理由。
+
+1. 复用行为优先组合：把能力拆成小对象注入，而不是为复用几行代码继承一个大基类。
+2. 跨模块依赖用 `Protocol` 描述所需形状，调用方不绑死具体类，测试替身也自然。
+3. 继承保留给真正的 is-a 且层级浅（两层左右）的场景；深层级改组合。
+
+**适用边界与例外**
+
+1. 框架要求的继承（异常类、测试基类、ORM 模型）按框架走。
+2. 模板方法模式等明确设计可继承，但层级与扩展点要文档化。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#total_with_pricer` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#BasePricerUnsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_cls_003_protocol_composition`
 
 ### PY-TYP-001: 已知类型的调用应满足声明的参数契约
 
@@ -482,6 +701,41 @@
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#extract_boxes_skipping_bool_check` — Incomplete narrowing via `isinstance(raw, int)` returns the boolean `True`, which compares equal to 1.
 - Test: `tests/test_stage3_foundations.py#test_py_typ_002_object_narrowing_rejects_bool_and_non_mappings`
 
+### PY-TYP-003: 用 Literal、Final、NewType 把取值域与标识类型写进类型
+
+- **English Title**: Encode Value Domains and Identifier Types with Literal, Final, and NewType
+- **Level**: Reference (`【参考】`) | **Chapter**: 第7章 类型注解与公共接口
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs.
+
+
+**正式条款** (`handbook/rules/PY-TYP-003.md`)
+
+**【参考】** 用 Literal、Final、NewType 把取值域与标识类型写进类型。
+
+1. 取值集合封闭时用 `Literal["open", "done"]`，拼错在静态检查期就暴露，不等运行时。
+2. 模块常量标 `Final`，防误改也防误读为可配置项。
+3. 同为 str/int 的不同标识（用户 ID、订单 ID）用 `NewType` 区分，传错参数静态检查直接拦。
+
+**适用边界与例外**
+
+1. 取值来自外部配置/动态扩展时不用 Literal 锁死，改运行时校验。
+2. 内部小脚本可省略 NewType，公共接口优先。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#status_label` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_typ_003_literal_status`
+
 ### PY-VAL-001: 外部输入进入业务逻辑前必须按契约校验
 
 - **English Title**: Validate External Inputs Against Explicit Contracts Before Business Logic
@@ -531,6 +785,41 @@
 - Test: `tests/test_rule_py_val_001.py#test_counterexample_isinstance_int_silently_accepts_true`
 - Test: `tests/test_rule_py_val_001.py#test_counterexample_annotation_only_silently_accepts_str_and_bool`
 - Test: `tests/test_replenishment_importer.py#test_import_mixed_jsonl_matches_expected_records_and_errors`
+
+### PY-VAL-002: 批量输入校验应聚合报告全部错误，单条命令快速失败
+
+- **English Title**: Aggregate Validation Errors for Batch Input; Fail Fast for Single Commands
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第8章 类型收窄与输入校验
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Collect per-field/per-row errors for imports and forms; fail fast where continuing is meaningless or unsafe.
+
+
+**正式条款** (`handbook/rules/PY-VAL-002.md`)
+
+**【推荐】** 批量输入校验应聚合报告全部错误，单条命令快速失败。
+
+1. 导入、表单、批量接口的校验聚合全部字段/行错误后一次返回，用户改一轮而不是挤牙膏式报错。
+2. 单条命令、状态转移、安全校验快速失败：第一个错误即停，不继续执行后续步骤。
+3. 聚合错误带定位（行号、字段名、原因），上限截断并注明总数，防错误列表本身撑爆响应。
+
+**适用边界与例外**
+
+1. 错误间有依赖（前错导致后判无意义）时先报前置错误。
+2. 超大批量可流式报告错误文件而非内存聚合。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#validate_rows` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#validate_rows_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_val_002_aggregate_errors`
 
 ### PY-EXC-001: 在异常边界转换为领域异常时必须显式保留或裁决原始原因链
 
@@ -603,3 +892,38 @@
 - Counterexample / Violation: `fixtures/violations/bare_except.py#parse_boxes_bare_except_violation` — Uses bare `except:` catching `BaseException`, caught statically by Ruff `E722`.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#parse_boxes_swallowing_all_exceptions` — Explicitly writes `except BaseException: return 0`, bypassing `E722` and silently swallowing `KeyboardInterrupt`.
 - Test: `tests/test_stage3_resources_time_money.py#test_py_exc_002_narrow_except_propagates_control_signals`
+
+### PY-EXC-003: 领域异常应成层次：基类统一捕获，子类区分可重试与不可重试
+
+- **English Title**: Domain Exceptions Form a Hierarchy: One Base to Catch, Subtypes for Retryability
+- **Level**: Recommended (`【推荐】`) | **Chapter**: 第9章 异常处理与错误模型
+- **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
+- **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+
+**Rule Summary**: Define a domain base exception; mark transient vs permanent failures so callers retry only what can succeed.
+
+
+**正式条款** (`handbook/rules/PY-EXC-003.md`)
+
+**【推荐】** 领域异常应成层次：基类统一捕获，子类区分可重试与不可重试。
+
+1. 项目定义领域异常基类，业务错误继承它；边界层统一捕获基类转换响应，不满天飞裸 `ValueError`/`RuntimeError`。
+2. 瞬时失败（超时、限流、连接重置）与永久失败（校验、权限、不存在）在类型上区分，重试逻辑只对瞬时类生效。
+3. 异常携带机器可读字段（错误码、实体 ID），文案给人看、字段给程序判断。
+
+**适用边界与例外**
+
+1. 小工具可直接用标准异常，但跨模块公共接口建议领域异常。
+2. 编程错误（TypeError 等）不包装成领域异常，让它暴露。
+
+**Tool Support**:
+- No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
+
+**Blind Spots (Must Check Manually / In Tests)**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Canonical Examples & Tests (Reference Paths)**:
+- Compliant: `examples/patterns/extended_rules.py#DomainError` — Compliant implementation; see the compliant example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#raise_bare_unsafe` — Counterexample; see the violation example.
+- Test: `tests/test_extended_rules.py#test_py_exc_003_exception_hierarchy`

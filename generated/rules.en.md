@@ -6,45 +6,83 @@
 - **License**: [Apache License 2.0](../LICENSE)
 - **Single Source of Truth**: Chinese rule specifications under [`handbook/rules/`](../handbook/rules/) (see [handbook/README.md](../handbook/README.md))
 - **Structured Dictionary**: [`generated/rules.json`](./rules.json)
-- **Implemented Rules**: 33
+- **Implemented Rules**: 71
 
 ## Rule Index
 
 | Rule ID | Level | Chapter | Python Scope | Coverage | Human Review | Tool Mappings | Summary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PY-AGT-001](../handbook/rules/PY-AGT-001.md) | Reference | Ch. 24 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately. |
+| [PY-AGT-002](../handbook/rules/PY-AGT-002.md) | Reference | Ch. 24 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep diffs scoped to the task; unrelated formatting/refactors go in separate changes with their own verification. |
 | [PY-ARC-001](../handbook/rules/PY-ARC-001.md) | Recommended | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests. |
 | [PY-ASY-001](../handbook/rules/PY-ASY-001.md) | Mandatory | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
 | [PY-ASY-002](../handbook/rules/PY-ASY-002.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
+| [PY-ASY-003](../handbook/rules/PY-ASY-003.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently. |
+| [PY-CLI-001](../handbook/rules/PY-CLI-001.md) | Recommended | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Machine-readable output to stdout, diagnostics to stderr; 0 success, non-zero classes for usage vs runtime failure. |
+| [PY-CLI-002](../handbook/rules/PY-CLI-002.md) | Reference | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use argparse types/choices and early validation; error messages show the offending value class and how to fix. |
 | [PY-CLS-001](../handbook/rules/PY-CLS-001.md) | Mandatory | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
 | [PY-CLS-002](../handbook/rules/PY-CLS-002.md) | Reference | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
+| [PY-CLS-003](../handbook/rules/PY-CLS-003.md) | Recommended | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes. |
 | [PY-CON-001](../handbook/rules/PY-CON-001.md) | Mandatory | Ch. 13 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
+| [PY-CON-002](../handbook/rules/PY-CON-002.md) | Recommended | Ch. 13 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bound queue size, block or shed load explicitly when full, and monitor depth as a health signal. |
 | [PY-DBT-001](../handbook/rules/PY-DBT-001.md) | Mandatory | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
 | [PY-DBT-002](../handbook/rules/PY-DBT-002.md) | Mandatory | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
+| [PY-DBT-003](../handbook/rules/PY-DBT-003.md) | Recommended | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Batch related lookups with IN/joins, verify plans for hot queries, and paginate with a unique stable sort key. |
+| [PY-DBT-004](../handbook/rules/PY-DBT-004.md) | Recommended | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Add nullable/new structures first, backfill, switch reads, then contract; every migration states rollback or forward-fix. |
+| [PY-DBT-005](../handbook/rules/PY-DBT-005.md) | Recommended | Ch. 16 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Set TTL with jitter, bound size, cache negative results briefly, and coalesce concurrent misses for hot keys. |
 | [PY-EXC-001](../handbook/rules/PY-EXC-001.md) | Mandatory | Ch. 9 | `Python 3.11–3.15` | `partial` | Required | ruff (B904; configured) | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
 | [PY-EXC-002](../handbook/rules/PY-EXC-002.md) | Mandatory | Ch. 9 | `Python 3.11–3.15` | `partial` | Required | ruff (E722; configured) | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
+| [PY-EXC-003](../handbook/rules/PY-EXC-003.md) | Recommended | Ch. 9 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Define a domain base exception; mark transient vs permanent failures so callers retry only what can succeed. |
 | [PY-FIO-001](../handbook/rules/PY-FIO-001.md) | Mandatory | Ch. 11 | `Python 3.11–3.15` | `manual` | Required | ruff (PLW1514; candidate) | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
+| [PY-FIO-002](../handbook/rules/PY-FIO-002.md) | Recommended | Ch. 11 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Write to a temp file in the same directory, fsync when durability matters, then os.replace over the target. |
 | [PY-FUN-001](../handbook/rules/PY-FUN-001.md) | Mandatory | Ch. 5 | `Python 3.11–3.15` | `partial` | Required | ruff (B006; configured) | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
 | [PY-FUN-002](../handbook/rules/PY-FUN-002.md) | Mandatory | Ch. 5 | `Python 3.11–3.15` | `partial` | Required | ruff (B023; configured) | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
+| [PY-FUN-003](../handbook/rules/PY-FUN-003.md) | Recommended | Ch. 5 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters. |
 | [PY-ITR-001](../handbook/rules/PY-ITR-001.md) | Mandatory | Ch. 4 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
+| [PY-ITR-002](../handbook/rules/PY-ITR-002.md) | Recommended | Ch. 4 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically. |
 | [PY-LLM-001](../handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing. |
+| [PY-LLM-002](../handbook/rules/PY-LLM-002.md) | Recommended | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat prompts as code: version, review, and evaluate against a frozen set before rollout; record model and parameters. |
+| [PY-LOG-001](../handbook/rules/PY-LOG-001.md) | Recommended | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation. |
+| [PY-LOG-002](../handbook/rules/PY-LOG-002.md) | Recommended | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging. |
+| [PY-LOG-003](../handbook/rules/PY-LOG-003.md) | Reference | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics. |
 | [PY-MEM-001](../handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
 | [PY-MOD-001](../handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
 | [PY-MOD-002](../handbook/rules/PY-MOD-002.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `partial` | Required | ruff (F403; configured) | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
+| [PY-MOD-003](../handbook/rules/PY-MOD-003.md) | Recommended | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment. |
 | [PY-NAM-001](../handbook/rules/PY-NAM-001.md) | Recommended | Ch. 1 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
+| [PY-NAM-002](../handbook/rules/PY-NAM-002.md) | Reference | Ch. 1 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Boolean names read as predicates; collection names are plural; avoid negated boolean names. |
 | [PY-NET-001](../handbook/rules/PY-NET-001.md) | Mandatory | Ch. 15 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success. |
+| [PY-NET-002](../handbook/rules/PY-NET-002.md) | Recommended | Ch. 15 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Create one client/session per service with pool limits and timeouts; do not create a client per request. |
 | [PY-NUM-001](../handbook/rules/PY-NUM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
 | [PY-OBJ-001](../handbook/rules/PY-OBJ-001.md) | Mandatory | Ch. 3 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
 | [PY-OBJ-002](../handbook/rules/PY-OBJ-002.md) | Mandatory | Ch. 3 | `Python 3.11–3.15` | `partial` | Required | ruff (E711; configured) | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
+| [PY-OBJ-003](../handbook/rules/PY-OBJ-003.md) | Recommended | Ch. 3 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members. |
+| [PY-PER-001](../handbook/rules/PY-PER-001.md) | Recommended | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Profile with cProfile/py-spy or timing on representative data; keep before/after numbers with the change. |
+| [PY-PER-002](../handbook/rules/PY-PER-002.md) | Reference | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use executemany/bulk APIs and reuse connections/sessions; per-item round trips dominate latency at scale. |
 | [PY-PKG-001](../handbook/rules/PY-PKG-001.md) | Recommended | Ch. 18 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies. |
+| [PY-PKG-002](../handbook/rules/PY-PKG-002.md) | Reference | Ch. 18 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Each dependency is supply-chain and upgrade cost; gate heavy/optional features behind extras with clear errors. |
 | [PY-RES-001](../handbook/rules/PY-RES-001.md) | Mandatory | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
 | [PY-SEC-001](../handbook/rules/PY-SEC-001.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values. |
+| [PY-SEC-002](../handbook/rules/PY-SEC-002.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bind every external value as a query parameter; table/column identifiers come from a fixed allowlist, never from input. |
+| [PY-SEC-003](../handbook/rules/PY-SEC-003.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string. |
+| [PY-SEC-004](../handbook/rules/PY-SEC-004.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation. |
+| [PY-SEC-005](../handbook/rules/PY-SEC-005.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Resolve the joined path and require it to be relative to the allowed root before reading or writing. |
+| [PY-SEC-006](../handbook/rules/PY-SEC-006.md) | Recommended | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison. |
 | [PY-TIM-001](../handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `partial` | Required | ruff (DTZ005; configured) | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
+| [PY-TIM-002](../handbook/rules/PY-TIM-002.md) | Reference | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Persist aware UTC datetimes; convert to local zones for display/input parsing at the edges with zoneinfo. |
 | [PY-TST-001](../handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files. |
+| [PY-TST-002](../handbook/rules/PY-TST-002.md) | Recommended | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Each test builds its own state via fixtures with function scope by default; shared setup must be immutable or reset. |
+| [PY-TST-003](../handbook/rules/PY-TST-003.md) | Recommended | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Parametrize boundary tables including empty/zero/max/invalid cases with independently computed expectations. |
+| [PY-TST-004](../handbook/rules/PY-TST-004.md) | Reference | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Fake network/clock/filesystem boundaries; avoid mocking the unit under test or its internal collaborators. |
 | [PY-TYP-001](../handbook/rules/PY-TYP-001.md) | Mandatory | Ch. 7 | `Python 3.11–3.15` | `partial` | Required | mypy (arg-type; configured) | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
 | [PY-TYP-002](../handbook/rules/PY-TYP-002.md) | Recommended | Ch. 7 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
+| [PY-TYP-003](../handbook/rules/PY-TYP-003.md) | Reference | Ch. 7 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs. |
 | [PY-VAL-001](../handbook/rules/PY-VAL-001.md) | Mandatory | Ch. 8 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
+| [PY-VAL-002](../handbook/rules/PY-VAL-002.md) | Recommended | Ch. 8 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Collect per-field/per-row errors for imports and forms; fail fast where continuing is meaningless or unsafe. |
 | [PY-WEB-001](../handbook/rules/PY-WEB-001.md) | Recommended | Ch. 21 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts. |
+| [PY-WEB-002](../handbook/rules/PY-WEB-002.md) | Recommended | Ch. 21 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Cap page size server-side, return continuation cursors for large or changing datasets, and keep ordering stable. |
+| [PY-WEB-003](../handbook/rules/PY-WEB-003.md) | Recommended | Ch. 21 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Return a stable error envelope with machine-readable code and safe message; log internals server-side with correlation id. |
+| [PY-WEB-004](../handbook/rules/PY-WEB-004.md) | Reference | Ch. 21 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Additive changes within a version; removals/renames/semantic changes require versioning and a deprecation window. |
 
 ## Rule Details
 
@@ -76,6 +114,32 @@
 - [Python 3.12 Standard Library — itertools.batched](https://docs.python.org/3.12/library/itertools.html#itertools.batched) (`python-stdlib-docs`, verified `2026-12-26`)
 - [PEP 20 — The Zen of Python](https://peps.python.org/pep-0020/) (`pep`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — AI Coding Agent Pre-Flight & Honest Reporting](../handbook/conventions.md) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-AGT-002 — AI Edits Stay Minimal: Touch Only Task-Related Files; Propose Refactors Separately
+
+- **Chinese Source**: [PY-AGT-002 (AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出)](../handbook/rules/PY-AGT-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 24 · AI Coding Agent Collaboration
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Keep diffs scoped to the task; unrelated formatting/refactors go in separate changes with their own verification.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`diff_scope_ok`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`diff_scope_ok_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_agt_002_diff_scope`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
 
 ### PY-ARC-001 — Decouple Core Business Logic from CLI/Web Adapters and Infrastructure via Structured Return Values or `Protocol`
 
@@ -169,6 +233,84 @@
 - [Python 3.15 Standard Library — asyncio Synchronization Primitives (`Semaphore`)](https://docs.python.org/3.15/library/asyncio-sync.html#asyncio.Semaphore) (`python-stdlib-docs`, verified `2026-12-17`)
 - [Python 3.15 Standard Library — asyncio TaskGroup](https://docs.python.org/3.15/library/asyncio-task.html#task-groups) (`python-stdlib-docs`, verified `2026-12-17`)
 
+### PY-ASY-003 — Use asyncio.timeout for Async Deadlines and Distinguish Timeout from External Cancellation
+
+- **Chinese Source**: [PY-ASY-003 (异步超时应用 asyncio.timeout 并区分超时与外部取消)](../handbook/rules/PY-ASY-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 14 · Async Programming and Structured Concurrency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_with_deadline`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`fetch_no_deadline_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_asy_003_timeout_distinguished`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — asyncio.timeout](https://docs.python.org/3/library/asyncio-task.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-CLI-001 — CLIs Must Separate stdout from stderr and Encode Outcome Classes in Exit Codes
+
+- **Chinese Source**: [PY-CLI-001 (CLI 应分离 stdout 与 stderr 并用退出码表达结果类别)](../handbook/rules/PY-CLI-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 17 · Project Structure and Module Boundaries
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Machine-readable output to stdout, diagnostics to stderr; 0 success, non-zero classes for usage vs runtime failure.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`cli_exit_code`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`cli_exit_code_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cli_001_exit_code_classes`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — argparse](https://docs.python.org/3/library/argparse.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-CLI-002 — Validate CLI Arguments Early with Actionable Usage Hints
+
+- **Chinese Source**: [PY-CLI-002 (CLI 参数应在入口快速校验并给出可行动的用法提示)](../handbook/rules/PY-CLI-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 17 · Project Structure and Module Boundaries
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Use argparse types/choices and early validation; error messages show the offending value class and how to fix.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_positive_int`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`parse_positive_int_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cli_002_argument_validation`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — argparse](https://docs.python.org/3/library/argparse.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-CLS-001 — Never Share Mutable Objects as Class Attributes; Use `default_factory` for Mutable Dataclass Fields
 
 - **Chinese Source**: [PY-CLS-001 (禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`)](../handbook/rules/PY-CLS-001.md)
@@ -226,6 +368,32 @@
 - [Python 3.15 Standard Library — dataclasses & typing.NamedTuple](https://docs.python.org/3.15/library/dataclasses.html) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Pythonic Data Modeling Trade-offs](../handbook/chapters/06-classes-and-data-models.md) (`lingxiao-decision`, verified `2026-12-16`)
 
+### PY-CLS-003 — Prefer Composition and Protocol Interfaces; Deep Inheritance Needs Justification
+
+- **Chinese Source**: [PY-CLS-003 (优先组合与 Protocol 接口，深继承层级须有明确理由)](../handbook/rules/PY-CLS-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 6 · Classes, Data Models, and Composition
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`total_with_pricer`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`BasePricerUnsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cls_003_protocol_composition`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-CON-001 — Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety
 
 - **Chinese Source**: [PY-CON-001 (跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证)](../handbook/rules/PY-CON-001.md)
@@ -254,6 +422,32 @@
 **Authoritative Sources & Engineering Decisions**:
 - [Python 3.15 Standard Library — threading (Lock Objects)](https://docs.python.org/3.15/library/threading.html#lock-objects) (`python-stdlib-docs`, verified `2026-12-16`)
 - [PEP 703 — Making the Global Interpreter Lock Optional in CPython & PEP 779 — Criteria for supported status for free-threaded Python](https://peps.python.org/pep-0779/) (`pep`, verified `2026-12-16`)
+
+### PY-CON-002 — Producer-Consumer Queues Must Be Bounded with Backpressure
+
+- **Chinese Source**: [PY-CON-002 (生产者消费者队列必须有界，满时背压而非无限堆积)](../handbook/rules/PY-CON-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 13 · Threads, Processes, and Shared State
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Bound queue size, block or shed load explicitly when full, and monitor depth as a health signal.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`make_bounded_queue`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`make_unbounded_queue_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_con_002_bounded_queue`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — queue](https://docs.python.org/3/library/queue.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-DBT-001 — Ensure Multi-Step Database Writes Roll Back Completely on Failure and Verify Final Persisted State
 
@@ -349,6 +543,84 @@
 - [SQLite Documentation — PRAGMA foreign_keys & Foreign Key Support](https://www.sqlite.org/pragma.html#pragma_foreign_keys) (`tool-docs`, verified `2026-12-17`)
 - [Python 3.15 Standard Library — sqlite3 Transaction Control via `autocommit`](https://docs.python.org/3.15/library/sqlite3.html#transaction-control-via-the-autocommit-attribute) (`python-stdlib-docs`, verified `2026-12-17`)
 
+### PY-DBT-003 — Queries Should Use Indexes and Avoid N+1: Batch Fetch, Select Needed Columns, Stable Ordering
+
+- **Chinese Source**: [PY-DBT-003 (查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序)](../handbook/rules/PY-DBT-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Batch related lookups with IN/joins, verify plans for hot queries, and paginate with a unique stable sort key.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_names_batched`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`fetch_names_n_plus_1_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_003_batched_fetch`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — sqlite3](https://docs.python.org/3/library/sqlite3.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-DBT-004 — Migrations Must Be Reversible or Forward-Fixable; Use Expand-Contract for Schema Changes
+
+- **Chinese Source**: [PY-DBT-004 (数据库迁移应可回滚或向前修复，结构变更走 expand-contract)](../handbook/rules/PY-DBT-004.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Add nullable/new structures first, backfill, switch reads, then contract; every migration states rollback or forward-fix.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`migration_plan`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`migration_plan_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_004_expand_contract_order`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
+### PY-DBT-005 — Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche
+
+- **Chinese Source**: [PY-DBT-005 (缓存必须有失效策略与容量上限，防穿透、击穿与雪崩)](../handbook/rules/PY-DBT-005.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Set TTL with jitter, bound size, cache negative results briefly, and coalesce concurrent misses for hot keys.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ttl_with_jitter`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`ttl_fixed_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_005_ttl_jitter_spreads_expiry`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
 ### PY-EXC-001 — Explicitly Preserve or Decide Exception Chaining When Translating to Domain Errors
 
 - **Chinese Source**: [PY-EXC-001 (在异常边界转换为领域异常时必须显式保留或裁决原始原因链)](../handbook/rules/PY-EXC-001.md)
@@ -413,6 +685,32 @@
 - [Python 3.15 Standard Library — Built-in Exceptions Hierarchy](https://docs.python.org/3.15/library/exceptions.html#exception-hierarchy) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule E722 — bare-except](https://docs.astral.sh/ruff/rules/bare-except/) (`tool-docs`, verified `2026-12-16`)
 
+### PY-EXC-003 — Domain Exceptions Form a Hierarchy: One Base to Catch, Subtypes for Retryability
+
+- **Chinese Source**: [PY-EXC-003 (领域异常应成层次：基类统一捕获，子类区分可重试与不可重试)](../handbook/rules/PY-EXC-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 9 · Exception Handling and Error Models
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Define a domain base exception; mark transient vs permanent failures so callers retry only what can succeed.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`DomainError`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`raise_bare_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_exc_003_exception_hierarchy`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — exceptions](https://docs.python.org/3/library/exceptions.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-FIO-001 — Specify Explicit UTF-8 Encoding for Text Files and Subprocesses; Never Mask Errors with `errors="ignore"`
 
 - **Chinese Source**: [PY-FIO-001 (文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误)](../handbook/rules/PY-FIO-001.md)
@@ -442,6 +740,32 @@
 - [PEP 686 — Make UTF-8 mode default](https://peps.python.org/pep-0686/) (`pep`, verified `2026-12-16`)
 - [Python 3.15 Standard Library — os.replace](https://docs.python.org/3.15/library/os.html#os.replace) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule PLW1514 — unspecified-encoding](https://docs.astral.sh/ruff/rules/unspecified-encoding/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-FIO-002 — Write Files Atomically via Temp File plus os.replace
+
+- **Chinese Source**: [PY-FIO-002 (文件写入应原子化：写临时文件后 os.replace，防半成品)](../handbook/rules/PY-FIO-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 11 · Files, Paths, Encoding, and Serialization
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Write to a temp file in the same directory, fsync when durability matters, then os.replace over the target.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`write_text_atomic`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`write_text_direct_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_fio_002_atomic_write`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — os.replace / tempfile](https://docs.python.org/3/library/os.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-FUN-001 — Avoid Accidental Shared Mutable State via Default Parameter Values
 
@@ -514,6 +838,32 @@
 - [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/) (`tool-docs`, verified `2026-12-26`)
 - [Lingxiao Edition Engineering Decision — Prefer Factory Functions or partial Over Default-Arg Signature Leaks](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
 
+### PY-FUN-003 — Separate Pure Computation from Side Effects: Testable Core, IO at the Edges
+
+- **Chinese Source**: [PY-FUN-003 (纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘)](../handbook/rules/PY-FUN-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 5 · Functions, Parameters, and Call Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`discount_cents`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`discount_with_clock_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_fun_003_pure_logic`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
 ### PY-ITR-001 — Do Not Repeatedly Consume Single-Pass Iterators Without Explicit Materialization or Replay
 
 - **Chinese Source**: [PY-ITR-001 (一次性迭代器不得在未明确物化或重放契约下被重复消费)](../handbook/rules/PY-ITR-001.md)
@@ -545,6 +895,32 @@
 - [Python 3.11 Standard Library — collections.abc (Iterable vs Iterator vs Sequence)](https://docs.python.org/3.11/library/collections.abc.html) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Single-Pass vs Bounded Materialization vs Replay](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
 
+### PY-ITR-002 — Close Generators and Iterators Explicitly; Prefer Context Managers for Lifecycles
+
+- **Chinese Source**: [PY-ITR-002 (生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期)](../handbook/rules/PY-ITR-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 4 · Collections, Iterators, and Generators
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`iter_lines_closing`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`iter_lines_eager_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_itr_002_generator_closing`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — contextlib](https://docs.python.org/3/library/contextlib.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-LLM-001 — Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions
 
 - **Chinese Source**: [PY-LLM-001 (模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认)](../handbook/rules/PY-LLM-001.md)
@@ -574,6 +950,110 @@
 **Authoritative Sources & Engineering Decisions**:
 - [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) (`style-guide`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — AI Output Validation & Count Conservation](../examples/patterns/data_and_ai.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-LLM-002 — Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set
+
+- **Chinese Source**: [PY-LLM-002 (提示词与模型配置应版本化管理，变更须跑固定评测集)](../handbook/rules/PY-LLM-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 23 · AI Application Engineering
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Treat prompts as code: version, review, and evaluate against a frozen set before rollout; record model and parameters.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`PromptVersion`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`prompt_config_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_llm_002_prompt_versioning`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
+### PY-LOG-001 — Log with Structured Context and Correlation IDs; Keep Message Templates Separate from Arguments
+
+- **Chinese Source**: [PY-LOG-001 (日志应带结构化上下文与关联 ID，消息模板与参数分离)](../handbook/rules/PY-LOG-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`log_order_done`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`log_order_done_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_001_template_keeps_fields`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — logging](https://docs.python.org/3/library/logging.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-LOG-002 — Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
+
+- **Chinese Source**: [PY-LOG-002 (异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志)](../handbook/rules/PY-LOG-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`mask_secret`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`describe_secret_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_002_masking_hides_secret`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — logging](https://docs.python.org/3/library/logging.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-LOG-003 — Choose Log Levels by Actionability: ERROR Requires Action, DEBUG Stays Off by Default
+
+- **Chinese Source**: [PY-LOG-003 (按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭)](../handbook/rules/PY-LOG-003.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`level_for_outcome`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`level_for_outcome_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_log_003_levels_by_actionability`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — logging levels](https://docs.python.org/3/library/logging.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-MEM-001 — Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly
 
@@ -662,6 +1142,32 @@
 - [Ruff Rule F403 — star-import](https://docs.astral.sh/ruff/rules/star-import/) (`tool-docs`, verified `2026-12-26`)
 - [mypy — --no-implicit-reexport](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no-implicit-reexport) (`tool-docs`, verified `2026-12-18`)
 
+### PY-MOD-003 — Break Import Cycles by Extracting Shared Modules or Inverting Dependencies
+
+- **Chinese Source**: [PY-MOD-003 (循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖)](../handbook/rules/PY-MOD-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 2 · Modules, Imports, and Docstrings
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`shared_status_label`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_with_local_import_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_mod_003_shared_helper`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — import system](https://docs.python.org/3/reference/import.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-NAM-001 — Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs
 
 - **Chinese Source**: [PY-NAM-001 (对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数)](../handbook/rules/PY-NAM-001.md)
@@ -690,6 +1196,32 @@
 - [PEP 8 — Naming Conventions](https://peps.python.org/pep-0008/#naming-conventions) (`pep`, verified `2026-12-16`)
 - [PEP 3102 — Keyword-Only Arguments](https://peps.python.org/pep-3102/) (`pep`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Explicit Units & Keyword-Only Options](../examples/patterns/api_and_modules.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-NAM-002 — Name Booleans with is/has/can and Collections in the Plural
+
+- **Chinese Source**: [PY-NAM-002 (布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数)](../handbook/rules/PY-NAM-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 1 · Naming, Layout, and Formatting
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Boolean names read as predicates; collection names are plural; avoid negated boolean names.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`can_checkout`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`checkout_flag_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_nam_002_boolean_naming`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
 
 ### PY-NET-001 — Enforce Per-Call Timeouts and Monotonic Total Budgets; Never Blindly Retry Non-Idempotent Writes on Unknown Outcome
 
@@ -723,6 +1255,32 @@
 - [凌霄版工程约定](../examples/patterns/concurrency_and_net.py) (`lingxiao-decision`, verified `2026-12-18`)
 - [RFC 9110 — HTTP Semantics (Safe & Idempotent Methods, Section 9.2)](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2) (`tool-docs`, verified `2026-12-17`)
 - [Python 3.15 Standard Library — time.monotonic](https://docs.python.org/3.15/library/time.html#time.monotonic) (`python-stdlib-docs`, verified `2026-12-17`)
+
+### PY-NET-002 — Reuse HTTP Sessions and Connection Pools with Explicit Limits
+
+- **Chinese Source**: [PY-NET-002 (HTTP 客户端应复用会话与连接池并显式配置池上限)](../handbook/rules/PY-NET-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 15 · Networking and External Calls
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Create one client/session per service with pool limits and timeouts; do not create a client per request.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ClientPoolConfig`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`pool_config_unbounded_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_net_002_pool_limits`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
 
 ### PY-NUM-001 — Use `Decimal` or Integer Minor Units with Explicit Contract Rounding for Money and Tax Calculations
 
@@ -817,6 +1375,84 @@
 - [Python 3.15 Standard Library — Truth Value Testing](https://docs.python.org/3.15/library/stdtypes.html#truth-value-testing) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule E711 — none-comparison](https://docs.astral.sh/ruff/rules/none-comparison/) (`tool-docs`, verified `2026-12-16`)
 
+### PY-OBJ-003 — Keep __eq__ and __hash__ Consistent; Be Careful Putting Mutable Objects in Sets
+
+- **Chinese Source**: [PY-OBJ-003 (定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合)](../handbook/rules/PY-OBJ-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 3 · Object Model, Data Types, and Reference Semantics
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`MoneyKey`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`MoneyKeyUnsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_obj_003_eq_hash_consistency`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — dataclasses](https://docs.python.org/3/library/dataclasses.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-PER-001 — Measure Before Optimizing: Profile the Hotspot, Change, Then Re-measure
+
+- **Chinese Source**: [PY-PER-001 (性能优化应先测量定位热点，再改并复测，禁止凭感觉优化)](../handbook/rules/PY-PER-001.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 22 · Data Engineering, Performance, and Memory
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Profile with cProfile/py-spy or timing on representative data; keep before/after numbers with the change.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`time_call`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`sum_squares_slow_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_per_001_measurement_harness`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — profile / cProfile](https://docs.python.org/3/library/profile.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-PER-002 — Batch Round Trips: Bulk Writes, Prefetching, and Connection Reuse over Per-item Calls
+
+- **Chinese Source**: [PY-PER-002 (批量操作应合并往返：批量写、预取与连接复用优先于逐条调用)](../handbook/rules/PY-PER-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 22 · Data Engineering, Performance, and Memory
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Use executemany/bulk APIs and reuse connections/sessions; per-item round trips dominate latency at scale.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`insert_users_batched`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`insert_users_one_by_one_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_per_002_batched_insert`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — sqlite3](https://docs.python.org/3/library/sqlite3.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-PKG-001 — Lock Reproducible Environments for Apps; Avoid Arbitrary `requires-python` Caps or Hard-Pinned Deps in Public Libraries
 
 - **Chinese Source**: [PY-PKG-001 (应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖)](../handbook/rules/PY-PKG-001.md)
@@ -846,6 +1482,32 @@
 - [Python Packaging User Guide — Writing `pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (`tool-docs`, verified `2026-12-16`)
 - [PEP 639 — Improving License Clarity with Better Package Metadata & PEP 735 — Dependency Groups](https://peps.python.org/pep-0639/) (`pep`, verified `2026-12-16`)
 - [uv Documentation — Locking and Syncing](https://docs.astral.sh/uv/concepts/projects/sync/) (`tool-docs`, verified `2026-12-16`)
+
+### PY-PKG-002 — Minimize Dependencies: Prefer the Standard Library; Optional Features Get Optional Dependencies
+
+- **Chinese Source**: [PY-PKG-002 (依赖应最小化：能用标准库不引第三方，可选功能做可选依赖)](../handbook/rules/PY-PKG-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 18 · Environments, Packaging, and Release
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Each dependency is supply-chain and upgrade cost; gate heavy/optional features behind extras with clear errors.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`optional_feature_hint`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`optional_feature_hint_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_pkg_002_optional_dependency_hint`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Packaging User Guide — dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-RES-001 — Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles
 
@@ -902,6 +1564,136 @@
 - [Python 3.15 Standard Library — dataclasses (`field(repr=False)`)](https://docs.python.org/3.15/library/dataclasses.html#dataclasses.field) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Config Redaction & Fail-Fast Boundary](../examples/patterns/security_and_web.py) (`lingxiao-decision`, verified `2026-12-16`)
 
+### PY-SEC-002 — Use Parameterized SQL Queries; Never Interpolate External Input into SQL Text
+
+- **Chinese Source**: [PY-SEC-002 (SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本)](../handbook/rules/PY-SEC-002.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Bind every external value as a query parameter; table/column identifiers come from a fixed allowlist, never from input.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`find_user_name`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`find_user_name_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_002_parameterized_query_blocks_injection`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — sqlite3 (placeholders)](https://docs.python.org/3/library/sqlite3.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-SEC-003 — Invoke Subprocesses with Argument Lists and No Shell; Never Build Command Strings from Input
+
+- **Chinese Source**: [PY-SEC-003 (子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串)](../handbook/rules/PY-SEC-003.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`build_echo_argv`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`build_echo_command_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_003_argv_keeps_input_as_data`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — subprocess (Security Considerations)](https://docs.python.org/3/library/subprocess.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-SEC-004 — Never Deserialize Untrusted Data with pickle or Unsafe YAML Loaders
+
+- **Chinese Source**: [PY-SEC-004 (禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入)](../handbook/rules/PY-SEC-004.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_settings_json`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`parse_settings_pickle_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_004_json_parsing_rejects_code_payload`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — pickle (warning on untrusted data)](https://docs.python.org/3/library/pickle.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-SEC-005 — Normalize External Paths and Verify They Stay Under the Allowed Root
+
+- **Chinese Source**: [PY-SEC-005 (外部路径必须规范化后校验仍在允许根目录内，防路径穿越)](../handbook/rules/PY-SEC-005.md)
+- **Constraint Level**: Mandatory (`【强制】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Resolve the joined path and require it to be relative to the allowed root before reading or writing.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`resolve_under_root`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`join_under_root_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_005_traversal_rejected`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — pathlib](https://docs.python.org/3/library/pathlib.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-SEC-006 — Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
+
+- **Chinese Source**: [PY-SEC-006 (口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较)](../handbook/rules/PY-SEC-006.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 20 · Secure Coding and Configuration Management
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`hash_password`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`hash_password_fast_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_006_password_hash_and_token`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — hashlib / secrets](https://docs.python.org/3/library/hashlib.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-TIM-001 — Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts
 
 - **Chinese Source**: [PY-TIM-001 (跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟)](../handbook/rules/PY-TIM-001.md)
@@ -933,6 +1725,32 @@
 - [Python 3.15 Standard Library — time.monotonic](https://docs.python.org/3.15/library/time.html#time.monotonic) (`python-stdlib-docs`, verified `2026-12-17`)
 - [Ruff Rule DTZ005 — call-datetime-now-without-tzinfo](https://docs.astral.sh/ruff/rules/call-datetime-now-without-tzinfo/) (`tool-docs`, verified `2026-12-26`)
 
+### PY-TIM-002 — Convert Time Zones Only at System Boundaries; Store and Compute in UTC Internally
+
+- **Chinese Source**: [PY-TIM-002 (时区转换只在系统边界做，内部统一 UTC 存储与计算)](../handbook/rules/PY-TIM-002.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 12 · Time, Numbers, and Precision
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Persist aware UTC datetimes; convert to local zones for display/input parsing at the edges with zoneinfo.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`to_shanghai_date`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`to_local_date_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tim_002_zoneinfo_boundary`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Standard Library — zoneinfo](https://docs.python.org/3/library/zoneinfo.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-TST-001 — Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing
 
 - **Chinese Source**: [PY-TST-001 (自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过)](../handbook/rules/PY-TST-001.md)
@@ -961,6 +1779,84 @@
 **Authoritative Sources & Engineering Decisions**:
 - [pytest Documentation — Exit Codes & Writing Hook Functions](https://docs.pytest.org/en/stable/reference/exit-codes.html) (`tool-docs`, verified `2026-12-16`)
 - [Lingxiao Edition Engineering Decision — Anti-False-Green Audit Gate](../tools/_pytest_audit_plugin.py) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-TST-002 — Tests Must Be Independent: No Shared Mutable State, Order, or Environment Dependence
+
+- **Chinese Source**: [PY-TST-002 (测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境)](../handbook/rules/PY-TST-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 19 · Testing and Quality Gates
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Each test builds its own state via fixtures with function scope by default; shared setup must be immutable or reset.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fresh_cart`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`shared_cart_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_002_independent_state`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [pytest documentation — fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-TST-003 — Cover Boundaries and Error Paths with Parametrized Cases: Empty, Zero, Extremes, Invalid Input
+
+- **Chinese Source**: [PY-TST-003 (边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例)](../handbook/rules/PY-TST-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 19 · Testing and Quality Gates
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Parametrize boundary tables including empty/zero/max/invalid cases with independently computed expectations.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`clamp_page_size`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`clamp_page_size_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_003_boundary_table`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [pytest documentation — parametrize](https://docs.pytest.org/en/stable/how-to/parametrize.html) (`python-stdlib-docs`, verified `2026-12-27`)
+
+### PY-TST-004 — Mock Only External Boundaries; Verify Core Logic with Real Objects
+
+- **Chinese Source**: [PY-TST-004 (替身只应替换外部边界，核心逻辑用真实对象验证)](../handbook/rules/PY-TST-004.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 19 · Testing and Quality Gates
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Fake network/clock/filesystem boundaries; avoid mocking the unit under test or its internal collaborators.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`FakeClock`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`is_expired_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_004_fake_clock_boundary`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-TYP-001 — Calls with Statically Known Types Must Satisfy Declared Parameter Contracts
 
@@ -1027,6 +1923,32 @@
 - [Python Typing Specification — Special Types (`Any` vs `object`)](https://typing.python.org/en/latest/spec/special-types.html#any) (`typing-spec`, verified `2026-12-16`)
 - [mypy Documentation — Dynamically typed code (`Any` vs `object`)](https://mypy.readthedocs.io/en/stable/dynamic_typing.html) (`tool-docs`, verified `2026-12-16`)
 
+### PY-TYP-003 — Encode Value Domains and Identifier Types with Literal, Final, and NewType
+
+- **Chinese Source**: [PY-TYP-003 (用 Literal、Final、NewType 把取值域与标识类型写进类型)](../handbook/rules/PY-TYP-003.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 7 · Type Annotations and Public Interfaces
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`status_label`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_typ_003_literal_status`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [Python Typing Specification](https://typing.python.org/en/latest/spec/) (`python-stdlib-docs`, verified `2026-12-27`)
+
 ### PY-VAL-001 — Validate External Inputs Against Explicit Contracts Before Business Logic
 
 - **Chinese Source**: [PY-VAL-001 (外部输入进入业务逻辑前必须按契约校验)](../handbook/rules/PY-VAL-001.md)
@@ -1068,6 +1990,32 @@
 - [Python 3.15 Standard Library — json (parse_constant, object_pairs_hook, allow_nan)](https://docs.python.org/3.15/library/json.html) (`python-stdlib-docs`, verified `2026-12-15`)
 - [Lingxiao Edition Engineering Decision — Replenishment Importer Input Contract](../examples/replenishment/importer.py) (`lingxiao-decision`, verified `2026-12-15`)
 
+### PY-VAL-002 — Aggregate Validation Errors for Batch Input; Fail Fast for Single Commands
+
+- **Chinese Source**: [PY-VAL-002 (批量输入校验应聚合报告全部错误，单条命令快速失败)](../handbook/rules/PY-VAL-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 8 · Type Narrowing and Input Validation
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Collect per-field/per-row errors for imports and forms; fail fast where continuing is meaningless or unsafe.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validate_rows`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`validate_rows_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_val_002_aggregate_errors`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
 ### PY-WEB-001 — Separate Web API Schemas and Distinguish HTTP `If-Match` Precondition Failures (`412`) from Business Conflicts (`409`)
 
 - **Chinese Source**: [PY-WEB-001 (Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）)](../handbook/rules/PY-WEB-001.md)
@@ -1096,3 +2044,81 @@
 **Authoritative Sources & Engineering Decisions**:
 - [RFC 9110 — HTTP Semantics (Sections 8.8.3.2 and 13.1.1 If-Match, Section 13.2.2, Section 15.5.10 409, Section 15.5.13 412)](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1) (`tool-docs`, verified `2026-12-17`)
 - [Lingxiao Edition Engineering Decision — Business Conflict 409 & Schema Separation](../handbook/chapters/21-web-apis-and-frameworks.md) (`lingxiao-decision`, verified `2026-12-16`)
+
+### PY-WEB-002 — List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets
+
+- **Chinese Source**: [PY-WEB-002 (列表接口必须分页并设上限，游标分页优于深偏移)](../handbook/rules/PY-WEB-002.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 21 · Web APIs and Framework Practices
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Cap page size server-side, return continuation cursors for large or changing datasets, and keep ordering stable.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`paginate`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`paginate_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_web_002_pagination_cap_and_cursor`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
+### PY-WEB-003 — Error Responses Must Be Structured Without Leaking Internals; Separate Status Codes from Error Codes
+
+- **Chinese Source**: [PY-WEB-003 (错误响应应结构化且不泄露内部细节，状态码与错误码分工明确)](../handbook/rules/PY-WEB-003.md)
+- **Constraint Level**: Recommended (`【推荐】`)
+- **Chapter**: Chapter 21 · Web APIs and Framework Practices
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Return a stable error envelope with machine-readable code and safe message; log internals server-side with correlation id.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`error_envelope`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`error_envelope_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_web_003_error_envelope_is_safe`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
+
+### PY-WEB-004 — Evolve APIs Compatibly: Add Fields, Do Not Remove; Breaking Changes Need a New Version
+
+- **Chinese Source**: [PY-WEB-004 (接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本)](../handbook/rules/PY-WEB-004.md)
+- **Constraint Level**: Reference (`【参考】`)
+- **Chapter**: Chapter 21 · Web APIs and Framework Practices
+- **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
+- **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
+- **Automation Coverage**: `manual` (human review required: `True`)
+- **Source review date**: `2026-12-27`
+
+**Summary**: Additive changes within a version; removals/renames/semantic changes require versioning and a deprecation window.
+
+**Tool Mappings**:
+- None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
+
+**Not Covered by Static Tools**:
+- Static checks cannot fully judge this rule's semantics; behavior tests and human review are required.
+
+**Executable Examples & Tests**:
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`serialize_user_v1`) — Compliant implementation; see the compliant example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`serialize_user_unsafe`) — Counterexample; see the violation example.
+- Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_web_004_additive_fields_keep_compatibility`)
+
+**Authoritative Sources & Engineering Decisions**:
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)

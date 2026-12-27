@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "source_of_truth": "handbook/rules",
   "verification_note": "Static rule catalog and configuration mappings generated from handbook/rules/*.md. Dynamic runtime verification results are produced by tools.verify and recorded in execution outputs or delivery reports, never hardcoded here.",
-  "rule_count": 33,
+  "rule_count": 71,
   "rules": [
     {
       "id": "PY-AGT-001",
@@ -124,6 +124,102 @@
           "verified_date": "2026-12-16",
           "note_zh": "凌霄版 AI 协同核心约定：先读真实配置、支持范围与工作区，按候选和阶段核对证据，区分已实测与未验证项。",
           "ref": "handbook/conventions.md"
+        }
+      ]
+    },
+    {
+      "id": "PY-AGT-002",
+      "source_path": "handbook/rules/PY-AGT-002.md",
+      "title_zh": "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出",
+      "title_en": "AI Edits Stay Minimal: Touch Only Task-Related Files; Propose Refactors Separately",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 24,
+        "title_zh": "第24章 AI Coding Agent 协同规约",
+        "title_en": "Chapter 24 · AI Coding Agent Collaboration"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Keep diffs scoped to the task; unrelated formatting/refactors go in separate changes with their own verification.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-AGT-002",
+          "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出",
+          "第24章 AI Coding Agent 协同规约",
+          "最小修改",
+          "改动范围",
+          "ai 改代码范围",
+          "minimal diff"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "diff_scope_ok",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "diff_scope_ok_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_agt_002_diff_scope",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
         }
       ]
     },
@@ -286,7 +382,12 @@
           "取消释放资源",
           "取消路径",
           "处理取消",
-          "并发取消"
+          "并发取消",
+          "流式取消",
+          "取消生成",
+          "取消流式",
+          "stream cancellation",
+          "cancel streaming"
         ],
         "preflight_zh": [
           "列出任务父子关系、取消传播路径和每项资源的释放责任。",
@@ -508,6 +609,294 @@
           "verified_date": "2026-12-17",
           "note_zh": "结构化并发 `TaskGroup` 保证退出块前所有工作协程均已完成或清理。",
           "url": "https://docs.python.org/3.15/library/asyncio-task.html#task-groups"
+        }
+      ]
+    },
+    {
+      "id": "PY-ASY-003",
+      "source_path": "handbook/rules/PY-ASY-003.md",
+      "title_zh": "异步超时应用 asyncio.timeout 并区分超时与外部取消",
+      "title_en": "Use asyncio.timeout for Async Deadlines and Distinguish Timeout from External Cancellation",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 14,
+        "title_zh": "第14章 异步编程与结构化并发",
+        "title_en": "Chapter 14 · Async Programming and Structured Concurrency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-ASY-003",
+          "异步超时应用 asyncio.timeout 并区分超时与外部取消",
+          "第14章 异步编程与结构化并发",
+          "asyncio.timeout",
+          "异步超时",
+          "wait_for",
+          "超时取消区分"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "fetch_with_deadline",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "fetch_no_deadline_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_asy_003_timeout_distinguished",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — asyncio.timeout",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/asyncio-task.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-CLI-001",
+      "source_path": "handbook/rules/PY-CLI-001.md",
+      "title_zh": "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别",
+      "title_en": "CLIs Must Separate stdout from stderr and Encode Outcome Classes in Exit Codes",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 17,
+        "title_zh": "第17章 项目结构与模块边界",
+        "title_en": "Chapter 17 · Project Structure and Module Boundaries"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Machine-readable output to stdout, diagnostics to stderr; 0 success, non-zero classes for usage vs runtime failure.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-CLI-001",
+          "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别",
+          "第17章 项目结构与模块边界",
+          "退出码",
+          "stdout stderr",
+          "CLI 输出",
+          "exit code"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "cli_exit_code",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "cli_exit_code_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_cli_001_exit_code_classes",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — argparse",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/argparse.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-CLI-002",
+      "source_path": "handbook/rules/PY-CLI-002.md",
+      "title_zh": "CLI 参数应在入口快速校验并给出可行动的用法提示",
+      "title_en": "Validate CLI Arguments Early with Actionable Usage Hints",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 17,
+        "title_zh": "第17章 项目结构与模块边界",
+        "title_en": "Chapter 17 · Project Structure and Module Boundaries"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Use argparse types/choices and early validation; error messages show the offending value class and how to fix.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-CLI-002",
+          "CLI 参数应在入口快速校验并给出可行动的用法提示",
+          "第17章 项目结构与模块边界",
+          "argparse 校验",
+          "命令行参数",
+          "用法提示",
+          "cli validation"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "parse_positive_int",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "parse_positive_int_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_cli_002_argument_validation",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — argparse",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/argparse.html"
         }
       ]
     },
@@ -739,6 +1128,102 @@
       ]
     },
     {
+      "id": "PY-CLS-003",
+      "source_path": "handbook/rules/PY-CLS-003.md",
+      "title_zh": "优先组合与 Protocol 接口，深继承层级须有明确理由",
+      "title_en": "Prefer Composition and Protocol Interfaces; Deep Inheritance Needs Justification",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 6,
+        "title_zh": "第6章 类、数据模型与组合设计",
+        "title_en": "Chapter 6 · Classes, Data Models, and Composition"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Compose behavior from small objects; depend on Protocol shapes instead of concrete base classes.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-CLS-003",
+          "优先组合与 Protocol 接口，深继承层级须有明确理由",
+          "第6章 类、数据模型与组合设计",
+          "组合优于继承",
+          "Protocol 接口",
+          "继承层级",
+          "composition"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "total_with_pricer",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "BasePricerUnsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_cls_003_protocol_composition",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Typing Specification — Protocols",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://typing.python.org/en/latest/spec/protocol.html"
+        }
+      ]
+    },
+    {
       "id": "PY-CON-001",
       "source_path": "handbook/rules/PY-CON-001.md",
       "title_zh": "跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证",
@@ -848,6 +1333,102 @@
           "verified_date": "2026-12-16",
           "note_zh": "PEP 703（Final，Python 3.13）与 PEP 779（Final，Python 3.14）正式确立自由线程 CPython 支持，进一步消除了对 GIL 隐式串行化的侥幸空间。",
           "url": "https://peps.python.org/pep-0779/"
+        }
+      ]
+    },
+    {
+      "id": "PY-CON-002",
+      "source_path": "handbook/rules/PY-CON-002.md",
+      "title_zh": "生产者消费者队列必须有界，满时背压而非无限堆积",
+      "title_en": "Producer-Consumer Queues Must Be Bounded with Backpressure",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 13,
+        "title_zh": "第13章 线程、进程与共享状态",
+        "title_en": "Chapter 13 · Threads, Processes, and Shared State"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Bound queue size, block or shed load explicitly when full, and monitor depth as a health signal.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-CON-002",
+          "生产者消费者队列必须有界，满时背压而非无限堆积",
+          "第13章 线程、进程与共享状态",
+          "有界队列",
+          "背压",
+          "queue maxsize",
+          "backpressure"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "make_bounded_queue",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "make_unbounded_queue_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_con_002_bounded_queue",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — queue",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/queue.html"
         }
       ]
     },
@@ -1294,6 +1875,297 @@
       ]
     },
     {
+      "id": "PY-DBT-003",
+      "source_path": "handbook/rules/PY-DBT-003.md",
+      "title_zh": "查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序",
+      "title_en": "Queries Should Use Indexes and Avoid N+1: Batch Fetch, Select Needed Columns, Stable Ordering",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 16,
+        "title_zh": "第16章 数据库、事务与缓存一致性",
+        "title_en": "Chapter 16 · Databases, Transactions, and Cache Consistency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Batch related lookups with IN/joins, verify plans for hot queries, and paginate with a unique stable sort key.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-DBT-003",
+          "查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序",
+          "第16章 数据库、事务与缓存一致性",
+          "N+1",
+          "查询优化",
+          "索引",
+          "慢查询",
+          "query plan"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "fetch_names_batched",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "fetch_names_n_plus_1_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_dbt_003_batched_fetch",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — sqlite3",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/sqlite3.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-DBT-004",
+      "source_path": "handbook/rules/PY-DBT-004.md",
+      "title_zh": "数据库迁移应可回滚或向前修复，结构变更走 expand-contract",
+      "title_en": "Migrations Must Be Reversible or Forward-Fixable; Use Expand-Contract for Schema Changes",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 16,
+        "title_zh": "第16章 数据库、事务与缓存一致性",
+        "title_en": "Chapter 16 · Databases, Transactions, and Cache Consistency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Add nullable/new structures first, backfill, switch reads, then contract; every migration states rollback or forward-fix.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-DBT-004",
+          "数据库迁移应可回滚或向前修复，结构变更走 expand-contract",
+          "第16章 数据库、事务与缓存一致性",
+          "数据库迁移",
+          "migration",
+          "expand contract",
+          "迁移回滚",
+          "改表"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "migration_plan",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "migration_plan_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_dbt_004_expand_contract_order",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-DBT-005",
+      "source_path": "handbook/rules/PY-DBT-005.md",
+      "title_zh": "缓存必须有失效策略与容量上限，防穿透、击穿与雪崩",
+      "title_en": "Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 16,
+        "title_zh": "第16章 数据库、事务与缓存一致性",
+        "title_en": "Chapter 16 · Databases, Transactions, and Cache Consistency"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Set TTL with jitter, bound size, cache negative results briefly, and coalesce concurrent misses for hot keys.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-DBT-005",
+          "缓存必须有失效策略与容量上限，防穿透、击穿与雪崩",
+          "第16章 数据库、事务与缓存一致性",
+          "缓存失效",
+          "缓存穿透",
+          "缓存雪崩",
+          "TTL 抖动",
+          "cache stampede"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "ttl_with_jitter",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "ttl_fixed_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_dbt_005_ttl_jitter_spreads_expiry",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
       "id": "PY-EXC-001",
       "source_path": "handbook/rules/PY-EXC-001.md",
       "title_zh": "在异常边界转换为领域异常时必须显式保留或裁决原始原因链",
@@ -1593,6 +2465,102 @@
       ]
     },
     {
+      "id": "PY-EXC-003",
+      "source_path": "handbook/rules/PY-EXC-003.md",
+      "title_zh": "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试",
+      "title_en": "Domain Exceptions Form a Hierarchy: One Base to Catch, Subtypes for Retryability",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 9,
+        "title_zh": "第9章 异常处理与错误模型",
+        "title_en": "Chapter 9 · Exception Handling and Error Models"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Define a domain base exception; mark transient vs permanent failures so callers retry only what can succeed.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-EXC-003",
+          "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试",
+          "第9章 异常处理与错误模型",
+          "异常层次",
+          "领域异常",
+          "可重试异常",
+          "exception hierarchy"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "DomainError",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "raise_bare_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_exc_003_exception_hierarchy",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — exceptions",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/exceptions.html"
+        }
+      ]
+    },
+    {
       "id": "PY-FIO-001",
       "source_path": "handbook/rules/PY-FIO-001.md",
       "title_zh": "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误",
@@ -1721,6 +2689,102 @@
           "verified_date": "2026-12-16",
           "note_zh": "核实 Ruff 0.17.7 中 `PLW1514` 候选规则的检测能力。",
           "url": "https://docs.astral.sh/ruff/rules/unspecified-encoding/"
+        }
+      ]
+    },
+    {
+      "id": "PY-FIO-002",
+      "source_path": "handbook/rules/PY-FIO-002.md",
+      "title_zh": "文件写入应原子化：写临时文件后 os.replace，防半成品",
+      "title_en": "Write Files Atomically via Temp File plus os.replace",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 11,
+        "title_zh": "第11章 文件、路径、编码与序列化",
+        "title_en": "Chapter 11 · Files, Paths, Encoding, and Serialization"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Write to a temp file in the same directory, fsync when durability matters, then os.replace over the target.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-FIO-002",
+          "文件写入应原子化：写临时文件后 os.replace，防半成品",
+          "第11章 文件、路径、编码与序列化",
+          "原子写",
+          "os.replace",
+          "临时文件写入",
+          "atomic write"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "write_text_atomic",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "write_text_direct_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_fio_002_atomic_write",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — os.replace / tempfile",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/os.html"
         }
       ]
     },
@@ -2060,6 +3124,102 @@
       ]
     },
     {
+      "id": "PY-FUN-003",
+      "source_path": "handbook/rules/PY-FUN-003.md",
+      "title_zh": "纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘",
+      "title_en": "Separate Pure Computation from Side Effects: Testable Core, IO at the Edges",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 5,
+        "title_zh": "第5章 函数、参数与调用语义",
+        "title_en": "Chapter 5 · Functions, Parameters, and Call Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Keep decision logic pure (inputs in, values out); push file/network/clock access to thin adapters.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-FUN-003",
+          "纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘",
+          "第5章 函数、参数与调用语义",
+          "纯函数",
+          "副作用分离",
+          "functional core",
+          "可测试性"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "discount_cents",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "discount_with_clock_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_fun_003_pure_logic",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
       "id": "PY-ITR-001",
       "source_path": "handbook/rules/PY-ITR-001.md",
       "title_zh": "一次性迭代器不得在未明确物化或重放契约下被重复消费",
@@ -2185,6 +3345,102 @@
       ]
     },
     {
+      "id": "PY-ITR-002",
+      "source_path": "handbook/rules/PY-ITR-002.md",
+      "title_zh": "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期",
+      "title_en": "Close Generators and Iterators Explicitly; Prefer Context Managers for Lifecycles",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 4,
+        "title_zh": "第4章 集合、迭代器与生成器",
+        "title_en": "Chapter 4 · Collections, Iterators, and Generators"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Wrap resource-holding generators in contextlib.closing or context managers so files/connections release deterministically.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-ITR-002",
+          "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期",
+          "第4章 集合、迭代器与生成器",
+          "生成器关闭",
+          "closing",
+          "迭代器资源",
+          "generator close"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "iter_lines_closing",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "iter_lines_eager_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_itr_002_generator_closing",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — contextlib",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/contextlib.html"
+        }
+      ]
+    },
+    {
       "id": "PY-LLM-001",
       "source_path": "handbook/rules/PY-LLM-001.md",
       "title_zh": "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认",
@@ -2303,6 +3559,391 @@
           "verified_date": "2026-12-16",
           "note_zh": "凌霄版 AI 应用工程决策：离线可测的模型输出边界、候选计数守恒与高危副作用人工确认门禁。",
           "ref": "examples/patterns/data_and_ai.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-LLM-002",
+      "source_path": "handbook/rules/PY-LLM-002.md",
+      "title_zh": "提示词与模型配置应版本化管理，变更须跑固定评测集",
+      "title_en": "Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 23,
+        "title_zh": "第23章 AI 应用工程实践",
+        "title_en": "Chapter 23 · AI Application Engineering"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Treat prompts as code: version, review, and evaluate against a frozen set before rollout; record model and parameters.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-LLM-002",
+          "提示词与模型配置应版本化管理，变更须跑固定评测集",
+          "第23章 AI 应用工程实践",
+          "提示词版本",
+          "prompt 版本管理",
+          "模型评测集",
+          "prompt evaluation"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "PromptVersion",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "prompt_config_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_llm_002_prompt_versioning",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-LOG-001",
+      "source_path": "handbook/rules/PY-LOG-001.md",
+      "title_zh": "日志应带结构化上下文与关联 ID，消息模板与参数分离",
+      "title_en": "Log with Structured Context and Correlation IDs; Keep Message Templates Separate from Arguments",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 10,
+        "title_zh": "第10章 日志、上下文与资源生命周期",
+        "title_en": "Chapter 10 · Logging, Context, and Resource Lifecycles"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-LOG-001",
+          "日志应带结构化上下文与关联 ID，消息模板与参数分离",
+          "第10章 日志、上下文与资源生命周期",
+          "结构化日志",
+          "日志上下文",
+          "关联 ID",
+          "logging extra"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "log_order_done",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "log_order_done_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_log_001_template_keeps_fields",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — logging",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/logging.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-LOG-002",
+      "source_path": "handbook/rules/PY-LOG-002.md",
+      "title_zh": "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
+      "title_en": "Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 10,
+        "title_zh": "第10章 日志、上下文与资源生命周期",
+        "title_en": "Chapter 10 · Logging, Context, and Resource Lifecycles"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-LOG-002",
+          "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
+          "第10章 日志、上下文与资源生命周期",
+          "异常日志",
+          "logger.exception",
+          "日志脱敏",
+          "日志泄露",
+          "敏感日志"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "mask_secret",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "describe_secret_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_log_002_masking_hides_secret",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — logging",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/logging.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-LOG-003",
+      "source_path": "handbook/rules/PY-LOG-003.md",
+      "title_zh": "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭",
+      "title_en": "Choose Log Levels by Actionability: ERROR Requires Action, DEBUG Stays Off by Default",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 10,
+        "title_zh": "第10章 日志、上下文与资源生命周期",
+        "title_en": "Chapter 10 · Logging, Context, and Resource Lifecycles"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-LOG-003",
+          "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭",
+          "第10章 日志、上下文与资源生命周期",
+          "日志级别",
+          "ERROR 级别",
+          "日志分级",
+          "log level"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "level_for_outcome",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "level_for_outcome_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_log_003_levels_by_actionability",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — logging levels",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/logging.html"
         }
       ]
     },
@@ -2666,6 +4307,102 @@
       ]
     },
     {
+      "id": "PY-MOD-003",
+      "source_path": "handbook/rules/PY-MOD-003.md",
+      "title_zh": "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖",
+      "title_en": "Break Import Cycles by Extracting Shared Modules or Inverting Dependencies",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 2,
+        "title_zh": "第2章 模块、导入与文档字符串",
+        "title_en": "Chapter 2 · Modules, Imports, and Docstrings"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Move shared types/constants to a leaf module or invert with Protocol/callbacks; local imports are a last resort with a comment.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-MOD-003",
+          "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖",
+          "第2章 模块、导入与文档字符串",
+          "循环导入",
+          "circular import",
+          "import 循环",
+          "延迟导入"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "shared_status_label",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "status_label_with_local_import_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_mod_003_shared_helper",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — import system",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/reference/import.html"
+        }
+      ]
+    },
+    {
       "id": "PY-NAM-001",
       "source_path": "handbook/rules/PY-NAM-001.md",
       "title_zh": "对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数",
@@ -2778,6 +4515,102 @@
           "verified_date": "2026-12-16",
           "note_zh": "凌霄版工程推荐：对外接口涉及量纲与多开关时优先显式单位与仅关键字参数。",
           "ref": "examples/patterns/api_and_modules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-NAM-002",
+      "source_path": "handbook/rules/PY-NAM-002.md",
+      "title_zh": "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数",
+      "title_en": "Name Booleans with is/has/can and Collections in the Plural",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 1,
+        "title_zh": "第1章 命名、布局与格式",
+        "title_en": "Chapter 1 · Naming, Layout, and Formatting"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Boolean names read as predicates; collection names are plural; avoid negated boolean names.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-NAM-002",
+          "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数",
+          "第1章 命名、布局与格式",
+          "布尔命名",
+          "变量命名",
+          "is_ 前缀",
+          "命名规范"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "can_checkout",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "checkout_flag_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_nam_002_boolean_naming",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
         }
       ]
     },
@@ -2920,6 +4753,102 @@
       ]
     },
     {
+      "id": "PY-NET-002",
+      "source_path": "handbook/rules/PY-NET-002.md",
+      "title_zh": "HTTP 客户端应复用会话与连接池并显式配置池上限",
+      "title_en": "Reuse HTTP Sessions and Connection Pools with Explicit Limits",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 15,
+        "title_zh": "第15章 网络请求与外部调用",
+        "title_en": "Chapter 15 · Networking and External Calls"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Create one client/session per service with pool limits and timeouts; do not create a client per request.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-NET-002",
+          "HTTP 客户端应复用会话与连接池并显式配置池上限",
+          "第15章 网络请求与外部调用",
+          "连接池",
+          "httpx Client 复用",
+          "session 复用",
+          "http 连接复用"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "ClientPoolConfig",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "pool_config_unbounded_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_net_002_pool_limits",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
       "id": "PY-NUM-001",
       "source_path": "handbook/rules/PY-NUM-001.md",
       "title_zh": "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略",
@@ -2966,7 +4895,13 @@
           "舍入",
           "货币精度",
           "最小整数单位",
-          "currency rounding"
+          "currency rounding",
+          "金额汇总",
+          "汇总金额",
+          "精确到分",
+          "金额相加",
+          "sum of amounts",
+          "money total"
         ],
         "preflight_zh": [
           "确认金额单位、精度、舍入模式、税率范围和溢出边界。",
@@ -3241,7 +5176,14 @@
           "缺失值",
           "missing key",
           "explicit None",
-          "set to None"
+          "set to None",
+          "null",
+          "显式 null",
+          "省略与显式空值",
+          "omitted vs null",
+          "missing vs null",
+          "PATCH null",
+          "清空字段"
         ],
         "preflight_zh": [
           "区分 None、0、False、空字符串和空容器在业务中的不同含义。",
@@ -3319,6 +5261,296 @@
           "verified_date": "2026-12-16",
           "note_zh": "结合 Ruff 0.17.7 核实 `E711` 已由根配置 `E7` 组启用及精确诊断跨度。",
           "url": "https://docs.astral.sh/ruff/rules/none-comparison/"
+        }
+      ]
+    },
+    {
+      "id": "PY-OBJ-003",
+      "source_path": "handbook/rules/PY-OBJ-003.md",
+      "title_zh": "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合",
+      "title_en": "Keep __eq__ and __hash__ Consistent; Be Careful Putting Mutable Objects in Sets",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 3,
+        "title_zh": "第3章 对象模型、数据类型与引用语义",
+        "title_en": "Chapter 3 · Object Model, Data Types, and Reference Semantics"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Equal objects must hash equal; mutable value objects should be unhashable or frozen before use as dict keys/set members.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-OBJ-003",
+          "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合",
+          "第3章 对象模型、数据类型与引用语义",
+          "__eq__ __hash__",
+          "哈希一致",
+          "frozen dataclass",
+          "对象相等"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "MoneyKey",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "MoneyKeyUnsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_obj_003_eq_hash_consistency",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — dataclasses",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/dataclasses.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-PER-001",
+      "source_path": "handbook/rules/PY-PER-001.md",
+      "title_zh": "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化",
+      "title_en": "Measure Before Optimizing: Profile the Hotspot, Change, Then Re-measure",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 22,
+        "title_zh": "第22章 数据工程、性能与内存",
+        "title_en": "Chapter 22 · Data Engineering, Performance, and Memory"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Profile with cProfile/py-spy or timing on representative data; keep before/after numbers with the change.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-PER-001",
+          "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化",
+          "第22章 数据工程、性能与内存",
+          "性能优化",
+          "profile",
+          "热点",
+          "cProfile",
+          "先测量"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "time_call",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "sum_squares_slow_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_per_001_measurement_harness",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — profile / cProfile",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/profile.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-PER-002",
+      "source_path": "handbook/rules/PY-PER-002.md",
+      "title_zh": "批量操作应合并往返：批量写、预取与连接复用优先于逐条调用",
+      "title_en": "Batch Round Trips: Bulk Writes, Prefetching, and Connection Reuse over Per-item Calls",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 22,
+        "title_zh": "第22章 数据工程、性能与内存",
+        "title_en": "Chapter 22 · Data Engineering, Performance, and Memory"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Use executemany/bulk APIs and reuse connections/sessions; per-item round trips dominate latency at scale.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-PER-002",
+          "批量操作应合并往返：批量写、预取与连接复用优先于逐条调用",
+          "第22章 数据工程、性能与内存",
+          "批量操作",
+          "executemany",
+          "连接复用",
+          "往返次数",
+          "bulk"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "insert_users_batched",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "insert_users_one_by_one_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_per_002_batched_insert",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — sqlite3",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/sqlite3.html"
         }
       ]
     },
@@ -3444,6 +5676,102 @@
           "verified_date": "2026-12-16",
           "note_zh": "说明 `uv lock --check` 与 `uv sync --locked` 的外层环境复现机制。",
           "url": "https://docs.astral.sh/uv/concepts/projects/sync/"
+        }
+      ]
+    },
+    {
+      "id": "PY-PKG-002",
+      "source_path": "handbook/rules/PY-PKG-002.md",
+      "title_zh": "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖",
+      "title_en": "Minimize Dependencies: Prefer the Standard Library; Optional Features Get Optional Dependencies",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 18,
+        "title_zh": "第18章 环境、包管理与构建发布",
+        "title_en": "Chapter 18 · Environments, Packaging, and Release"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Each dependency is supply-chain and upgrade cost; gate heavy/optional features behind extras with clear errors.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-PKG-002",
+          "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖",
+          "第18章 环境、包管理与构建发布",
+          "依赖最小化",
+          "可选依赖",
+          "extras",
+          "第三方库选型"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "optional_feature_hint",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "optional_feature_hint_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_pkg_002_optional_dependency_hint",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Packaging User Guide — dependency specifiers",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://packaging.python.org/en/latest/specifications/dependency-specifiers/"
         }
       ]
     },
@@ -3663,6 +5991,493 @@
       ]
     },
     {
+      "id": "PY-SEC-002",
+      "source_path": "handbook/rules/PY-SEC-002.md",
+      "title_zh": "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本",
+      "title_en": "Use Parameterized SQL Queries; Never Interpolate External Input into SQL Text",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Bind every external value as a query parameter; table/column identifiers come from a fixed allowlist, never from input.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-SEC-002",
+          "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本",
+          "第20章 安全编码及配置管理",
+          "SQL 注入",
+          "参数化查询",
+          "拼接 SQL",
+          "sql injection",
+          "parameterized query",
+          "execute 拼接"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "find_user_name",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "find_user_name_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_sec_002_parameterized_query_blocks_injection",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — sqlite3 (placeholders)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/sqlite3.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-SEC-003",
+      "source_path": "handbook/rules/PY-SEC-003.md",
+      "title_zh": "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串",
+      "title_en": "Invoke Subprocesses with Argument Lists and No Shell; Never Build Command Strings from Input",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-SEC-003",
+          "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串",
+          "第20章 安全编码及配置管理",
+          "命令注入",
+          "shell=True",
+          "subprocess 安全",
+          "command injection",
+          "拼命令"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "build_echo_argv",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "build_echo_command_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_sec_003_argv_keeps_input_as_data",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — subprocess (Security Considerations)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/subprocess.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-SEC-004",
+      "source_path": "handbook/rules/PY-SEC-004.md",
+      "title_zh": "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入",
+      "title_en": "Never Deserialize Untrusted Data with pickle or Unsafe YAML Loaders",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-SEC-004",
+          "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入",
+          "第20章 安全编码及配置管理",
+          "反序列化",
+          "pickle 安全",
+          "yaml.load",
+          "unsafe deserialization",
+          "不安全加载"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "parse_settings_json",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "parse_settings_pickle_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_sec_004_json_parsing_rejects_code_payload",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — pickle (warning on untrusted data)",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/pickle.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-SEC-005",
+      "source_path": "handbook/rules/PY-SEC-005.md",
+      "title_zh": "外部路径必须规范化后校验仍在允许根目录内，防路径穿越",
+      "title_en": "Normalize External Paths and Verify They Stay Under the Allowed Root",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Resolve the joined path and require it to be relative to the allowed root before reading or writing.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-SEC-005",
+          "外部路径必须规范化后校验仍在允许根目录内，防路径穿越",
+          "第20章 安全编码及配置管理",
+          "路径穿越",
+          "path traversal",
+          "目录穿越",
+          "../ 校验",
+          "路径校验"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "resolve_under_root",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "join_under_root_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_sec_005_traversal_rejected",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — pathlib",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/pathlib.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-SEC-006",
+      "source_path": "handbook/rules/PY-SEC-006.md",
+      "title_zh": "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
+      "title_en": "Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 20,
+        "title_zh": "第20章 安全编码及配置管理",
+        "title_en": "Chapter 20 · Secure Coding and Configuration Management"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-SEC-006",
+          "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
+          "第20章 安全编码及配置管理",
+          "密码哈希",
+          "口令存储",
+          "token 生成",
+          "secrets 模块",
+          "恒定时间比较",
+          "password hashing"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "hash_password",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "hash_password_fast_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_sec_006_password_hash_and_token",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — hashlib / secrets",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/hashlib.html"
+        }
+      ]
+    },
+    {
       "id": "PY-TIM-001",
       "source_path": "handbook/rules/PY-TIM-001.md",
       "title_zh": "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟",
@@ -3815,6 +6630,102 @@
       ]
     },
     {
+      "id": "PY-TIM-002",
+      "source_path": "handbook/rules/PY-TIM-002.md",
+      "title_zh": "时区转换只在系统边界做，内部统一 UTC 存储与计算",
+      "title_en": "Convert Time Zones Only at System Boundaries; Store and Compute in UTC Internally",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 12,
+        "title_zh": "第12章 时间、数值与精度",
+        "title_en": "Chapter 12 · Time, Numbers, and Precision"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Persist aware UTC datetimes; convert to local zones for display/input parsing at the edges with zoneinfo.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-TIM-002",
+          "时区转换只在系统边界做，内部统一 UTC 存储与计算",
+          "第12章 时间、数值与精度",
+          "时区转换",
+          "zoneinfo",
+          "UTC 存储",
+          "本地时间"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "to_shanghai_date",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "to_local_date_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_tim_002_zoneinfo_boundary",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Standard Library — zoneinfo",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.python.org/3/library/zoneinfo.html"
+        }
+      ]
+    },
+    {
       "id": "PY-TST-001",
       "source_path": "handbook/rules/PY-TST-001.md",
       "title_zh": "自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过",
@@ -3928,6 +6839,295 @@
           "verified_date": "2026-12-16",
           "note_zh": "凌霄版门禁工程决定：测试验收必须提供可机器核验的收集、执行、通过、跳过与节点唯一性证据。",
           "ref": "tools/_pytest_audit_plugin.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-TST-002",
+      "source_path": "handbook/rules/PY-TST-002.md",
+      "title_zh": "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境",
+      "title_en": "Tests Must Be Independent: No Shared Mutable State, Order, or Environment Dependence",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 19,
+        "title_zh": "第19章 测试与工程质量门禁",
+        "title_en": "Chapter 19 · Testing and Quality Gates"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Each test builds its own state via fixtures with function scope by default; shared setup must be immutable or reset.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-TST-002",
+          "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境",
+          "第19章 测试与工程质量门禁",
+          "测试隔离",
+          "测试独立",
+          "fixture scope",
+          "测试顺序依赖",
+          "flaky test"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "fresh_cart",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "shared_cart_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_tst_002_independent_state",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "pytest documentation — fixtures",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.pytest.org/en/stable/how-to/fixtures.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-TST-003",
+      "source_path": "handbook/rules/PY-TST-003.md",
+      "title_zh": "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例",
+      "title_en": "Cover Boundaries and Error Paths with Parametrized Cases: Empty, Zero, Extremes, Invalid Input",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 19,
+        "title_zh": "第19章 测试与工程质量门禁",
+        "title_en": "Chapter 19 · Testing and Quality Gates"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Parametrize boundary tables including empty/zero/max/invalid cases with independently computed expectations.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-TST-003",
+          "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例",
+          "第19章 测试与工程质量门禁",
+          "参数化测试",
+          "边界测试",
+          "parametrize",
+          "异常路径测试"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "clamp_page_size",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "clamp_page_size_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_tst_003_boundary_table",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "pytest documentation — parametrize",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.pytest.org/en/stable/how-to/parametrize.html"
+        }
+      ]
+    },
+    {
+      "id": "PY-TST-004",
+      "source_path": "handbook/rules/PY-TST-004.md",
+      "title_zh": "替身只应替换外部边界，核心逻辑用真实对象验证",
+      "title_en": "Mock Only External Boundaries; Verify Core Logic with Real Objects",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 19,
+        "title_zh": "第19章 测试与工程质量门禁",
+        "title_en": "Chapter 19 · Testing and Quality Gates"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Fake network/clock/filesystem boundaries; avoid mocking the unit under test or its internal collaborators.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-TST-004",
+          "替身只应替换外部边界，核心逻辑用真实对象验证",
+          "第19章 测试与工程质量门禁",
+          "mock 边界",
+          "测试替身",
+          "mock 过度",
+          "fake 对象"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "FakeClock",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "is_expired_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_tst_004_fake_clock_boundary",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "pytest documentation — monkeypatch",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
         }
       ]
     },
@@ -4212,6 +7412,102 @@
       ]
     },
     {
+      "id": "PY-TYP-003",
+      "source_path": "handbook/rules/PY-TYP-003.md",
+      "title_zh": "用 Literal、Final、NewType 把取值域与标识类型写进类型",
+      "title_en": "Encode Value Domains and Identifier Types with Literal, Final, and NewType",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 7,
+        "title_zh": "第7章 类型注解与公共接口",
+        "title_en": "Chapter 7 · Type Annotations and Public Interfaces"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Literal for closed value sets, Final for constants, NewType to stop mixing up same-shaped IDs.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-TYP-003",
+          "用 Literal、Final、NewType 把取值域与标识类型写进类型",
+          "第7章 类型注解与公共接口",
+          "Literal 类型",
+          "NewType",
+          "Final 常量",
+          "类型别名"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "status_label",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "status_label_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_typ_003_literal_status",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Python Typing Specification",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "核验本规则所依据的标准库行为与安全边界。",
+          "url": "https://typing.python.org/en/latest/spec/"
+        }
+      ]
+    },
+    {
       "id": "PY-VAL-001",
       "source_path": "handbook/rules/PY-VAL-001.md",
       "title_zh": "外部输入进入业务逻辑前必须按契约校验",
@@ -4397,6 +7693,102 @@
       ]
     },
     {
+      "id": "PY-VAL-002",
+      "source_path": "handbook/rules/PY-VAL-002.md",
+      "title_zh": "批量输入校验应聚合报告全部错误，单条命令快速失败",
+      "title_en": "Aggregate Validation Errors for Batch Input; Fail Fast for Single Commands",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 8,
+        "title_zh": "第8章 类型收窄与输入校验",
+        "title_en": "Chapter 8 · Type Narrowing and Input Validation"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Collect per-field/per-row errors for imports and forms; fail fast where continuing is meaningless or unsafe.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-VAL-002",
+          "批量输入校验应聚合报告全部错误，单条命令快速失败",
+          "第8章 类型收窄与输入校验",
+          "校验聚合",
+          "错误聚合",
+          "批量校验",
+          "fail fast 校验"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "validate_rows",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "validate_rows_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_val_002_aggregate_errors",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
       "id": "PY-WEB-001",
       "source_path": "handbook/rules/PY-WEB-001.md",
       "title_zh": "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）",
@@ -4508,6 +7900,297 @@
           "verified_date": "2026-12-16",
           "note_zh": "凌霄版 API 工程约定：请求体业务版本号冲突与同幂等键异参冲突返回 `409 Conflict`（属于应用契约设计，并非 HTTP 协议唯一强制规定）。",
           "ref": "handbook/chapters/21-web-apis-and-frameworks.md"
+        }
+      ]
+    },
+    {
+      "id": "PY-WEB-002",
+      "source_path": "handbook/rules/PY-WEB-002.md",
+      "title_zh": "列表接口必须分页并设上限，游标分页优于深偏移",
+      "title_en": "List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 21,
+        "title_zh": "第21章 Web API 与框架实践",
+        "title_en": "Chapter 21 · Web APIs and Framework Practices"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Cap page size server-side, return continuation cursors for large or changing datasets, and keep ordering stable.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-WEB-002",
+          "列表接口必须分页并设上限，游标分页优于深偏移",
+          "第21章 Web API 与框架实践",
+          "分页",
+          "游标分页",
+          "page size",
+          "pagination",
+          "列表接口上限"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "paginate",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "paginate_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_web_002_pagination_cap_and_cursor",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-WEB-003",
+      "source_path": "handbook/rules/PY-WEB-003.md",
+      "title_zh": "错误响应应结构化且不泄露内部细节，状态码与错误码分工明确",
+      "title_en": "Error Responses Must Be Structured Without Leaking Internals; Separate Status Codes from Error Codes",
+      "level": "recommended",
+      "level_zh": "推荐",
+      "level_en": "Recommended",
+      "chapter": {
+        "number": 21,
+        "title_zh": "第21章 Web API 与框架实践",
+        "title_en": "Chapter 21 · Web APIs and Framework Practices"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Return a stable error envelope with machine-readable code and safe message; log internals server-side with correlation id.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-WEB-003",
+          "错误响应应结构化且不泄露内部细节，状态码与错误码分工明确",
+          "第21章 Web API 与框架实践",
+          "错误响应",
+          "错误码",
+          "error response",
+          "接口报错格式",
+          "500 泄露"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "error_envelope",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "error_envelope_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_web_003_error_envelope_is_safe",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
+        }
+      ]
+    },
+    {
+      "id": "PY-WEB-004",
+      "source_path": "handbook/rules/PY-WEB-004.md",
+      "title_zh": "接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本",
+      "title_en": "Evolve APIs Compatibly: Add Fields, Do Not Remove; Breaking Changes Need a New Version",
+      "level": "reference",
+      "level_zh": "参考",
+      "level_en": "Reference",
+      "chapter": {
+        "number": 21,
+        "title_zh": "第21章 Web API 与框架实践",
+        "title_en": "Chapter 21 · Web APIs and Framework Practices"
+      },
+      "scope": {
+        "python_scope": "Python 3.11–3.15",
+        "min_python": "3.11",
+        "max_target_python": "3.15",
+        "applicability_zh": "适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。",
+        "applicability_en": "Applies across Python 3.11–3.15 general engineering scenarios; see exceptions."
+      },
+      "summary_en": "Additive changes within a version; removals/renames/semantic changes require versioning and a deprecation window.",
+      "verified_date": "2026-12-27",
+      "automation": {
+        "coverage": "manual",
+        "requires_human_review": true,
+        "tools": [],
+        "not_covered_zh": [
+          "静态检查无法完整判定本规则的业务语义，须配合行为测试与人工评审。"
+        ],
+        "not_covered_en": [
+          "Static checks cannot fully judge this rule's semantics; behavior tests and human review are required."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-WEB-004",
+          "接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本",
+          "第21章 Web API 与框架实践",
+          "接口版本",
+          "API 兼容",
+          "字段废弃",
+          "api versioning",
+          "破坏性变更"
+        ],
+        "preflight_zh": [
+          "确认任务是否落入本规则适用范围与例外。",
+          "核对现有实现与契约，再决定改法。"
+        ],
+        "required_evidence_zh": [
+          "运行对应行为测试并核对结果。",
+          "评审时逐项对照规则正文与例外。"
+        ],
+        "stop_conditions_zh": [
+          "适用范围或例外前提不清时停止并请人裁决。"
+        ],
+        "human_decision_zh": [
+          "需要偏离本规则或改变对外契约时由负责人裁决。"
+        ]
+      },
+      "examples": {
+        "compliant": [
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "serialize_user_v1",
+            "description_zh": "合规实现，见合规正例。",
+            "description_en": "Compliant implementation; see the compliant example.",
+            "sync_in_doc": true
+          }
+        ],
+        "violations": [
+          {
+            "path": "fixtures/counterexamples/extended_rules.py",
+            "symbol": "serialize_user_unsafe",
+            "description_zh": "对照反例，见违规反例。",
+            "description_en": "Counterexample; see the violation example.",
+            "sync_in_doc": true
+          }
+        ]
+      },
+      "behavior_tests": [
+        {
+          "path": "tests/test_extended_rules.py",
+          "symbol": "test_py_web_004_additive_fields_keep_compatibility",
+          "description_zh": "行为测试覆盖合规路径与反例差异。"
+        }
+      ],
+      "sources": [
+        {
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
+          "verified_date": "2026-12-27",
+          "note_zh": "本手册基于工程风险与可维护性作出的约定，样板见合规正例。",
+          "ref": "examples/patterns/extended_rules.py"
         }
       ]
     }

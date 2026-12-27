@@ -3,7 +3,7 @@
   "project": "modern-python-guidelines",
   "handbook_version": "1.0.0",
   "source_of_truth": "handbook/rules",
-  "rule_count": 33,
+  "rule_count": 71,
   "rules": [
     {
       "id": "PY-AGT-001",
@@ -19,6 +19,19 @@
         "未验证",
         "版本矩阵",
         "AI 编码"
+      ]
+    },
+    {
+      "id": "PY-AGT-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-AGT-002",
+        "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出",
+        "第24章 AI Coding Agent 协同规约",
+        "最小修改",
+        "改动范围",
+        "ai 改代码范围",
+        "minimal diff"
       ]
     },
     {
@@ -55,7 +68,12 @@
         "取消释放资源",
         "取消路径",
         "处理取消",
-        "并发取消"
+        "并发取消",
+        "流式取消",
+        "取消生成",
+        "取消流式",
+        "stream cancellation",
+        "cancel streaming"
       ]
     },
     {
@@ -76,6 +94,45 @@
         "限制并发",
         "任务并发",
         "并发任务"
+      ]
+    },
+    {
+      "id": "PY-ASY-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-ASY-003",
+        "异步超时应用 asyncio.timeout 并区分超时与外部取消",
+        "第14章 异步编程与结构化并发",
+        "asyncio.timeout",
+        "异步超时",
+        "wait_for",
+        "超时取消区分"
+      ]
+    },
+    {
+      "id": "PY-CLI-001",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-CLI-001",
+        "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别",
+        "第17章 项目结构与模块边界",
+        "退出码",
+        "stdout stderr",
+        "CLI 输出",
+        "exit code"
+      ]
+    },
+    {
+      "id": "PY-CLI-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-CLI-002",
+        "CLI 参数应在入口快速校验并给出可行动的用法提示",
+        "第17章 项目结构与模块边界",
+        "argparse 校验",
+        "命令行参数",
+        "用法提示",
+        "cli validation"
       ]
     },
     {
@@ -108,6 +165,19 @@
       ]
     },
     {
+      "id": "PY-CLS-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-CLS-003",
+        "优先组合与 Protocol 接口，深继承层级须有明确理由",
+        "第6章 类、数据模型与组合设计",
+        "组合优于继承",
+        "Protocol 接口",
+        "继承层级",
+        "composition"
+      ]
+    },
+    {
       "id": "PY-CON-001",
       "priority": 1,
       "trigger_terms": [
@@ -120,6 +190,19 @@
         "race condition",
         "锁保护",
         "GIL"
+      ]
+    },
+    {
+      "id": "PY-CON-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-CON-002",
+        "生产者消费者队列必须有界，满时背压而非无限堆积",
+        "第13章 线程、进程与共享状态",
+        "有界队列",
+        "背压",
+        "queue maxsize",
+        "backpressure"
       ]
     },
     {
@@ -153,6 +236,48 @@
       ]
     },
     {
+      "id": "PY-DBT-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-DBT-003",
+        "查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序",
+        "第16章 数据库、事务与缓存一致性",
+        "N+1",
+        "查询优化",
+        "索引",
+        "慢查询",
+        "query plan"
+      ]
+    },
+    {
+      "id": "PY-DBT-004",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-DBT-004",
+        "数据库迁移应可回滚或向前修复，结构变更走 expand-contract",
+        "第16章 数据库、事务与缓存一致性",
+        "数据库迁移",
+        "migration",
+        "expand contract",
+        "迁移回滚",
+        "改表"
+      ]
+    },
+    {
+      "id": "PY-DBT-005",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-DBT-005",
+        "缓存必须有失效策略与容量上限，防穿透、击穿与雪崩",
+        "第16章 数据库、事务与缓存一致性",
+        "缓存失效",
+        "缓存穿透",
+        "缓存雪崩",
+        "TTL 抖动",
+        "cache stampede"
+      ]
+    },
+    {
       "id": "PY-EXC-001",
       "priority": 1,
       "trigger_terms": [
@@ -183,6 +308,19 @@
       ]
     },
     {
+      "id": "PY-EXC-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-EXC-003",
+        "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试",
+        "第9章 异常处理与错误模型",
+        "异常层次",
+        "领域异常",
+        "可重试异常",
+        "exception hierarchy"
+      ]
+    },
+    {
       "id": "PY-FIO-001",
       "priority": 1,
       "trigger_terms": [
@@ -195,6 +333,19 @@
         "subprocess 管道",
         "解码错误",
         "errors=\"ignore\""
+      ]
+    },
+    {
+      "id": "PY-FIO-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-FIO-002",
+        "文件写入应原子化：写临时文件后 os.replace，防半成品",
+        "第11章 文件、路径、编码与序列化",
+        "原子写",
+        "os.replace",
+        "临时文件写入",
+        "atomic write"
       ]
     },
     {
@@ -231,6 +382,19 @@
       ]
     },
     {
+      "id": "PY-FUN-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-FUN-003",
+        "纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘",
+        "第5章 函数、参数与调用语义",
+        "纯函数",
+        "副作用分离",
+        "functional core",
+        "可测试性"
+      ]
+    },
+    {
       "id": "PY-ITR-001",
       "priority": 1,
       "trigger_terms": [
@@ -243,6 +407,19 @@
         "Iterable",
         "重复遍历",
         "生成器耗尽"
+      ]
+    },
+    {
+      "id": "PY-ITR-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-ITR-002",
+        "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期",
+        "第4章 集合、迭代器与生成器",
+        "生成器关闭",
+        "closing",
+        "迭代器资源",
+        "generator close"
       ]
     },
     {
@@ -260,6 +437,59 @@
         "工具调用",
         "人工确认",
         "模型驱动写入"
+      ]
+    },
+    {
+      "id": "PY-LLM-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-LLM-002",
+        "提示词与模型配置应版本化管理，变更须跑固定评测集",
+        "第23章 AI 应用工程实践",
+        "提示词版本",
+        "prompt 版本管理",
+        "模型评测集",
+        "prompt evaluation"
+      ]
+    },
+    {
+      "id": "PY-LOG-001",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-LOG-001",
+        "日志应带结构化上下文与关联 ID，消息模板与参数分离",
+        "第10章 日志、上下文与资源生命周期",
+        "结构化日志",
+        "日志上下文",
+        "关联 ID",
+        "logging extra"
+      ]
+    },
+    {
+      "id": "PY-LOG-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-LOG-002",
+        "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
+        "第10章 日志、上下文与资源生命周期",
+        "异常日志",
+        "logger.exception",
+        "日志脱敏",
+        "日志泄露",
+        "敏感日志"
+      ]
+    },
+    {
+      "id": "PY-LOG-003",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-LOG-003",
+        "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭",
+        "第10章 日志、上下文与资源生命周期",
+        "日志级别",
+        "ERROR 级别",
+        "日志分级",
+        "log level"
       ]
     },
     {
@@ -307,6 +537,19 @@
       ]
     },
     {
+      "id": "PY-MOD-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-MOD-003",
+        "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖",
+        "第2章 模块、导入与文档字符串",
+        "循环导入",
+        "circular import",
+        "import 循环",
+        "延迟导入"
+      ]
+    },
+    {
       "id": "PY-NAM-001",
       "priority": 2,
       "trigger_terms": [
@@ -320,6 +563,19 @@
         "keyword-only",
         "可选开关",
         "timeout_ms"
+      ]
+    },
+    {
+      "id": "PY-NAM-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-NAM-002",
+        "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数",
+        "第1章 命名、布局与格式",
+        "布尔命名",
+        "变量命名",
+        "is_ 前缀",
+        "命名规范"
       ]
     },
     {
@@ -341,6 +597,19 @@
       ]
     },
     {
+      "id": "PY-NET-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-NET-002",
+        "HTTP 客户端应复用会话与连接池并显式配置池上限",
+        "第15章 网络请求与外部调用",
+        "连接池",
+        "httpx Client 复用",
+        "session 复用",
+        "http 连接复用"
+      ]
+    },
+    {
       "id": "PY-NUM-001",
       "priority": 1,
       "trigger_terms": [
@@ -355,7 +624,13 @@
         "舍入",
         "货币精度",
         "最小整数单位",
-        "currency rounding"
+        "currency rounding",
+        "金额汇总",
+        "汇总金额",
+        "精确到分",
+        "金额相加",
+        "sum of amounts",
+        "money total"
       ]
     },
     {
@@ -389,7 +664,55 @@
         "缺失值",
         "missing key",
         "explicit None",
-        "set to None"
+        "set to None",
+        "null",
+        "显式 null",
+        "省略与显式空值",
+        "omitted vs null",
+        "missing vs null",
+        "PATCH null",
+        "清空字段"
+      ]
+    },
+    {
+      "id": "PY-OBJ-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-OBJ-003",
+        "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合",
+        "第3章 对象模型、数据类型与引用语义",
+        "__eq__ __hash__",
+        "哈希一致",
+        "frozen dataclass",
+        "对象相等"
+      ]
+    },
+    {
+      "id": "PY-PER-001",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-PER-001",
+        "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化",
+        "第22章 数据工程、性能与内存",
+        "性能优化",
+        "profile",
+        "热点",
+        "cProfile",
+        "先测量"
+      ]
+    },
+    {
+      "id": "PY-PER-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-PER-002",
+        "批量操作应合并往返：批量写、预取与连接复用优先于逐条调用",
+        "第22章 数据工程、性能与内存",
+        "批量操作",
+        "executemany",
+        "连接复用",
+        "往返次数",
+        "bulk"
       ]
     },
     {
@@ -405,6 +728,19 @@
         "虚拟环境",
         "传递依赖",
         "公共库依赖"
+      ]
+    },
+    {
+      "id": "PY-PKG-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-PKG-002",
+        "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖",
+        "第18章 环境、包管理与构建发布",
+        "依赖最小化",
+        "可选依赖",
+        "extras",
+        "第三方库选型"
       ]
     },
     {
@@ -439,6 +775,78 @@
       ]
     },
     {
+      "id": "PY-SEC-002",
+      "priority": 1,
+      "trigger_terms": [
+        "PY-SEC-002",
+        "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本",
+        "第20章 安全编码及配置管理",
+        "SQL 注入",
+        "参数化查询",
+        "拼接 SQL",
+        "sql injection",
+        "parameterized query",
+        "execute 拼接"
+      ]
+    },
+    {
+      "id": "PY-SEC-003",
+      "priority": 1,
+      "trigger_terms": [
+        "PY-SEC-003",
+        "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串",
+        "第20章 安全编码及配置管理",
+        "命令注入",
+        "shell=True",
+        "subprocess 安全",
+        "command injection",
+        "拼命令"
+      ]
+    },
+    {
+      "id": "PY-SEC-004",
+      "priority": 1,
+      "trigger_terms": [
+        "PY-SEC-004",
+        "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入",
+        "第20章 安全编码及配置管理",
+        "反序列化",
+        "pickle 安全",
+        "yaml.load",
+        "unsafe deserialization",
+        "不安全加载"
+      ]
+    },
+    {
+      "id": "PY-SEC-005",
+      "priority": 1,
+      "trigger_terms": [
+        "PY-SEC-005",
+        "外部路径必须规范化后校验仍在允许根目录内，防路径穿越",
+        "第20章 安全编码及配置管理",
+        "路径穿越",
+        "path traversal",
+        "目录穿越",
+        "../ 校验",
+        "路径校验"
+      ]
+    },
+    {
+      "id": "PY-SEC-006",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-SEC-006",
+        "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
+        "第20章 安全编码及配置管理",
+        "密码哈希",
+        "口令存储",
+        "token 生成",
+        "secrets 模块",
+        "恒定时间比较",
+        "password hashing"
+      ]
+    },
+    {
       "id": "PY-TIM-001",
       "priority": 1,
       "trigger_terms": [
@@ -460,6 +868,19 @@
       ]
     },
     {
+      "id": "PY-TIM-002",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-TIM-002",
+        "时区转换只在系统边界做，内部统一 UTC 存储与计算",
+        "第12章 时间、数值与精度",
+        "时区转换",
+        "zoneinfo",
+        "UTC 存储",
+        "本地时间"
+      ]
+    },
+    {
       "id": "PY-TST-001",
       "priority": 1,
       "trigger_terms": [
@@ -473,6 +894,46 @@
         "静默筛选",
         "pytest 退出码",
         "只读验收"
+      ]
+    },
+    {
+      "id": "PY-TST-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-TST-002",
+        "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境",
+        "第19章 测试与工程质量门禁",
+        "测试隔离",
+        "测试独立",
+        "fixture scope",
+        "测试顺序依赖",
+        "flaky test"
+      ]
+    },
+    {
+      "id": "PY-TST-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-TST-003",
+        "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例",
+        "第19章 测试与工程质量门禁",
+        "参数化测试",
+        "边界测试",
+        "parametrize",
+        "异常路径测试"
+      ]
+    },
+    {
+      "id": "PY-TST-004",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-TST-004",
+        "替身只应替换外部边界，核心逻辑用真实对象验证",
+        "第19章 测试与工程质量门禁",
+        "mock 边界",
+        "测试替身",
+        "mock 过度",
+        "fake 对象"
       ]
     },
     {
@@ -506,6 +967,19 @@
       ]
     },
     {
+      "id": "PY-TYP-003",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-TYP-003",
+        "用 Literal、Final、NewType 把取值域与标识类型写进类型",
+        "第7章 类型注解与公共接口",
+        "Literal 类型",
+        "NewType",
+        "Final 常量",
+        "类型别名"
+      ]
+    },
+    {
       "id": "PY-VAL-001",
       "priority": 1,
       "trigger_terms": [
@@ -519,6 +993,19 @@
         "未知字段",
         "边界校验",
         "外部载荷"
+      ]
+    },
+    {
+      "id": "PY-VAL-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-VAL-002",
+        "批量输入校验应聚合报告全部错误，单条命令快速失败",
+        "第8章 类型收窄与输入校验",
+        "校验聚合",
+        "错误聚合",
+        "批量校验",
+        "fail fast 校验"
       ]
     },
     {
@@ -536,6 +1023,48 @@
         "幂等键冲突",
         "分页上限",
         "Web 路由"
+      ]
+    },
+    {
+      "id": "PY-WEB-002",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-WEB-002",
+        "列表接口必须分页并设上限，游标分页优于深偏移",
+        "第21章 Web API 与框架实践",
+        "分页",
+        "游标分页",
+        "page size",
+        "pagination",
+        "列表接口上限"
+      ]
+    },
+    {
+      "id": "PY-WEB-003",
+      "priority": 2,
+      "trigger_terms": [
+        "PY-WEB-003",
+        "错误响应应结构化且不泄露内部细节，状态码与错误码分工明确",
+        "第21章 Web API 与框架实践",
+        "错误响应",
+        "错误码",
+        "error response",
+        "接口报错格式",
+        "500 泄露"
+      ]
+    },
+    {
+      "id": "PY-WEB-004",
+      "priority": 3,
+      "trigger_terms": [
+        "PY-WEB-004",
+        "接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本",
+        "第21章 Web API 与框架实践",
+        "接口版本",
+        "API 兼容",
+        "字段废弃",
+        "api versioning",
+        "破坏性变更"
       ]
     }
   ]
