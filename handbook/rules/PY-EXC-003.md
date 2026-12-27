@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-EXC-003", "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试", "第9章 异常处理与错误模型", "异常层次", "领域异常", "可重试异常", "exception hierarchy"]
+trigger_terms = ["PY-EXC-003", "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试", "第9章 异常处理与错误模型", "异常层次", "领域异常", "可重试异常", "exception hierarchy", "异常分类", "哪些异常能重试", "自定义异常基类", "retryable error", "non-retryable", "业务异常分层", "异常基类"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -103,6 +103,7 @@ class DomainError(Exception):
     """Base for domain failures. Ref: PY-EXC-003."""
 
     retryable = False
+    code = "domain_error"
 ```
 
 ---

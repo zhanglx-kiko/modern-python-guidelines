@@ -96,7 +96,7 @@ verified_date = "2026-12-26"
 note_zh = "核实 Ruff 0.17.7 中 `DTZ005` 规则的检测范围。"
 [agent]
 priority = 1
-trigger_terms = ["PY-TIM-001", "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟", "第12章 时间、数值与精度", "UTC 时间", "UTC datetime", "time zone", "timezone", "ZoneInfo", "DST", "夏令时", "时区", "单调时钟", "monotonic", "超时预算", "datetime.now"]
+trigger_terms = ["PY-TIM-001", "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟", "第12章 时间、数值与精度", "UTC 时间", "UTC datetime", "time zone", "timezone", "ZoneInfo", "DST", "夏令时", "时区", "单调时钟", "monotonic", "超时预算", "datetime.now", "时间差八小时", "naive datetime", "aware datetime", "墙上时钟", "测耗时用什么时钟", "时间偏移了几小时"]
 preflight_zh = ["区分事件时间、展示时间和耗时预算，确认时区与精度合同。", "确认跨系统时间戳和单调时钟分别用于什么判断。"]
 required_evidence_zh = ["运行隔离验证，覆盖不同本地时区、DST、序列化和系统时钟跳变对照。", "验证超时与耗时只依赖单调时钟，持久化事件使用带时区 UTC。"]
 stop_conditions_zh = ["时区、精度或时钟来源归属不清时停止。", "只用 wall clock 验证超时或只看本地时间字符串时不得宣称正确。"]

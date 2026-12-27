@@ -43,7 +43,7 @@
 | [PY-LLM-001](../handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing. |
 | [PY-LLM-002](../handbook/rules/PY-LLM-002.md) | Recommended | Ch. 23 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat prompts as code: version, review, and evaluate against a frozen set before rollout; record model and parameters. |
 | [PY-LOG-001](../handbook/rules/PY-LOG-001.md) | Recommended | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation. |
-| [PY-LOG-002](../handbook/rules/PY-LOG-002.md) | Recommended | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging. |
+| [PY-LOG-002](../handbook/rules/PY-LOG-002.md) | Mandatory | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging. |
 | [PY-LOG-003](../handbook/rules/PY-LOG-003.md) | Reference | Ch. 10 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics. |
 | [PY-MEM-001](../handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
 | [PY-MOD-001](../handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
@@ -67,7 +67,7 @@
 | [PY-SEC-003](../handbook/rules/PY-SEC-003.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string. |
 | [PY-SEC-004](../handbook/rules/PY-SEC-004.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation. |
 | [PY-SEC-005](../handbook/rules/PY-SEC-005.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Resolve the joined path and require it to be relative to the allowed root before reading or writing. |
-| [PY-SEC-006](../handbook/rules/PY-SEC-006.md) | Recommended | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison. |
+| [PY-SEC-006](../handbook/rules/PY-SEC-006.md) | Mandatory | Ch. 20 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison. |
 | [PY-TIM-001](../handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | `Python 3.11–3.15` | `partial` | Required | ruff (DTZ005; configured) | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
 | [PY-TIM-002](../handbook/rules/PY-TIM-002.md) | Reference | Ch. 12 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Persist aware UTC datetimes; convert to local zones for display/input parsing at the edges with zoneinfo. |
 | [PY-TST-001](../handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files. |
@@ -392,7 +392,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cls_003_protocol_composition`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html) (`typing-spec`, verified `2026-12-27`)
 
 ### PY-CON-001 — Protect Cross-Thread Mutable State Invariants Explicitly; Never Rely on the GIL for Business Thread Safety
 
@@ -425,7 +425,7 @@
 
 ### PY-CON-002 — Producer-Consumer Queues Must Be Bounded with Backpressure
 
-- **Chinese Source**: [PY-CON-002 (生产者消费者队列必须有界，满时背压而非无限堆积)](../handbook/rules/PY-CON-002.md)
+- **Chinese Source**: [PY-CON-002 (生产者消费者队列应有界，满时背压而非无限堆积)](../handbook/rules/PY-CON-002.md)
 - **Constraint Level**: Recommended (`【推荐】`)
 - **Chapter**: Chapter 13 · Threads, Processes, and Shared State
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
@@ -597,7 +597,7 @@
 
 ### PY-DBT-005 — Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche
 
-- **Chinese Source**: [PY-DBT-005 (缓存必须有失效策略与容量上限，防穿透、击穿与雪崩)](../handbook/rules/PY-DBT-005.md)
+- **Chinese Source**: [PY-DBT-005 (缓存应有失效策略与容量上限，防穿透、击穿与雪崩)](../handbook/rules/PY-DBT-005.md)
 - **Constraint Level**: Recommended (`【推荐】`)
 - **Chapter**: Chapter 16 · Databases, Transactions, and Cache Consistency
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
@@ -915,7 +915,7 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`iter_lines_closing`) — Compliant implementation; see the compliant example.
-- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`iter_lines_eager_unsafe`) — Counterexample; see the violation example.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`iter_lines_unclosed_unsafe`) — Counterexample; see the violation example.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_itr_002_generator_closing`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1006,7 +1006,7 @@
 ### PY-LOG-002 — Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
 
 - **Chinese Source**: [PY-LOG-002 (异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志)](../handbook/rules/PY-LOG-002.md)
-- **Constraint Level**: Recommended (`【推荐】`)
+- **Constraint Level**: Mandatory (`【强制】`)
 - **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
 - **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
@@ -1507,7 +1507,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_pkg_002_optional_dependency_hint`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Packaging User Guide — dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Packaging User Guide — dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/) (`tool-docs`, verified `2026-12-27`)
 
 ### PY-RES-001 — Enforce Clear Resource Ownership: Deterministically Release Owned Resources Without Closing Borrowed Handles
 
@@ -1671,7 +1671,7 @@
 ### PY-SEC-006 — Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
 
 - **Chinese Source**: [PY-SEC-006 (口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较)](../handbook/rules/PY-SEC-006.md)
-- **Constraint Level**: Recommended (`【推荐】`)
+- **Constraint Level**: Mandatory (`【强制】`)
 - **Chapter**: Chapter 20 · Secure Coding and Configuration Management
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
 - **Applicability**: Applies across Python 3.11–3.15 general engineering scenarios; see exceptions.
@@ -1804,7 +1804,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_002_independent_state`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [pytest documentation — fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [pytest documentation — fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html) (`tool-docs`, verified `2026-12-27`)
 
 ### PY-TST-003 — Cover Boundaries and Error Paths with Parametrized Cases: Empty, Zero, Extremes, Invalid Input
 
@@ -1830,7 +1830,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_003_boundary_table`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [pytest documentation — parametrize](https://docs.pytest.org/en/stable/how-to/parametrize.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [pytest documentation — parametrize](https://docs.pytest.org/en/stable/how-to/parametrize.html) (`tool-docs`, verified `2026-12-27`)
 
 ### PY-TST-004 — Mock Only External Boundaries; Verify Core Logic with Real Objects
 
@@ -1856,7 +1856,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_004_fake_clock_boundary`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html) (`tool-docs`, verified `2026-12-27`)
 
 ### PY-TYP-001 — Calls with Statically Known Types Must Satisfy Declared Parameter Contracts
 
@@ -1947,7 +1947,7 @@
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_typ_003_literal_status`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Typing Specification](https://typing.python.org/en/latest/spec/) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Typing Specification](https://typing.python.org/en/latest/spec/) (`typing-spec`, verified `2026-12-27`)
 
 ### PY-VAL-001 — Validate External Inputs Against Explicit Contracts Before Business Logic
 
@@ -2047,7 +2047,7 @@
 
 ### PY-WEB-002 — List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets
 
-- **Chinese Source**: [PY-WEB-002 (列表接口必须分页并设上限，游标分页优于深偏移)](../handbook/rules/PY-WEB-002.md)
+- **Chinese Source**: [PY-WEB-002 (列表接口应分页并设上限，游标分页优于深偏移)](../handbook/rules/PY-WEB-002.md)
 - **Constraint Level**: Recommended (`【推荐】`)
 - **Chapter**: Chapter 21 · Web APIs and Framework Practices
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)

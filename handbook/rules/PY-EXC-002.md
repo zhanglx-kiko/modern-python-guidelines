@@ -87,7 +87,7 @@ verified_date = "2026-12-16"
 note_zh = "核实 Ruff 0.17.7 中 `E722` 已通过根配置 `E7` 启用及精确诊断位置。"
 [agent]
 priority = 1
-trigger_terms = ["PY-EXC-002", "禁止裸 `except:` 与静默吞掉业务异常或系统控制信号", "第9章 异常处理与错误模型", "裸 except", "吞掉异常", "KeyboardInterrupt", "SystemExit", "CancelledError", "异常传播"]
+trigger_terms = ["PY-EXC-002", "禁止裸 `except:` 与静默吞掉业务异常或系统控制信号", "第9章 异常处理与错误模型", "裸 except", "吞掉异常", "KeyboardInterrupt", "SystemExit", "CancelledError", "异常传播", "except: pass", "报错被吞了", "出错一声不吭", "bare except", "异常被吃掉", "静默失败", "except Exception pass"]
 preflight_zh = ["列出可恢复业务异常与必须传播的系统控制信号。", "设计正常错误、取消、中断和未知异常的分流。"]
 required_evidence_zh = ["运行隔离验证，分别注入业务异常、KeyboardInterrupt、SystemExit、CancelledError 和未知异常。", "核对资源清理、日志和上层可见结果没有被静默吞掉。"]
 stop_conditions_zh = ["异常归属、控制信号或清理责任不清时停止。", "存在裸 except 或无证据的 pass 时不得宣称错误隔离。"]

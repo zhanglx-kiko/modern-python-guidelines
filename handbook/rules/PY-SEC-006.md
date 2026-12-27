@@ -6,8 +6,8 @@
 id = "PY-SEC-006"
 title_zh = "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较"
 title_en = "Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time"
-level = "recommended"
-level_zh = "推荐"
+level = "mandatory"
+level_zh = "强制"
 chapter_number = 20
 chapter_zh = "第20章 安全编码及配置管理"
 chapter_en = "Chapter 20 · Secure Coding and Configuration Management"
@@ -53,8 +53,8 @@ kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
-priority = 2
-trigger_terms = ["PY-SEC-006", "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较", "第20章 安全编码及配置管理", "密码哈希", "口令存储", "token 生成", "secrets 模块", "恒定时间比较", "password hashing"]
+priority = 1
+trigger_terms = ["PY-SEC-006", "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较", "第20章 安全编码及配置管理", "密码哈希", "口令存储", "token 生成", "secrets 模块", "恒定时间比较", "password hashing", "密码怎么存", "密码明文存储", "bcrypt 哈希", "argon2 哈希", "compare_digest", "随机令牌生成"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -65,7 +65,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 ## 规则正文
 
-**【推荐】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
+**【强制】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
 
 1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。
 2. 令牌、验证码、会话 ID 用 `secrets` 模块生成，禁止 `random` 模块（可预测）。
@@ -127,4 +127,6 @@ def hash_password(password: str, salt: bytes) -> bytes:
 
 ## 权威来源
 
-- [Python Standard Library — hashlib / secrets](https://docs.python.org/3/library/hashlib.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Standard Library — hashlib](https://docs.python.org/3/library/hashlib.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Standard Library — secrets](https://docs.python.org/3/library/secrets.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Standard Library — hmac.compare_digest](https://docs.python.org/3/library/hmac.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）

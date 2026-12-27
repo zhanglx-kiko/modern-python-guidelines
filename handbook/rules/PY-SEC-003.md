@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-003", "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串", "第20章 安全编码及配置管理", "命令注入", "shell=True", "subprocess 安全", "command injection", "拼命令"]
+trigger_terms = ["PY-SEC-003", "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串", "第20章 安全编码及配置管理", "命令注入", "shell=True", "subprocess 安全", "command injection", "拼命令", "shell 注入", "os.system 调用", "命令行注入", "参数列表调用", "shell injection", "拼接 shell 命令"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -101,7 +101,7 @@ def build_echo_command_unsafe(message: str) -> str:
 ```python
 def build_echo_argv(message: str) -> list[str]:
     """Build an argv list; the message stays one data argument. Ref: PY-SEC-003."""
-    return [sys.executable, "-c", "import sys; print(sys.argv[1])", "--", message]
+    return [sys.executable, "-c", "import sys; print(sys.argv[1])", message]
 ```
 
 ---

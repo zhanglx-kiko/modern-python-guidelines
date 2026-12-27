@@ -6,8 +6,8 @@
 id = "PY-LOG-002"
 title_zh = "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志"
 title_en = "Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data"
-level = "recommended"
-level_zh = "推荐"
+level = "mandatory"
+level_zh = "强制"
 chapter_number = 10
 chapter_zh = "第10章 日志、上下文与资源生命周期"
 chapter_en = "Chapter 10 · Logging, Context, and Resource Lifecycles"
@@ -53,8 +53,8 @@ kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
-priority = 2
-trigger_terms = ["PY-LOG-002", "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志", "第10章 日志、上下文与资源生命周期", "异常日志", "logger.exception", "日志脱敏", "日志泄露", "敏感日志"]
+priority = 1
+trigger_terms = ["PY-LOG-002", "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志", "第10章 日志、上下文与资源生命周期", "异常日志", "logger.exception", "日志脱敏", "日志泄露", "敏感日志", "日志里有密码", "日志打印 token", "exc_info", "堆栈没打出来", "日志打了个人信息", "log redaction", "敏感信息进日志"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -65,7 +65,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 ## 规则正文
 
-**【推荐】** 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志。
+**【强制】** 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志。
 
 1. 在真正处理/吞掉异常的边界用 `logger.exception(...)` 或 `exc_info=True` 保留堆栈，只记 `str(exc)` 会丢掉定位信息。
 2. 口令、令牌、完整证件号、支付信息等不得进入日志；确需定位时记掩码或哈希指纹（如前 4 位 + 长度）。
@@ -100,10 +100,10 @@ def describe_secret_unsafe(value: str) -> str:
 <!-- sync-code: examples/patterns/extended_rules.py#mask_secret -->
 ```python
 def mask_secret(value: str) -> str:
-    """Mask a secret for logging: keep prefix and length only. Ref: PY-LOG-002."""
+    """Mask a secret for logging: keep length only, no prefix. Ref: PY-LOG-002."""
     if len(value) <= 4:
         return "***"
-    return f"{value[:4]}***({len(value)})"
+    return f"***({len(value)})"
 ```
 
 ---

@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-CLI-002", "CLI 参数应在入口快速校验并给出可行动的用法提示", "第17章 项目结构与模块边界", "argparse 校验", "命令行参数", "用法提示", "cli validation"]
+trigger_terms = ["PY-CLI-002", "CLI 参数应在入口快速校验并给出可行动的用法提示", "第17章 项目结构与模块边界", "argparse 校验", "命令行参数", "用法提示", "cli validation", "参数错了早点报", "入口先校验参数", "怎么用没提示", "参数传错早报错", "invalid CLI argument", "argparse 报错", "usage message"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

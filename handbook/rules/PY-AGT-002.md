@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 3
-trigger_terms = ["PY-AGT-002", "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出", "第24章 AI Coding Agent 协同规约", "最小修改", "改动范围", "ai 改代码范围", "minimal diff"]
+trigger_terms = ["PY-AGT-002", "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出", "第24章 AI Coding Agent 协同规约", "最小修改", "改动范围", "ai 改代码范围", "minimal diff", "顺手重构", "别动无关文件", "只改相关文件", "改了一大片", "改动越小越好", "unrelated changes", "drive-by refactor", "改着改着范围变大"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -101,7 +101,14 @@ def diff_scope_ok_unsafe(changed: list[str]) -> bool:
 ```python
 def diff_scope_ok(changed: list[str], allowed_prefixes: tuple[str, ...]) -> bool:
     """Check every changed file is in scope. Ref: PY-AGT-002."""
-    return all(any(p.startswith(a) for a in allowed_prefixes) for p in changed)
+    roots = tuple(a.rstrip("/") + "/" for a in allowed_prefixes)
+    return all(
+        any(
+            p == a.rstrip("/") or p.startswith(r)
+            for a, r in zip(allowed_prefixes, roots, strict=True)
+        )
+        for p in changed
+    )
 ```
 
 ---

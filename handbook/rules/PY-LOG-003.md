@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-LOG-003", "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭", "第10章 日志、上下文与资源生命周期", "日志级别", "ERROR 级别", "日志分级", "log level"]
+trigger_terms = ["PY-LOG-003", "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭", "第10章 日志、上下文与资源生命周期", "日志级别", "ERROR 级别", "日志分级", "log level", "什么都打 ERROR", "DEBUG 日志刷屏", "日志太吵", "error 太多没人看", "log verbosity", "INFO 打太多"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

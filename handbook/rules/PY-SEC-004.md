@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-004", "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入", "第20章 安全编码及配置管理", "反序列化", "pickle 安全", "yaml.load", "unsafe deserialization", "不安全加载"]
+trigger_terms = ["PY-SEC-004", "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入", "第20章 安全编码及配置管理", "反序列化", "pickle 安全", "yaml.load", "unsafe deserialization", "不安全加载", "pickle.loads", "yaml.safe_load", "恶意 pickle 文件", "加载不可信数据", "pickle 加载数据", "不可信数据加载"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

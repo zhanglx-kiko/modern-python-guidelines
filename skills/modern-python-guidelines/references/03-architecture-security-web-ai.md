@@ -26,7 +26,7 @@
 | `PY-SEC-003` | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Pass argv as a list with shell=False; validate executable and arguments, set timeouts, and never format input into a shell string. |
 | `PY-SEC-004` | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Treat pickle/eval-style loaders as code execution; parse external data with JSON or safe loaders plus schema validation. |
 | `PY-SEC-005` | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Resolve the joined path and require it to be relative to the allowed root before reading or writing. |
-| `PY-SEC-006` | P2 | Recommended (`【推荐】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison. |
+| `PY-SEC-006` | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison. |
 | `PY-WEB-001` | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts. |
 | `PY-WEB-002` | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | Cap page size server-side, return continuation cursors for large or changing datasets, and keep ordering stable. |
 | `PY-WEB-003` | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | Return a stable error envelope with machine-readable code and safe message; log internals server-side with correlation id. |
@@ -513,7 +513,7 @@
 **适用边界与例外**
 
 1. 根目录本身即文件系统根或业务明确允许任意路径（如本地 CLI 由操作者指定输出）时不适用，但须在接口文档写明信任假设。
-2. 只读且内容本就公开的路径可放宽，但仍应防目录枚举之外的意外暴露。
+2. 只读且内容本就公开的路径仍须规范化并拒绝 `..` 穿越到根外；放宽的只是符号链接跟随策略，且须在代码评审中写明公开依据，但仍应防目录枚举之外的意外暴露。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
@@ -529,17 +529,17 @@
 ### PY-SEC-006: 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较
 
 - **English Title**: Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
-- **Level**: Recommended (`【推荐】`) | **Chapter**: 第20章 安全编码及配置管理
+- **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
 - **Coverage**: `manual` | **Human Review Required**: `True`
-- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Use hashlib.pbkdf2_hmac/scrypt or a password hashing library, secrets for tokens, and hmac.compare_digest for secret comparison.
 
 
 **正式条款** (`handbook/rules/PY-SEC-006.md`)
 
-**【推荐】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
+**【强制】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
 
 1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。
 2. 令牌、验证码、会话 ID 用 `secrets` 模块生成，禁止 `random` 模块（可预测）。
@@ -597,7 +597,7 @@
 - Test: `tests/test_stage3_security_web_data_ai.py#test_py_web_001_a6_if_match_412_vs_already_succeeded_vs_business_409`
 - Test: `tests/test_stage3_security_web_data_ai.py#test_py_web_001_strong_lists_and_zero_write_decisions`
 
-### PY-WEB-002: 列表接口必须分页并设上限，游标分页优于深偏移
+### PY-WEB-002: 列表接口应分页并设上限，游标分页优于深偏移
 
 - **English Title**: List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第21章 Web API 与框架实践
@@ -610,9 +610,9 @@
 
 **正式条款** (`handbook/rules/PY-WEB-002.md`)
 
-**【推荐】** 列表接口必须分页并设上限，游标分页优于深偏移。
+**【推荐】** 列表接口应分页并设上限，游标分页优于深偏移。
 
-1. 列表接口服务端强制分页上限，客户端传再大也截断到上限；禁止无界返回全表。
+1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。
 2. 数据量大或边写边读时用游标（keyset）分页，排序键须唯一稳定（如 `(created_at, id)`）；偏移分页只适合小数据与需要跳页的后台。
 3. 响应带下一页游标/是否有更多，不必为每页算全表总数；确需总数时单独评估成本。
 
@@ -684,7 +684,7 @@
 
 1. 同版本内只做兼容新增：加可选字段、加新端点；删字段、改名、改类型、改语义都是破坏性变更，走新版本或双写过渡。
 2. 废弃先标记并公告下线窗口，监控旧字段/旧版本调用量归零后再移除。
-3. 客户端忽略未知字段、服务端容忍未知请求字段（或明确拒绝并文档化），为演进留空间。
+3. 客户端忽略未知字段、服务端默认忽略未知请求字段以便客户端先行升级，但写入类接口须用白名单字段绑定，禁止把请求体整体塞进模型（防批量赋值）；选择拒绝未知字段的须文档化并返回 422，为演进留空间。
 
 **适用边界与例外**
 
@@ -788,8 +788,8 @@
 
 **【参考】** 批量操作应合并往返：批量写、预取与连接复用优先于逐条调用。
 
-1. 批量写入用 `executemany`/批量 API，批量读取用 `IN`/预取，禁止循环里逐条往返数据库或 HTTP。
-2. HTTP/数据库连接复用会话与连接池，禁止每请求新建连接；池大小与超时显式配置。
+1. 批量写入用 `executemany`/批量 API，批量读取用 `IN`/预取，不应循环里逐条往返数据库或 HTTP。
+2. HTTP/数据库连接复用会话与连接池，不应每请求新建连接；池大小与超时显式配置。
 3. 批大小有上限并可调，超大批量分片提交，兼顾吞吐、锁持有与失败重做成本。
 
 **适用边界与例外**

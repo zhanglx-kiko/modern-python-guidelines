@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 2
-trigger_terms = ["PY-VAL-002", "批量输入校验应聚合报告全部错误，单条命令快速失败", "第8章 类型收窄与输入校验", "校验聚合", "错误聚合", "批量校验", "fail fast 校验"]
+trigger_terms = ["PY-VAL-002", "批量输入校验应聚合报告全部错误，单条命令快速失败", "第8章 类型收窄与输入校验", "校验聚合", "错误聚合", "批量校验", "fail fast 校验", "一次报全部错误", "错误一起报出来", "全部错误汇总", "collect all errors", "校验错误汇总", "快速失败校验"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -102,15 +102,19 @@ def validate_rows_unsafe(rows: list[dict[str, object]]) -> list[str]:
 
 <!-- sync-code: examples/patterns/extended_rules.py#validate_rows -->
 ```python
-def validate_rows(rows: list[dict[str, object]]) -> list[str]:
-    """Collect all row errors with locations. Ref: PY-VAL-002."""
+def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> list[str]:
+    """Collect row errors with locations, capped. Ref: PY-VAL-002."""
     errors: list[str] = []
     for i, row in enumerate(rows, start=1):
-        if not isinstance(row.get("sku"), str):
-            errors.append(f"row {i}: sku must be str")
+        sku = row.get("sku")
+        if not isinstance(sku, str) or not sku:
+            errors.append(f"row {i}: sku must be non-empty str")
         qty = row.get("qty")
-        if not isinstance(qty, int) or qty <= 0:
+        if type(qty) is not int or qty <= 0:
             errors.append(f"row {i}: qty must be positive int")
+        if len(errors) >= max_errors:
+            errors.append(f"stopped after {max_errors} errors")
+            break
     return errors
 ```
 

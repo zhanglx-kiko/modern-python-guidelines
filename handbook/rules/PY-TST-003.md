@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "pytest documentation — parametrize"
 url = "https://docs.pytest.org/en/stable/how-to/parametrize.html"
-kind = "python-stdlib-docs"
+kind = "tool-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-TST-003", "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例", "第19章 测试与工程质量门禁", "参数化测试", "边界测试", "parametrize", "异常路径测试"]
+trigger_terms = ["PY-TST-003", "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例", "第19章 测试与工程质量门禁", "参数化测试", "边界测试", "parametrize", "异常路径测试", "边界值测试", "空值和极值", "非法输入测试", "测边界情况", "edge case 测试", "异常情况覆盖"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -127,4 +127,4 @@ def clamp_page_size(size: int) -> int:
 
 ## 权威来源
 
-- [pytest documentation — parametrize](https://docs.pytest.org/en/stable/how-to/parametrize.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [pytest documentation — parametrize](https://docs.pytest.org/en/stable/how-to/parametrize.html)（`tool-docs`，核验日期：`2026-12-27`）

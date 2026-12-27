@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-CLI-001", "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别", "第17章 项目结构与模块边界", "退出码", "stdout stderr", "CLI 输出", "exit code"]
+trigger_terms = ["PY-CLI-001", "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别", "第17章 项目结构与模块边界", "退出码", "stdout stderr", "CLI 输出", "exit code", "错误信息走 stderr", "结果别混日志", "stdout 被日志污染", "管道输出被污染", "nonzero exit", "sys.stderr", "exit status"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

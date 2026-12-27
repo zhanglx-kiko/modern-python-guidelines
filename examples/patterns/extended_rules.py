@@ -31,7 +31,7 @@ def find_user_name(conn: sqlite3.Connection, user_id: str) -> str | None:
 
 def build_echo_argv(message: str) -> list[str]:
     """Build an argv list; the message stays one data argument. Ref: PY-SEC-003."""
-    return [sys.executable, "-c", "import sys; print(sys.argv[1])", "--", message]
+    return [sys.executable, "-c", "import sys; print(sys.argv[1])", message]
 
 
 def parse_settings_json(raw: bytes) -> dict[str, object]:
@@ -56,6 +56,17 @@ def hash_password(password: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
 
 
+def hash_password_new_salt(password: str) -> tuple[bytes, bytes]:
+    """Hash with a fresh random salt; store (salt, digest). Ref: PY-SEC-006."""
+    salt = secrets.token_bytes(16)
+    return salt, hash_password(password, salt)
+
+
+def verify_password(password: str, salt: bytes, expected: bytes) -> bool:
+    """Constant-time digest comparison. Ref: PY-SEC-006."""
+    return secrets.compare_digest(hash_password(password, salt), expected)
+
+
 def new_token() -> str:
     """Generate an unpredictable token. Ref: PY-SEC-006."""
     return secrets.token_urlsafe(32)
@@ -63,14 +74,17 @@ def new_token() -> str:
 
 def log_order_done(logger: logging.Logger, order_id: str, duration_ms: int) -> None:
     """Log with template + structured fields. Ref: PY-LOG-001."""
-    logger.info("order completed order_id=%s duration_ms=%d", order_id, duration_ms)
+    logger.info(
+        "order completed",
+        extra={"order_id": order_id, "duration_ms": duration_ms},
+    )
 
 
 def mask_secret(value: str) -> str:
-    """Mask a secret for logging: keep prefix and length only. Ref: PY-LOG-002."""
+    """Mask a secret for logging: keep length only, no prefix. Ref: PY-LOG-002."""
     if len(value) <= 4:
         return "***"
-    return f"{value[:4]}***({len(value)})"
+    return f"***({len(value)})"
 
 
 def level_for_outcome(*, recovered: bool, needs_human: bool) -> int:
@@ -106,12 +120,14 @@ class FakeClock:
 
 
 def paginate(
-    items: list[int], *, cursor: int, limit: int
-) -> tuple[list[int], int | None]:
-    """Cursor-paginate with a server-side cap. Ref: PY-WEB-002."""
+    items: list[tuple[str, int]], *, cursor: tuple[str, int] | None, limit: int
+) -> tuple[list[tuple[str, int]], tuple[str, int] | None]:
+    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002."""
     capped = max(1, min(limit, 100))
-    page = items[cursor : cursor + capped]
-    nxt = cursor + capped if cursor + capped < len(items) else None
+    ordered = sorted(items)
+    rest = [row for row in ordered if cursor is None or row > cursor]
+    page = rest[:capped]
+    nxt = page[-1] if len(rest) > capped else None
     return page, nxt
 
 
@@ -143,6 +159,7 @@ def migration_plan() -> list[str]:
         "backfill and dual-write",
         "switch reads to new column",
         "drop old column after verification",
+        "if a step fails: stop, keep old column, forward-fix or roll back reads",
     ]
 
 
@@ -201,11 +218,17 @@ class MoneyKey:
 
 
 def iter_lines_closing(lines: Iterable[str]) -> Generator[str, None, None]:
-    """Yield stripped non-empty lines. Ref: PY-ITR-002."""
-    for line in lines:
-        stripped = line.strip()
-        if stripped:
-            yield stripped
+    """Yield stripped non-empty lines; closing propagates inward. Ref: PY-ITR-002."""
+    iterator = iter(lines)
+    try:
+        for line in iterator:
+            stripped = line.strip()
+            if stripped:
+                yield stripped
+    finally:
+        close = getattr(iterator, "close", None)
+        if callable(close):
+            close()
 
 
 def discount_cents(total_cents: int, *, vip: bool) -> int:
@@ -232,15 +255,19 @@ def status_label(status: OrderStatus) -> str:
     return {"open": "待支付", "paid": "已支付", "shipped": "已发货"}[status]
 
 
-def validate_rows(rows: list[dict[str, object]]) -> list[str]:
-    """Collect all row errors with locations. Ref: PY-VAL-002."""
+def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> list[str]:
+    """Collect row errors with locations, capped. Ref: PY-VAL-002."""
     errors: list[str] = []
     for i, row in enumerate(rows, start=1):
-        if not isinstance(row.get("sku"), str):
-            errors.append(f"row {i}: sku must be str")
+        sku = row.get("sku")
+        if not isinstance(sku, str) or not sku:
+            errors.append(f"row {i}: sku must be non-empty str")
         qty = row.get("qty")
-        if not isinstance(qty, int) or qty <= 0:
+        if type(qty) is not int or qty <= 0:
             errors.append(f"row {i}: qty must be positive int")
+        if len(errors) >= max_errors:
+            errors.append(f"stopped after {max_errors} errors")
+            break
     return errors
 
 
@@ -248,12 +275,14 @@ class DomainError(Exception):
     """Base for domain failures. Ref: PY-EXC-003."""
 
     retryable = False
+    code = "domain_error"
 
 
 class TransientError(DomainError):
     """Retry may succeed. Ref: PY-EXC-003."""
 
     retryable = True
+    code = "transient_error"
 
 
 def write_text_atomic(path: Path, content: str) -> None:
@@ -270,12 +299,16 @@ def write_text_atomic(path: Path, content: str) -> None:
 
 def to_shanghai_date(moment_utc: datetime) -> str:
     """Convert at the display boundary with zoneinfo. Ref: PY-TIM-002."""
+    if moment_utc.tzinfo is None:
+        raise ValueError("moment_utc must be timezone-aware")
     local = moment_utc.astimezone(ZoneInfo("Asia/Shanghai"))
     return local.date().isoformat()
 
 
 def make_bounded_queue(maxsize: int = 100) -> queue.Queue[int]:
     """Bounded queue: producers feel backpressure. Ref: PY-CON-002."""
+    if maxsize <= 0:
+        raise ValueError("maxsize must be positive; 0 would mean unbounded")
     return queue.Queue(maxsize=maxsize)
 
 
@@ -289,6 +322,8 @@ class ClientPoolConfig:
     """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
 
     def __init__(self, max_connections: int = 50) -> None:
+        if max_connections <= 0:
+            raise ValueError("max_connections must be a positive explicit bound")
         self.max_connections = max_connections
 
 
@@ -303,10 +338,18 @@ class PromptVersion:
 
     name: str
     version: int
+    prompt: str
     model: str
     temperature: float
 
 
 def diff_scope_ok(changed: list[str], allowed_prefixes: tuple[str, ...]) -> bool:
     """Check every changed file is in scope. Ref: PY-AGT-002."""
-    return all(any(p.startswith(a) for a in allowed_prefixes) for p in changed)
+    roots = tuple(a.rstrip("/") + "/" for a in allowed_prefixes)
+    return all(
+        any(
+            p == a.rstrip("/") or p.startswith(r)
+            for a, r in zip(allowed_prefixes, roots, strict=True)
+        )
+        for p in changed
+    )

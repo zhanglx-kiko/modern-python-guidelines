@@ -3,7 +3,7 @@
 <!-- Generated automatically by `python -m tools.generate`. Do not edit manually. -->
 
 - **Back to Entry**: [SKILL.md](../SKILL.md)
-- **Total Formal Rules**: 71 (Mandatory: 28, Recommended: 30, Reference: 13)
+- **Total Formal Rules**: 71 (Mandatory: 30, Recommended: 28, Reference: 13)
 - **Handbook version** `1.0.0` | **License**: `Apache-2.0`
 
 ## 24-Chapter Coverage Map
@@ -51,12 +51,12 @@
 | [`PY-CLS-002`](./01-foundations-types-exceptions.md) | P3 | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol` |
 | [`PY-CLS-003`](./01-foundations-types-exceptions.md) | P2 | Recommended (`【推荐】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 优先组合与 Protocol 接口，深继承层级须有明确理由 |
 | [`PY-CON-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证 |
-| [`PY-CON-002`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 生产者消费者队列必须有界，满时背压而非无限堆积 |
+| [`PY-CON-002`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 生产者消费者队列应有界，满时背压而非无限堆积 |
 | [`PY-DBT-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态 |
 | [`PY-DBT-002`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认 |
 | [`PY-DBT-003`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序 |
 | [`PY-DBT-004`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 数据库迁移应可回滚或向前修复，结构变更走 expand-contract |
-| [`PY-DBT-005`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 缓存必须有失效策略与容量上限，防穿透、击穿与雪崩 |
+| [`PY-DBT-005`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 缓存应有失效策略与容量上限，防穿透、击穿与雪崩 |
 | [`PY-EXC-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (B904; configured) | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 |
 | [`PY-EXC-002`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (E722; configured) | 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号 |
 | [`PY-EXC-003`](./01-foundations-types-exceptions.md) | P2 | Recommended (`【推荐】`) | Ch. 9 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 领域异常应成层次：基类统一捕获，子类区分可重试与不可重试 |
@@ -70,7 +70,7 @@
 | [`PY-LLM-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 |
 | [`PY-LLM-002`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 提示词与模型配置应版本化管理，变更须跑固定评测集 |
 | [`PY-LOG-001`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 日志应带结构化上下文与关联 ID，消息模板与参数分离 |
-| [`PY-LOG-002`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志 |
+| [`PY-LOG-002`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志 |
 | [`PY-LOG-003`](./02-resources-time-concurrency-db.md) | P3 | Reference (`【参考】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭 |
 | [`PY-MEM-001`](./03-architecture-security-web-ai.md) | P3 | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 |
 | [`PY-MOD-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 |
@@ -94,7 +94,7 @@
 | [`PY-SEC-003`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串 |
 | [`PY-SEC-004`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入 |
 | [`PY-SEC-005`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部路径必须规范化后校验仍在允许根目录内，防路径穿越 |
-| [`PY-SEC-006`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较 |
+| [`PY-SEC-006`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较 |
 | [`PY-TIM-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | `ruff` (DTZ005; configured) | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 |
 | [`PY-TIM-002`](./02-resources-time-concurrency-db.md) | P3 | Reference (`【参考】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 时区转换只在系统边界做，内部统一 UTC 存储与计算 |
 | [`PY-TST-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 |
@@ -107,6 +107,6 @@
 | [`PY-VAL-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部输入进入业务逻辑前必须按契约校验 |
 | [`PY-VAL-002`](./01-foundations-types-exceptions.md) | P2 | Recommended (`【推荐】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 批量输入校验应聚合报告全部错误，单条命令快速失败 |
 | [`PY-WEB-001`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`） |
-| [`PY-WEB-002`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 列表接口必须分页并设上限，游标分页优于深偏移 |
+| [`PY-WEB-002`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 列表接口应分页并设上限，游标分页优于深偏移 |
 | [`PY-WEB-003`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 错误响应应结构化且不泄露内部细节，状态码与错误码分工明确 |
 | [`PY-WEB-004`](./03-architecture-security-web-ai.md) | P3 | Reference (`【参考】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本 |

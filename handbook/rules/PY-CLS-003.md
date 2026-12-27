@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "Python Typing Specification — Protocols"
 url = "https://typing.python.org/en/latest/spec/protocol.html"
-kind = "python-stdlib-docs"
+kind = "typing-spec"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-CLS-003", "优先组合与 Protocol 接口，深继承层级须有明确理由", "第6章 类、数据模型与组合设计", "组合优于继承", "Protocol 接口", "继承层级", "composition"]
+trigger_terms = ["PY-CLS-003", "优先组合与 Protocol 接口，深继承层级须有明确理由", "第6章 类、数据模型与组合设计", "组合优于继承", "Protocol 接口", "继承层级", "composition", "继承太深", "继承链太长", "别用继承用组合", "子类越来越多", "deep inheritance", "组合代替继承", "mixin 滥用"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -129,4 +129,4 @@ def total_with_pricer(pricer: Pricer, skus: list[str]) -> int:
 
 ## 权威来源
 
-- [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Typing Specification — Protocols](https://typing.python.org/en/latest/spec/protocol.html)（`typing-spec`，核验日期：`2026-12-27`）

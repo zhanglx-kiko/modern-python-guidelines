@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "Python Typing Specification"
 url = "https://typing.python.org/en/latest/spec/"
-kind = "python-stdlib-docs"
+kind = "typing-spec"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TYP-003", "用 Literal、Final、NewType 把取值域与标识类型写进类型", "第7章 类型注解与公共接口", "Literal 类型", "NewType", "Final 常量", "类型别名"]
+trigger_terms = ["PY-TYP-003", "用 Literal、Final、NewType 把取值域与标识类型写进类型", "第7章 类型注解与公共接口", "Literal 类型", "NewType", "Final 常量", "类型别名", "字面量类型", "只能取几个值", "强类型 ID", "用户 ID 类型", "Literal 取值", "Final 不可变"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -127,4 +127,4 @@ def status_label(status: OrderStatus) -> str:
 
 ## 权威来源
 
-- [Python Typing Specification](https://typing.python.org/en/latest/spec/)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Typing Specification](https://typing.python.org/en/latest/spec/)（`typing-spec`，核验日期：`2026-12-27`）

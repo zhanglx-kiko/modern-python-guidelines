@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "pytest documentation — fixtures"
 url = "https://docs.pytest.org/en/stable/how-to/fixtures.html"
-kind = "python-stdlib-docs"
+kind = "tool-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-TST-002", "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境", "第19章 测试与工程质量门禁", "测试隔离", "测试独立", "fixture scope", "测试顺序依赖", "flaky test"]
+trigger_terms = ["PY-TST-002", "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境", "第19章 测试与工程质量门禁", "测试隔离", "测试独立", "fixture scope", "测试顺序依赖", "flaky test", "单独跑过一起挂", "测试互相影响", "换顺序就挂", "时好时坏的测试", "测试共享状态", "test isolation"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -127,4 +127,4 @@ def fresh_cart() -> list[str]:
 
 ## 权威来源
 
-- [pytest documentation — fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [pytest documentation — fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html)（`tool-docs`，核验日期：`2026-12-27`）

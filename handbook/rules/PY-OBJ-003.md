@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-OBJ-003", "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合", "第3章 对象模型、数据类型与引用语义", "__eq__ __hash__", "哈希一致", "frozen dataclass", "对象相等"]
+trigger_terms = ["PY-OBJ-003", "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合", "第3章 对象模型、数据类型与引用语义", "__eq__ __hash__", "哈希一致", "frozen dataclass", "对象相等", "unhashable type", "放进 set 去重", "用作字典键", "哈希值变了", "set 里找不到", "eq hash 一致"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -86,12 +86,21 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 <!-- sync-code: fixtures/counterexamples/extended_rules.py#MoneyKeyUnsafe -->
 ```python
-@dataclass
 class MoneyKeyUnsafe:
-    """Counterexample for PY-OBJ-003: mutable yet hashable by identity mix."""
+    """Counterexample for PY-OBJ-003: hash follows a mutable field."""
 
-    currency: str
-    cents: int
+    def __init__(self, currency: str, cents: int) -> None:
+        self.currency = currency
+        self.cents = cents
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, MoneyKeyUnsafe) and (self.currency, self.cents) == (
+            other.currency,
+            other.cents,
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.currency, self.cents))
 ```
 
 ---

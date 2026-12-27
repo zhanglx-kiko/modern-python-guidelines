@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 2
-trigger_terms = ["PY-DBT-004", "数据库迁移应可回滚或向前修复，结构变更走 expand-contract", "第16章 数据库、事务与缓存一致性", "数据库迁移", "migration", "expand contract", "迁移回滚", "改表"]
+trigger_terms = ["PY-DBT-004", "数据库迁移应可回滚或向前修复，结构变更走 expand-contract", "第16章 数据库、事务与缓存一致性", "数据库迁移", "migration", "expand contract", "迁移回滚", "改表", "alembic", "迁移脚本", "回滚迁移", "schema change", "表结构变更", "先加后删字段", "加字段迁移"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -106,6 +106,7 @@ def migration_plan() -> list[str]:
         "backfill and dual-write",
         "switch reads to new column",
         "drop old column after verification",
+        "if a step fails: stop, keep old column, forward-fix or roll back reads",
     ]
 ```
 

@@ -53,7 +53,14 @@
           "验证证据",
           "未验证",
           "版本矩阵",
-          "AI 编码"
+          "AI 编码",
+          "现有改动别覆盖",
+          "哪些测过哪些没测",
+          "没测就说修好了",
+          "先确认 Python 版本",
+          "dirty worktree",
+          "not yet verified",
+          "别没跑就交付"
         ],
         "preflight_zh": [
           "确认目标 Python 版本、项目边界、授权范围和当前工作区差异。",
@@ -169,7 +176,15 @@
           "最小修改",
           "改动范围",
           "ai 改代码范围",
-          "minimal diff"
+          "minimal diff",
+          "顺手重构",
+          "别动无关文件",
+          "只改相关文件",
+          "改了一大片",
+          "改动越小越好",
+          "unrelated changes",
+          "drive-by refactor",
+          "改着改着范围变大"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -268,7 +283,14 @@
           "Web 适配层",
           "依赖方向",
           "Protocol",
-          "领域服务"
+          "领域服务",
+          "业务和框架解耦",
+          "核心别依赖框架",
+          "不要反向依赖",
+          "业务逻辑绑死框架",
+          "hexagonal architecture",
+          "ports and adapters",
+          "domain logic decoupled"
         ],
         "preflight_zh": [
           "画出适配层、核心逻辑和基础设施的依赖方向。",
@@ -387,7 +409,14 @@
           "取消生成",
           "取消流式",
           "stream cancellation",
-          "cancel streaming"
+          "cancel streaming",
+          "取消了没清理",
+          "别吞取消信号",
+          "取消后收尾",
+          "取消信号被吞了",
+          "cancellation cleanup",
+          "asyncio.shield",
+          "取消后资源没释放"
         ],
         "preflight_zh": [
           "列出任务父子关系、取消传播路径和每项资源的释放责任。",
@@ -533,7 +562,14 @@
           "并发限制",
           "限制并发",
           "任务并发",
-          "并发任务"
+          "并发任务",
+          "asyncio.Semaphore",
+          "阻塞事件循环",
+          "事件循环被堵住",
+          "一下开太多任务",
+          "unbounded fan-out",
+          "并发打爆下游",
+          "信号量限并发"
         ],
         "preflight_zh": [
           "确认任务总量、并发槽位、排队上限、单任务超时和取消契约。",
@@ -654,7 +690,13 @@
           "asyncio.timeout",
           "异步超时",
           "wait_for",
-          "超时取消区分"
+          "超时取消区分",
+          "超时还是被取消",
+          "超时别当取消",
+          "asyncio.TimeoutError",
+          "超时异常分不清",
+          "timed out or cancelled",
+          "区分超时和取消"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -750,7 +792,14 @@
           "退出码",
           "stdout stderr",
           "CLI 输出",
-          "exit code"
+          "exit code",
+          "错误信息走 stderr",
+          "结果别混日志",
+          "stdout 被日志污染",
+          "管道输出被污染",
+          "nonzero exit",
+          "sys.stderr",
+          "exit status"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -846,7 +895,14 @@
           "argparse 校验",
           "命令行参数",
           "用法提示",
-          "cli validation"
+          "cli validation",
+          "参数错了早点报",
+          "入口先校验参数",
+          "怎么用没提示",
+          "参数传错早报错",
+          "invalid CLI argument",
+          "argparse 报错",
+          "usage message"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -945,7 +1001,14 @@
           "可变类属性",
           "default_factory",
           "实例间共享",
-          "数据类默认值"
+          "数据类默认值",
+          "类变量被共享",
+          "所有实例共用一个列表",
+          "实例之间串了",
+          "类属性串了",
+          "实例共用列表",
+          "mutable class attribute",
+          "共享同一个列表"
         ],
         "preflight_zh": [
           "区分类级共享状态与每个实例独立状态，并确认所有权。",
@@ -1058,7 +1121,14 @@
           "TypedDict",
           "Protocol 类型",
           "值语义",
-          "不可变对象"
+          "不可变对象",
+          "数据类怎么选",
+          "具名元组",
+          "类型字典",
+          "frozen=True",
+          "不可变数据类",
+          "value object",
+          "选哪种数据模型"
         ],
         "preflight_zh": [
           "明确对象是值、记录、可变实体还是行为协议。",
@@ -1169,7 +1239,14 @@
           "组合优于继承",
           "Protocol 接口",
           "继承层级",
-          "composition"
+          "composition",
+          "继承太深",
+          "继承链太长",
+          "别用继承用组合",
+          "子类越来越多",
+          "deep inheritance",
+          "组合代替继承",
+          "mixin 滥用"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -1216,7 +1293,7 @@
       "sources": [
         {
           "title": "Python Typing Specification — Protocols",
-          "kind": "python-stdlib-docs",
+          "kind": "typing-spec",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://typing.python.org/en/latest/spec/protocol.html"
@@ -1269,7 +1346,14 @@
           "竞态",
           "race condition",
           "锁保护",
-          "GIL"
+          "GIL",
+          "多线程改同一个",
+          "线程之间抢数据",
+          "threading.Lock",
+          "数据竞争",
+          "data race",
+          "线程不安全",
+          "check-then-act"
         ],
         "preflight_zh": [
           "列出跨线程共享变量、不变量、读写临界区和锁的所有权。",
@@ -1339,7 +1423,7 @@
     {
       "id": "PY-CON-002",
       "source_path": "handbook/rules/PY-CON-002.md",
-      "title_zh": "生产者消费者队列必须有界，满时背压而非无限堆积",
+      "title_zh": "生产者消费者队列应有界，满时背压而非无限堆积",
       "title_en": "Producer-Consumer Queues Must Be Bounded with Backpressure",
       "level": "recommended",
       "level_zh": "推荐",
@@ -1373,12 +1457,19 @@
         "priority": 2,
         "trigger_terms": [
           "PY-CON-002",
-          "生产者消费者队列必须有界，满时背压而非无限堆积",
+          "生产者消费者队列应有界，满时背压而非无限堆积",
           "第13章 线程、进程与共享状态",
           "有界队列",
           "背压",
           "queue maxsize",
-          "backpressure"
+          "backpressure",
+          "生产者消费者",
+          "队列无限堆积",
+          "生产快消费慢",
+          "队列越堆越多",
+          "bounded queue",
+          "队列爆内存",
+          "消费跟不上生产"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -1478,7 +1569,14 @@
           "数据库事务",
           "atomic transaction",
           "独立连接核对",
-          "中途失败"
+          "中途失败",
+          "写一半失败",
+          "事务没回滚",
+          "一半写进去一半没",
+          "rollback 没生效",
+          "全部成功或全部失败",
+          "要么全成要么全回滚",
+          "partial commit"
         ],
         "preflight_zh": [
           "列出事务边界、写入顺序、失败点和提交责任。",
@@ -1675,7 +1773,14 @@
           "唯一约束",
           "外键约束",
           "SQLite 外键",
-          "同键异参"
+          "同键异参",
+          "重复下单",
+          "点两次提交两遍",
+          "幂等防重",
+          "PRAGMA foreign_keys",
+          "foreign_keys=ON",
+          "IntegrityError",
+          "duplicate submission"
         ],
         "preflight_zh": [
           "确定幂等键作用域、同键异参处理和数据库约束归属。",
@@ -1915,9 +2020,15 @@
           "第16章 数据库、事务与缓存一致性",
           "N+1",
           "查询优化",
-          "索引",
           "慢查询",
-          "query plan"
+          "query plan",
+          "循环里查数据库",
+          "全表扫描",
+          "SELECT *",
+          "分页结果重复",
+          "一条一条查数据库",
+          "循环里查库",
+          "explain 分析查询"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -2014,7 +2125,14 @@
           "migration",
           "expand contract",
           "迁移回滚",
-          "改表"
+          "改表",
+          "alembic",
+          "迁移脚本",
+          "回滚迁移",
+          "schema change",
+          "表结构变更",
+          "先加后删字段",
+          "加字段迁移"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -2071,7 +2189,7 @@
     {
       "id": "PY-DBT-005",
       "source_path": "handbook/rules/PY-DBT-005.md",
-      "title_zh": "缓存必须有失效策略与容量上限，防穿透、击穿与雪崩",
+      "title_zh": "缓存应有失效策略与容量上限，防穿透、击穿与雪崩",
       "title_en": "Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche",
       "level": "recommended",
       "level_zh": "推荐",
@@ -2105,13 +2223,20 @@
         "priority": 2,
         "trigger_terms": [
           "PY-DBT-005",
-          "缓存必须有失效策略与容量上限，防穿透、击穿与雪崩",
+          "缓存应有失效策略与容量上限，防穿透、击穿与雪崩",
           "第16章 数据库、事务与缓存一致性",
           "缓存失效",
           "缓存穿透",
           "缓存雪崩",
           "TTL 抖动",
-          "cache stampede"
+          "cache stampede",
+          "缓存老是不更新",
+          "缓存一直是旧的",
+          "stale cache",
+          "cache invalidation",
+          "缓存击穿",
+          "缓存没过期时间",
+          "热点 key 过期"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -2223,7 +2348,14 @@
           "__cause__",
           "__context__",
           "领域异常",
-          "异常转换"
+          "异常转换",
+          "原始异常丢了",
+          "包装异常丢原因",
+          "exception chaining",
+          "原因链断了",
+          "根因看不到",
+          "chained exception",
+          "转换异常丢根因"
         ],
         "preflight_zh": [
           "列出边界异常、对外异常类型和需要保留的根因信息。",
@@ -2388,7 +2520,14 @@
           "KeyboardInterrupt",
           "SystemExit",
           "CancelledError",
-          "异常传播"
+          "异常传播",
+          "except: pass",
+          "报错被吞了",
+          "出错一声不吭",
+          "bare except",
+          "异常被吃掉",
+          "静默失败",
+          "except Exception pass"
         ],
         "preflight_zh": [
           "列出可恢复业务异常与必须传播的系统控制信号。",
@@ -2506,7 +2645,14 @@
           "异常层次",
           "领域异常",
           "可重试异常",
-          "exception hierarchy"
+          "exception hierarchy",
+          "异常分类",
+          "哪些异常能重试",
+          "自定义异常基类",
+          "retryable error",
+          "non-retryable",
+          "业务异常分层",
+          "异常基类"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -2616,7 +2762,14 @@
           "open(",
           "subprocess 管道",
           "解码错误",
-          "errors=\"ignore\""
+          "errors=\"ignore\"",
+          "中文乱码",
+          "encoding=None",
+          "errors='ignore'",
+          "errors='replace'",
+          "UnicodeDecodeError",
+          "打开文件没指定编码",
+          "默认编码不一致"
         ],
         "preflight_zh": [
           "确认输入文件、输出文件和子进程管道的编码协议。",
@@ -2734,7 +2887,14 @@
           "原子写",
           "os.replace",
           "临时文件写入",
-          "atomic write"
+          "atomic write",
+          "写文件写一半崩了",
+          "文件写坏了",
+          "半成品文件",
+          "先写临时文件再替换",
+          "write to temp file",
+          "原子替换文件",
+          "断电文件损坏"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -2855,7 +3015,13 @@
           "default argument",
           "default parameter",
           "mutable default",
-          "原地追加"
+          "原地追加",
+          "函数记住了上次",
+          "上次调用的数据还在",
+          "参数默认是空列表",
+          "default list argument",
+          "参数默认值被改",
+          "def f(items=[])"
         ],
         "preflight_zh": [
           "明确省略参数时是独立对象还是有意共享对象。",
@@ -3023,7 +3189,13 @@
           "延迟回调",
           "lambda 循环",
           "late binding",
-          "for 循环回调"
+          "for 循环回调",
+          "回调全是最后一个",
+          "循环里 lambda 都一样",
+          "捕获变量不是值",
+          "循环变量没绑住",
+          "callbacks share variable",
+          "lambda 全指向最后"
         ],
         "preflight_zh": [
           "确认闭包何时调用、是否逃逸以及应该捕获哪一轮值。",
@@ -3165,7 +3337,13 @@
           "纯函数",
           "副作用分离",
           "functional core",
-          "可测试性"
+          "可测试性",
+          "逻辑和 IO 混一起",
+          "函数里直接发请求",
+          "函数里改全局状态",
+          "imperative shell",
+          "计算和读写分开",
+          "核心逻辑难单测"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3265,7 +3443,13 @@
           "Iterator",
           "Iterable",
           "重复遍历",
-          "生成器耗尽"
+          "生成器耗尽",
+          "迭代器第二次为空",
+          "生成器第二次没数据",
+          "遍历一遍就没了",
+          "second pass is empty",
+          "第二次遍历为空",
+          "只能遍历一次"
         ],
         "preflight_zh": [
           "确认输入是可重放 Iterable 还是一次性 Iterator。",
@@ -3386,7 +3570,13 @@
           "生成器关闭",
           "closing",
           "迭代器资源",
-          "generator close"
+          "generator close",
+          "生成器没关闭",
+          "GeneratorExit",
+          "yield 后清理",
+          "关闭迭代器",
+          "generator cleanup",
+          "关闭生成器"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3416,7 +3606,7 @@
         "violations": [
           {
             "path": "fixtures/counterexamples/extended_rules.py",
-            "symbol": "iter_lines_eager_unsafe",
+            "symbol": "iter_lines_unclosed_unsafe",
             "description_zh": "对照反例，见违规反例。",
             "description_en": "Counterexample; see the violation example.",
             "sync_in_doc": true
@@ -3488,7 +3678,14 @@
           "prompt",
           "工具调用",
           "人工确认",
-          "模型驱动写入"
+          "模型驱动写入",
+          "模型返回不可信",
+          "模型说啥就执行",
+          "返回格式没校验",
+          "结构化输出校验",
+          "model output validation",
+          "候选数量对不上",
+          "高风险先让人确认"
         ],
         "preflight_zh": [
           "把模型输出视为不可信外部输入，明确 schema、主数据、权限和副作用边界。",
@@ -3604,7 +3801,13 @@
           "提示词版本",
           "prompt 版本管理",
           "模型评测集",
-          "prompt evaluation"
+          "prompt evaluation",
+          "提示词改版",
+          "改提示词没跑评测",
+          "提示词回归测试",
+          "模型配置版本化",
+          "固定评测集",
+          "eval dataset"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3700,7 +3903,14 @@
           "结构化日志",
           "日志上下文",
           "关联 ID",
-          "logging extra"
+          "logging extra",
+          "日志没上下文",
+          "日志查不到是哪次请求",
+          "request_id 日志",
+          "trace_id 日志",
+          "structured logging",
+          "logger.bind",
+          "日志拼字符串"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3759,9 +3969,9 @@
       "source_path": "handbook/rules/PY-LOG-002.md",
       "title_zh": "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
       "title_en": "Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data",
-      "level": "recommended",
-      "level_zh": "推荐",
-      "level_en": "Recommended",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
       "chapter": {
         "number": 10,
         "title_zh": "第10章 日志、上下文与资源生命周期",
@@ -3788,7 +3998,7 @@
         ]
       },
       "agent": {
-        "priority": 2,
+        "priority": 1,
         "trigger_terms": [
           "PY-LOG-002",
           "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
@@ -3797,7 +4007,14 @@
           "logger.exception",
           "日志脱敏",
           "日志泄露",
-          "敏感日志"
+          "敏感日志",
+          "日志里有密码",
+          "日志打印 token",
+          "exc_info",
+          "堆栈没打出来",
+          "日志打了个人信息",
+          "log redaction",
+          "敏感信息进日志"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3893,7 +4110,13 @@
           "日志级别",
           "ERROR 级别",
           "日志分级",
-          "log level"
+          "log level",
+          "什么都打 ERROR",
+          "DEBUG 日志刷屏",
+          "日志太吵",
+          "error 太多没人看",
+          "log verbosity",
+          "INFO 打太多"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -3994,7 +4217,14 @@
           "批量刷新",
           "lru_cache",
           "cached_property",
-          "慢消费者"
+          "慢消费者",
+          "一次性读进内存",
+          "全量加载到内存",
+          "列表越攒越大",
+          "缓存没淘汰策略",
+          "逐行读大文件",
+          "处理数据内存爆了",
+          "memory usage grows"
         ],
         "preflight_zh": [
           "固定输入规模、记录分布、慢消费者和内存预算。",
@@ -4106,7 +4336,14 @@
           "import side effect",
           "模块导入执行 I/O",
           "导入时注册",
-          "import time"
+          "import time",
+          "import 就执行",
+          "导入就发请求",
+          "导入时写文件",
+          "模块顶层执行",
+          "导入时连接数据库",
+          "top-level side effect",
+          "一导入就跑"
         ],
         "preflight_zh": [
           "列出模块导入阶段可能触发的 I/O、注册、线程和环境读取。",
@@ -4230,7 +4467,14 @@
           "import *",
           "__all__",
           "公共导出",
-          "模块 API"
+          "模块 API",
+          "import 星号",
+          "星号导入",
+          "导入了啥不清楚",
+          "wildcard import",
+          "名字被覆盖导入",
+          "导出边界不清",
+          "公共接口导出"
         ],
         "preflight_zh": [
           "确定模块公共导出集合和内部符号边界。",
@@ -4348,7 +4592,13 @@
           "循环导入",
           "circular import",
           "import 循环",
-          "延迟导入"
+          "延迟导入",
+          "互相导入",
+          "模块互相依赖",
+          "循环依赖",
+          "导入死循环",
+          "partially initialized module",
+          "import cycle"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -4449,7 +4699,13 @@
           "关键字参数",
           "keyword-only",
           "可选开关",
-          "timeout_ms"
+          "timeout_ms",
+          "秒还是毫秒",
+          "分还是元",
+          "单位没写清",
+          "参数带单位",
+          "布尔开关参数",
+          "只能关键字传"
         ],
         "preflight_zh": [
           "识别跨模块参数的单位、默认值和可选开关组合。",
@@ -4558,9 +4814,13 @@
           "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数",
           "第1章 命名、布局与格式",
           "布尔命名",
-          "变量命名",
           "is_ 前缀",
-          "命名规范"
+          "布尔值命名",
+          "集合复数命名",
+          "has_ 前缀",
+          "can_ 前缀",
+          "变量名看不懂",
+          "boolean naming"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -4663,7 +4923,13 @@
           "HTTP 写入",
           "timeout",
           "timeouts",
-          "retry"
+          "retry",
+          "接口调用超时",
+          "请求挂住不动",
+          "超时要不要重试",
+          "失败自动重试",
+          "重试会不会重复",
+          "request timed out"
         ],
         "preflight_zh": [
           "确认单次超时、整体预算、重试次数和下游幂等协议。",
@@ -4794,7 +5060,13 @@
           "连接池",
           "httpx Client 复用",
           "session 复用",
-          "http 连接复用"
+          "http 连接复用",
+          "每次新建连接",
+          "反复创建连接",
+          "requests.Session",
+          "connection pool",
+          "max_connections",
+          "客户端复用"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -4901,7 +5173,13 @@
           "精确到分",
           "金额相加",
           "sum of amounts",
-          "money total"
+          "money total",
+          "浮点算钱",
+          "float 算金额",
+          "金额对不上",
+          "账算不平",
+          "一分钱误差",
+          "money rounding"
         ],
         "preflight_zh": [
           "确认金额单位、精度、舍入模式、税率范围和溢出边界。",
@@ -5021,7 +5299,13 @@
           "嵌套可变状态",
           "对象隔离",
           "copy.deepcopy",
-          "复制对象"
+          "复制对象",
+          "副本影响原对象",
+          "拷贝互相影响",
+          "嵌套字典复制",
+          "copy.copy",
+          "shallow copy",
+          "deep copy"
         ],
         "preflight_zh": [
           "画出对象中需要共享和需要隔离的引用层级。",
@@ -5183,7 +5467,13 @@
           "omitted vs null",
           "missing vs null",
           "PATCH null",
-          "清空字段"
+          "清空字段",
+          "真值判断",
+          "falsy 值",
+          "None 还是 0",
+          "传 0 被忽略",
+          "空字符串算空",
+          "or 默认值"
         ],
         "preflight_zh": [
           "区分 None、0、False、空字符串和空容器在业务中的不同含义。",
@@ -5306,7 +5596,13 @@
           "__eq__ __hash__",
           "哈希一致",
           "frozen dataclass",
-          "对象相等"
+          "对象相等",
+          "unhashable type",
+          "放进 set 去重",
+          "用作字典键",
+          "哈希值变了",
+          "set 里找不到",
+          "eq hash 一致"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -5400,10 +5696,14 @@
           "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化",
           "第22章 数据工程、性能与内存",
           "性能优化",
-          "profile",
           "热点",
           "cProfile",
-          "先测量"
+          "先测量",
+          "哪里最耗时",
+          "性能瓶颈",
+          "先测再优化",
+          "profiling",
+          "耗时分析"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -5500,7 +5800,13 @@
           "executemany",
           "连接复用",
           "往返次数",
-          "bulk"
+          "bulk",
+          "逐条插入太慢",
+          "循环里查数据库",
+          "逐条调用接口",
+          "批量插入",
+          "批量写入",
+          "batch insert"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -5598,7 +5904,13 @@
           "requires-python",
           "虚拟环境",
           "传递依赖",
-          "公共库依赖"
+          "公共库依赖",
+          "锁文件",
+          "poetry.lock",
+          "环境复现不了",
+          "换机器装不上",
+          "lockfile",
+          "依赖版本固定"
         ],
         "preflight_zh": [
           "识别应用、验证工程或公共库形态，确认最低 Python 和锁文件。",
@@ -5721,7 +6033,13 @@
           "依赖最小化",
           "可选依赖",
           "extras",
-          "第三方库选型"
+          "第三方库选型",
+          "标准库能不能做",
+          "引入第三方库",
+          "少装一个包",
+          "依赖太重",
+          "optional dependency",
+          "新增一个依赖"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -5768,7 +6086,7 @@
       "sources": [
         {
           "title": "Python Packaging User Guide — dependency specifiers",
-          "kind": "python-stdlib-docs",
+          "kind": "tool-docs",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://packaging.python.org/en/latest/specifications/dependency-specifiers/"
@@ -5819,7 +6137,13 @@
           "连接池",
           "文件句柄",
           "借入资源",
-          "资源所有权"
+          "资源所有权",
+          "文件没关",
+          "连接没关",
+          "资源泄漏",
+          "谁负责关闭",
+          "context manager",
+          "异常时关闭资源"
         ],
         "preflight_zh": [
           "标记每个文件、连接、流、锁和任务的创建者、借用者与释放者。",
@@ -5921,7 +6245,13 @@
           "脱敏日志",
           "from None",
           "硬编码密码",
-          "配置校验"
+          "配置校验",
+          "密钥写死在代码",
+          "密码写在代码里",
+          "启动时校验配置",
+          "环境变量没配",
+          "hardcoded secret",
+          "密钥打进日志"
         ],
         "preflight_zh": [
           "列出敏感配置来源、类型、必填项、范围和日志边界。",
@@ -6034,7 +6364,13 @@
           "拼接 SQL",
           "sql injection",
           "parameterized query",
-          "execute 拼接"
+          "execute 拼接",
+          "SQL 拼接",
+          "拼 SQL 语句",
+          "f-string 拼 SQL",
+          "字符串拼查询",
+          "占位符查询",
+          "绑定参数查询"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6131,7 +6467,13 @@
           "shell=True",
           "subprocess 安全",
           "command injection",
-          "拼命令"
+          "拼命令",
+          "shell 注入",
+          "os.system 调用",
+          "命令行注入",
+          "参数列表调用",
+          "shell injection",
+          "拼接 shell 命令"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6228,7 +6570,13 @@
           "pickle 安全",
           "yaml.load",
           "unsafe deserialization",
-          "不安全加载"
+          "不安全加载",
+          "pickle.loads",
+          "yaml.safe_load",
+          "恶意 pickle 文件",
+          "加载不可信数据",
+          "pickle 加载数据",
+          "不可信数据加载"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6325,7 +6673,13 @@
           "path traversal",
           "目录穿越",
           "../ 校验",
-          "路径校验"
+          "路径校验",
+          "跳出允许目录",
+          "路径逃逸",
+          "directory traversal",
+          "任意文件读取",
+          "用户传文件名",
+          "文件名带 ../"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6384,9 +6738,9 @@
       "source_path": "handbook/rules/PY-SEC-006.md",
       "title_zh": "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
       "title_en": "Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time",
-      "level": "recommended",
-      "level_zh": "推荐",
-      "level_en": "Recommended",
+      "level": "mandatory",
+      "level_zh": "强制",
+      "level_en": "Mandatory",
       "chapter": {
         "number": 20,
         "title_zh": "第20章 安全编码及配置管理",
@@ -6413,7 +6767,7 @@
         ]
       },
       "agent": {
-        "priority": 2,
+        "priority": 1,
         "trigger_terms": [
           "PY-SEC-006",
           "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
@@ -6423,7 +6777,13 @@
           "token 生成",
           "secrets 模块",
           "恒定时间比较",
-          "password hashing"
+          "password hashing",
+          "密码怎么存",
+          "密码明文存储",
+          "bcrypt 哈希",
+          "argon2 哈希",
+          "compare_digest",
+          "随机令牌生成"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6541,7 +6901,13 @@
           "单调时钟",
           "monotonic",
           "超时预算",
-          "datetime.now"
+          "datetime.now",
+          "时间差八小时",
+          "naive datetime",
+          "aware datetime",
+          "墙上时钟",
+          "测耗时用什么时钟",
+          "时间偏移了几小时"
         ],
         "preflight_zh": [
           "区分事件时间、展示时间和耗时预算，确认时区与精度合同。",
@@ -6671,7 +7037,12 @@
           "时区转换",
           "zoneinfo",
           "UTC 存储",
-          "本地时间"
+          "转成本地时区",
+          "显示时转时区",
+          "入库存 UTC",
+          "astimezone 转换",
+          "北京时间转换",
+          "内部统一 UTC"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6770,7 +7141,13 @@
           "测试统计",
           "静默筛选",
           "pytest 退出码",
-          "只读验收"
+          "只读验收",
+          "测试到底跑没跑",
+          "只收集没执行",
+          "测试假通过",
+          "pytest 没跑到",
+          "测试数量对不上",
+          "CI 假绿"
         ],
         "preflight_zh": [
           "确认测试入口、配置、过滤器、插件和报告目录均在授权范围内。",
@@ -6885,7 +7262,13 @@
           "测试独立",
           "fixture scope",
           "测试顺序依赖",
-          "flaky test"
+          "flaky test",
+          "单独跑过一起挂",
+          "测试互相影响",
+          "换顺序就挂",
+          "时好时坏的测试",
+          "测试共享状态",
+          "test isolation"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -6932,7 +7315,7 @@
       "sources": [
         {
           "title": "pytest documentation — fixtures",
-          "kind": "python-stdlib-docs",
+          "kind": "tool-docs",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://docs.pytest.org/en/stable/how-to/fixtures.html"
@@ -6981,7 +7364,13 @@
           "参数化测试",
           "边界测试",
           "parametrize",
-          "异常路径测试"
+          "异常路径测试",
+          "边界值测试",
+          "空值和极值",
+          "非法输入测试",
+          "测边界情况",
+          "edge case 测试",
+          "异常情况覆盖"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -7028,7 +7417,7 @@
       "sources": [
         {
           "title": "pytest documentation — parametrize",
-          "kind": "python-stdlib-docs",
+          "kind": "tool-docs",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://docs.pytest.org/en/stable/how-to/parametrize.html"
@@ -7077,7 +7466,13 @@
           "mock 边界",
           "测试替身",
           "mock 过度",
-          "fake 对象"
+          "fake 对象",
+          "mock 掉数据库",
+          "全都 mock 了",
+          "打桩测试",
+          "mock 外部接口",
+          "过度 mock",
+          "替身对象测试"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -7124,7 +7519,7 @@
       "sources": [
         {
           "title": "pytest documentation — monkeypatch",
-          "kind": "python-stdlib-docs",
+          "kind": "tool-docs",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
@@ -7196,7 +7591,13 @@
           "mypy",
           "类型契约",
           "arg-type",
-          "调用签名"
+          "调用签名",
+          "类型对不上",
+          "传参类型不对",
+          "pyright 报错",
+          "类型检查不过",
+          "type error",
+          "参数传错类型"
         ],
         "preflight_zh": [
           "确认声明类型、调用方实际值和项目静态目标版本。",
@@ -7349,7 +7750,13 @@
           "Any 扩散",
           "TypedDict 校验",
           "运行时类型校验",
-          "cast"
+          "cast",
+          "到处都是 Any",
+          "Any 满天飞",
+          "外部数据没类型",
+          "isinstance 收窄",
+          "类型收窄",
+          "未知结构数据"
         ],
         "preflight_zh": [
           "标记外部不可信载荷进入核心逻辑的第一处边界。",
@@ -7453,7 +7860,13 @@
           "Literal 类型",
           "NewType",
           "Final 常量",
-          "类型别名"
+          "类型别名",
+          "字面量类型",
+          "只能取几个值",
+          "强类型 ID",
+          "用户 ID 类型",
+          "Literal 取值",
+          "Final 不可变"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -7500,7 +7913,7 @@
       "sources": [
         {
           "title": "Python Typing Specification",
-          "kind": "python-stdlib-docs",
+          "kind": "typing-spec",
           "verified_date": "2026-12-27",
           "note_zh": "核验本规则所依据的标准库行为与安全边界。",
           "url": "https://typing.python.org/en/latest/spec/"
@@ -7556,7 +7969,11 @@
           "字段范围",
           "未知字段",
           "边界校验",
-          "外部载荷"
+          "外部载荷",
+          "校验请求参数",
+          "validate input",
+          "入参校验",
+          "外部数据校验"
         ],
         "preflight_zh": [
           "写出输入字段、类型、范围、编码、重复项和未知字段策略。",
@@ -7734,7 +8151,13 @@
           "校验聚合",
           "错误聚合",
           "批量校验",
-          "fail fast 校验"
+          "fail fast 校验",
+          "一次报全部错误",
+          "错误一起报出来",
+          "全部错误汇总",
+          "collect all errors",
+          "校验错误汇总",
+          "快速失败校验"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -7836,7 +8259,13 @@
           "ETag",
           "幂等键冲突",
           "分页上限",
-          "Web 路由"
+          "Web 路由",
+          "请求响应模型分开",
+          "乐观锁冲突",
+          "版本冲突返回",
+          "条件请求更新",
+          "前置条件失败",
+          "request response model"
         ],
         "preflight_zh": [
           "区分请求、响应、持久化模型和认证授权边界。",
@@ -7906,7 +8335,7 @@
     {
       "id": "PY-WEB-002",
       "source_path": "handbook/rules/PY-WEB-002.md",
-      "title_zh": "列表接口必须分页并设上限，游标分页优于深偏移",
+      "title_zh": "列表接口应分页并设上限，游标分页优于深偏移",
       "title_en": "List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets",
       "level": "recommended",
       "level_zh": "推荐",
@@ -7940,13 +8369,19 @@
         "priority": 2,
         "trigger_terms": [
           "PY-WEB-002",
-          "列表接口必须分页并设上限，游标分页优于深偏移",
+          "列表接口应分页并设上限，游标分页优于深偏移",
           "第21章 Web API 与框架实践",
           "分页",
           "游标分页",
           "page size",
           "pagination",
-          "列表接口上限"
+          "列表接口上限",
+          "列表返回太多",
+          "翻页查询",
+          "每页多少条",
+          "翻到后面很慢",
+          "limit offset",
+          "游标翻页"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -8043,7 +8478,13 @@
           "错误码",
           "error response",
           "接口报错格式",
-          "500 泄露"
+          "500 泄露",
+          "堆栈返回给前端",
+          "错误信息格式",
+          "统一错误格式",
+          "状态码怎么选",
+          "报错泄露内部",
+          "接口错误格式"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",
@@ -8140,7 +8581,13 @@
           "API 兼容",
           "字段废弃",
           "api versioning",
-          "破坏性变更"
+          "破坏性变更",
+          "接口改了老客户端",
+          "删字段会不会挂",
+          "向后兼容接口",
+          "老版本客户端",
+          "加字段兼容",
+          "breaking change"
         ],
         "preflight_zh": [
           "确认任务是否落入本规则适用范围与例外。",

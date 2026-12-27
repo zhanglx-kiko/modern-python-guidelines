@@ -1,10 +1,10 @@
-# PY-WEB-002 列表接口必须分页并设上限，游标分页优于深偏移
+# PY-WEB-002 列表接口应分页并设上限，游标分页优于深偏移
 
 ## 规则元数据
 
 ```toml
 id = "PY-WEB-002"
-title_zh = "列表接口必须分页并设上限，游标分页优于深偏移"
+title_zh = "列表接口应分页并设上限，游标分页优于深偏移"
 title_en = "List Endpoints Must Paginate with Caps; Prefer Cursor Pagination over Deep Offsets"
 level = "recommended"
 level_zh = "推荐"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 2
-trigger_terms = ["PY-WEB-002", "列表接口必须分页并设上限，游标分页优于深偏移", "第21章 Web API 与框架实践", "分页", "游标分页", "page size", "pagination", "列表接口上限"]
+trigger_terms = ["PY-WEB-002", "列表接口应分页并设上限，游标分页优于深偏移", "第21章 Web API 与框架实践", "分页", "游标分页", "page size", "pagination", "列表接口上限", "列表返回太多", "翻页查询", "每页多少条", "翻到后面很慢", "limit offset", "游标翻页"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -65,9 +65,9 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 ## 规则正文
 
-**【推荐】** 列表接口必须分页并设上限，游标分页优于深偏移。
+**【推荐】** 列表接口应分页并设上限，游标分页优于深偏移。
 
-1. 列表接口服务端强制分页上限，客户端传再大也截断到上限；禁止无界返回全表。
+1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。
 2. 数据量大或边写边读时用游标（keyset）分页，排序键须唯一稳定（如 `(created_at, id)`）；偏移分页只适合小数据与需要跳页的后台。
 3. 响应带下一页游标/是否有更多，不必为每页算全表总数；确需总数时单独评估成本。
 
@@ -100,12 +100,14 @@ def paginate_unsafe(items: list[int], *, limit: int) -> list[int]:
 <!-- sync-code: examples/patterns/extended_rules.py#paginate -->
 ```python
 def paginate(
-    items: list[int], *, cursor: int, limit: int
-) -> tuple[list[int], int | None]:
-    """Cursor-paginate with a server-side cap. Ref: PY-WEB-002."""
+    items: list[tuple[str, int]], *, cursor: tuple[str, int] | None, limit: int
+) -> tuple[list[tuple[str, int]], tuple[str, int] | None]:
+    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002."""
     capped = max(1, min(limit, 100))
-    page = items[cursor : cursor + capped]
-    nxt = cursor + capped if cursor + capped < len(items) else None
+    ordered = sorted(items)
+    rest = [row for row in ordered if cursor is None or row > cursor]
+    page = rest[:capped]
+    nxt = page[-1] if len(rest) > capped else None
     return page, nxt
 ```
 

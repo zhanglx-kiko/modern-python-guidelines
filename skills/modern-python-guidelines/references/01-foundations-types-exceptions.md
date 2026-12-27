@@ -396,7 +396,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#iter_lines_closing` — Compliant implementation; see the compliant example.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#iter_lines_eager_unsafe` — Counterexample; see the violation example.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#iter_lines_unclosed_unsafe` — Counterexample; see the violation example.
 - Test: `tests/test_extended_rules.py#test_py_itr_002_generator_closing`
 
 ### PY-FUN-001: 避免默认参数导致意外共享可变状态

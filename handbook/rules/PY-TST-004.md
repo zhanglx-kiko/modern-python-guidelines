@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "pytest documentation — monkeypatch"
 url = "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
-kind = "python-stdlib-docs"
+kind = "tool-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TST-004", "替身只应替换外部边界，核心逻辑用真实对象验证", "第19章 测试与工程质量门禁", "mock 边界", "测试替身", "mock 过度", "fake 对象"]
+trigger_terms = ["PY-TST-004", "替身只应替换外部边界，核心逻辑用真实对象验证", "第19章 测试与工程质量门禁", "mock 边界", "测试替身", "mock 过度", "fake 对象", "mock 掉数据库", "全都 mock 了", "打桩测试", "mock 外部接口", "过度 mock", "替身对象测试"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -135,4 +135,4 @@ class FakeClock:
 
 ## 权威来源
 
-- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)（`tool-docs`，核验日期：`2026-12-27`）

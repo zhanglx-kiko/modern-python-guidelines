@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import pickle
 import queue
 import sqlite3
 import time
-from collections.abc import Awaitable, Iterable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Generator, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -123,12 +121,12 @@ def parse_positive_int_unsafe(raw: str) -> int:
 
 
 def sum_squares_slow_unsafe(n: int) -> int:
-    """Counterexample for PY-PER-001: unmeasured quadratic-feeling loop."""
+    """Counterexample for PY-PER-001: quadratic loop nobody measured."""
     total = 0
     for i in range(n):
-        for _ in range(1):
+        for _ in range(n):
             total += i * i
-    return total
+    return total // max(n, 1)
 
 
 def insert_users_one_by_one_unsafe(
@@ -146,21 +144,37 @@ def checkout_flag_unsafe(*, not_disabled: bool, items: int) -> bool:
 
 def status_label_with_local_import_unsafe(status: str) -> str:
     """Counterexample for PY-MOD-003: local import hides a cycle."""
+    # The import lives inside the function only to dodge a circular import
+    # between this module and the label table module; the cycle is still
+    # there, just harder to see and paid for on every call.
+    from json import dumps
 
-    return json.dumps({"status": status}, ensure_ascii=False)
+    return dumps({"status": status}, ensure_ascii=False)
 
 
-@dataclass
 class MoneyKeyUnsafe:
-    """Counterexample for PY-OBJ-003: mutable yet hashable by identity mix."""
+    """Counterexample for PY-OBJ-003: hash follows a mutable field."""
 
-    currency: str
-    cents: int
+    def __init__(self, currency: str, cents: int) -> None:
+        self.currency = currency
+        self.cents = cents
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, MoneyKeyUnsafe) and (self.currency, self.cents) == (
+            other.currency,
+            other.cents,
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.currency, self.cents))
 
 
-def iter_lines_eager_unsafe(lines: Iterable[str]) -> list[str]:
-    """Counterexample for PY-ITR-002: materializes everything up front."""
-    return [line.strip() for line in lines if line.strip()]
+def iter_lines_unclosed_unsafe(lines: Iterable[str]) -> Generator[str, None, None]:
+    """Counterexample for PY-ITR-002: inner generator never closed on break."""
+    for line in lines:
+        stripped = line.strip()
+        if stripped:
+            yield stripped
 
 
 def discount_with_clock_unsafe(total_cents: int) -> int:
@@ -214,9 +228,9 @@ async def fetch_no_deadline_unsafe(coro: Awaitable[int]) -> int:
     return await coro
 
 
-def pool_config_unbounded_unsafe() -> dict[str, int]:
-    """Counterexample for PY-NET-002: no pool bound configured."""
-    return {"max_connections": 0}
+def pool_config_unbounded_unsafe() -> dict[str, int | None]:
+    """Counterexample for PY-NET-002: pool bound left unset (unbounded)."""
+    return {"max_connections": None}  # None = no bound in httpx-style limits
 
 
 def optional_feature_hint_unsafe(module_name: str) -> str:

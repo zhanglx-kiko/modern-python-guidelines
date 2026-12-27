@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "第22章 数据工程、性能与内存", "性能优化", "profile", "热点", "cProfile", "先测量"]
+trigger_terms = ["PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "第22章 数据工程、性能与内存", "性能优化", "热点", "cProfile", "先测量", "哪里最耗时", "性能瓶颈", "先测再优化", "profiling", "耗时分析"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -87,12 +87,12 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 <!-- sync-code: fixtures/counterexamples/extended_rules.py#sum_squares_slow_unsafe -->
 ```python
 def sum_squares_slow_unsafe(n: int) -> int:
-    """Counterexample for PY-PER-001: unmeasured quadratic-feeling loop."""
+    """Counterexample for PY-PER-001: quadratic loop nobody measured."""
     total = 0
     for i in range(n):
-        for _ in range(1):
+        for _ in range(n):
             total += i * i
-    return total
+    return total // max(n, 1)
 ```
 
 ---

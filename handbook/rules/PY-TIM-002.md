@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TIM-002", "时区转换只在系统边界做，内部统一 UTC 存储与计算", "第12章 时间、数值与精度", "时区转换", "zoneinfo", "UTC 存储", "本地时间"]
+trigger_terms = ["PY-TIM-002", "时区转换只在系统边界做，内部统一 UTC 存储与计算", "第12章 时间、数值与精度", "时区转换", "zoneinfo", "UTC 存储", "转成本地时区", "显示时转时区", "入库存 UTC", "astimezone 转换", "北京时间转换", "内部统一 UTC"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -101,6 +101,8 @@ def to_local_date_unsafe(moment_utc: datetime) -> str:
 ```python
 def to_shanghai_date(moment_utc: datetime) -> str:
     """Convert at the display boundary with zoneinfo. Ref: PY-TIM-002."""
+    if moment_utc.tzinfo is None:
+        raise ValueError("moment_utc must be timezone-aware")
     local = moment_utc.astimezone(ZoneInfo("Asia/Shanghai"))
     return local.date().isoformat()
 ```

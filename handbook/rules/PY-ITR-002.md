@@ -37,7 +37,7 @@ description_en = "Compliant implementation; see the compliant example."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
-symbol = "iter_lines_eager_unsafe"
+symbol = "iter_lines_unclosed_unsafe"
 description_zh = "对照反例，见违规反例。"
 description_en = "Counterexample; see the violation example."
 
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-ITR-002", "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期", "第4章 集合、迭代器与生成器", "生成器关闭", "closing", "迭代器资源", "generator close"]
+trigger_terms = ["PY-ITR-002", "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期", "第4章 集合、迭代器与生成器", "生成器关闭", "closing", "迭代器资源", "generator close", "生成器没关闭", "GeneratorExit", "yield 后清理", "关闭迭代器", "generator cleanup", "关闭生成器"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -82,13 +82,16 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 ## 违规反例
 
-对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `iter_lines_eager_unsafe`）。
+对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `iter_lines_unclosed_unsafe`）。
 
-<!-- sync-code: fixtures/counterexamples/extended_rules.py#iter_lines_eager_unsafe -->
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#iter_lines_unclosed_unsafe -->
 ```python
-def iter_lines_eager_unsafe(lines: Iterable[str]) -> list[str]:
-    """Counterexample for PY-ITR-002: materializes everything up front."""
-    return [line.strip() for line in lines if line.strip()]
+def iter_lines_unclosed_unsafe(lines: Iterable[str]) -> Generator[str, None, None]:
+    """Counterexample for PY-ITR-002: inner generator never closed on break."""
+    for line in lines:
+        stripped = line.strip()
+        if stripped:
+            yield stripped
 ```
 
 ---
@@ -100,11 +103,17 @@ def iter_lines_eager_unsafe(lines: Iterable[str]) -> list[str]:
 <!-- sync-code: examples/patterns/extended_rules.py#iter_lines_closing -->
 ```python
 def iter_lines_closing(lines: Iterable[str]) -> Generator[str, None, None]:
-    """Yield stripped non-empty lines. Ref: PY-ITR-002."""
-    for line in lines:
-        stripped = line.strip()
-        if stripped:
-            yield stripped
+    """Yield stripped non-empty lines; closing propagates inward. Ref: PY-ITR-002."""
+    iterator = iter(lines)
+    try:
+        for line in iterator:
+            stripped = line.strip()
+            if stripped:
+                yield stripped
+    finally:
+        close = getattr(iterator, "close", None)
+        if callable(close):
+            close()
 ```
 
 ---

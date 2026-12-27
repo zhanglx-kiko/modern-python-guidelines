@@ -59,6 +59,11 @@ _ROUTE_CASES = (
                 "PY-TST-001",
                 "PY-VAL-001",
                 "PY-WEB-001",
+                "PY-SEC-002",
+                "PY-LOG-002",
+                "PY-WEB-002",
+                "PY-WEB-003",
+                "PY-WEB-004",
             }
         ),
     ),
@@ -78,6 +83,9 @@ _ROUTE_CASES = (
                 "PY-SEC-001",
                 "PY-TST-001",
                 "PY-VAL-001",
+                "PY-DBT-003",
+                "PY-DBT-005",
+                "PY-FIO-002",
             }
         ),
     ),
@@ -97,6 +105,8 @@ _ROUTE_CASES = (
                 "PY-TYP-001",
                 "PY-TYP-002",
                 "PY-VAL-001",
+                "PY-PKG-002",
+                "PY-TYP-003",
             }
         ),
     ),
@@ -115,6 +125,9 @@ _ROUTE_CASES = (
                 "PY-TYP-002",
                 "PY-VAL-001",
                 "PY-WEB-001",
+                "PY-ASY-003",
+                "PY-LLM-002",
+                "PY-LOG-002",
             }
         ),
     ),
@@ -156,6 +169,9 @@ _ROUTE_CASES = (
                 "PY-SEC-001",
                 "PY-TST-001",
                 "PY-VAL-001",
+                "PY-CLI-001",
+                "PY-CLI-002",
+                "PY-LOG-001",
             }
         ),
     ),

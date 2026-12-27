@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-LOG-001", "日志应带结构化上下文与关联 ID，消息模板与参数分离", "第10章 日志、上下文与资源生命周期", "结构化日志", "日志上下文", "关联 ID", "logging extra"]
+trigger_terms = ["PY-LOG-001", "日志应带结构化上下文与关联 ID，消息模板与参数分离", "第10章 日志、上下文与资源生命周期", "结构化日志", "日志上下文", "关联 ID", "logging extra", "日志没上下文", "日志查不到是哪次请求", "request_id 日志", "trace_id 日志", "structured logging", "logger.bind", "日志拼字符串"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -68,7 +68,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 **【推荐】** 日志应带结构化上下文与关联 ID，消息模板与参数分离。
 
 1. 日志调用传模板与参数（`logger.info("order %s done", oid)`）或结构化字段，禁止先用 f-string 拼好整串再记录——级别关闭时也白拼，且破坏聚合检索。
-2. 请求/任务级关联 ID、用户/租户标识等上下文通过 `LoggerAdapter`、`extra` 或 `contextvars` 统一注入，不靠每条日志手写前缀。
+2. 请求/任务级关联 ID、用户/租户标识等上下文通过 `LoggerAdapter` 或 `extra` 注入；用 `contextvars` 存上下文时须配 `logging.Filter` 把值写进日志记录，它本身不会自动注入，不靠每条日志手写前缀。
 3. 字段名在全项目保持稳定词表（如 `order_id`、`duration_ms`），同一概念不换名，方便检索与告警。
 
 ---
@@ -101,7 +101,10 @@ def log_order_done_unsafe(logger: logging.Logger, order_id: str) -> None:
 ```python
 def log_order_done(logger: logging.Logger, order_id: str, duration_ms: int) -> None:
     """Log with template + structured fields. Ref: PY-LOG-001."""
-    logger.info("order completed order_id=%s duration_ms=%d", order_id, duration_ms)
+    logger.info(
+        "order completed",
+        extra={"order_id": order_id, "duration_ms": duration_ms},
+    )
 ```
 
 ---

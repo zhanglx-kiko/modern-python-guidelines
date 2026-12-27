@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 2
-trigger_terms = ["PY-NET-002", "HTTP 客户端应复用会话与连接池并显式配置池上限", "第15章 网络请求与外部调用", "连接池", "httpx Client 复用", "session 复用", "http 连接复用"]
+trigger_terms = ["PY-NET-002", "HTTP 客户端应复用会话与连接池并显式配置池上限", "第15章 网络请求与外部调用", "连接池", "httpx Client 复用", "session 复用", "http 连接复用", "每次新建连接", "反复创建连接", "requests.Session", "connection pool", "max_connections", "客户端复用"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -67,7 +67,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 **【推荐】** HTTP 客户端应复用会话与连接池并显式配置池上限。
 
-1. HTTP 客户端/会话按服务单例复用，连接池、TLS 会话、DNS 缓存都靠复用摊薄成本；禁止每请求新建客户端。
+1. HTTP 客户端/会话按服务单例复用，连接池与 TLS 会话靠复用摊薄成本，复用也避免反复做 DNS 解析（主流客户端本身不缓存 DNS）；禁止每请求新建客户端。
 2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。
 3. 客户端生命周期与应用一致，关停时显式关闭释放连接。
 
@@ -86,9 +86,9 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 <!-- sync-code: fixtures/counterexamples/extended_rules.py#pool_config_unbounded_unsafe -->
 ```python
-def pool_config_unbounded_unsafe() -> dict[str, int]:
-    """Counterexample for PY-NET-002: no pool bound configured."""
-    return {"max_connections": 0}
+def pool_config_unbounded_unsafe() -> dict[str, int | None]:
+    """Counterexample for PY-NET-002: pool bound left unset (unbounded)."""
+    return {"max_connections": None}  # None = no bound in httpx-style limits
 ```
 
 ---
@@ -103,6 +103,8 @@ class ClientPoolConfig:
     """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
 
     def __init__(self, max_connections: int = 50) -> None:
+        if max_connections <= 0:
+            raise ValueError("max_connections must be a positive explicit bound")
         self.max_connections = max_connections
 ```
 

@@ -1,10 +1,10 @@
-# PY-CON-002 生产者消费者队列必须有界，满时背压而非无限堆积
+# PY-CON-002 生产者消费者队列应有界，满时背压而非无限堆积
 
 ## 规则元数据
 
 ```toml
 id = "PY-CON-002"
-title_zh = "生产者消费者队列必须有界，满时背压而非无限堆积"
+title_zh = "生产者消费者队列应有界，满时背压而非无限堆积"
 title_en = "Producer-Consumer Queues Must Be Bounded with Backpressure"
 level = "recommended"
 level_zh = "推荐"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-CON-002", "生产者消费者队列必须有界，满时背压而非无限堆积", "第13章 线程、进程与共享状态", "有界队列", "背压", "queue maxsize", "backpressure"]
+trigger_terms = ["PY-CON-002", "生产者消费者队列应有界，满时背压而非无限堆积", "第13章 线程、进程与共享状态", "有界队列", "背压", "queue maxsize", "backpressure", "生产者消费者", "队列无限堆积", "生产快消费慢", "队列越堆越多", "bounded queue", "队列爆内存", "消费跟不上生产"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -65,7 +65,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 ## 规则正文
 
-**【推荐】** 生产者消费者队列必须有界，满时背压而非无限堆积。
+**【推荐】** 生产者消费者队列应有界，满时背压而非无限堆积。
 
 1. 线程/任务间队列设 `maxsize` 上限；满时生产者阻塞、降级或丢弃低优先级任务，策略写明，不无限堆积吃内存。
 2. 队列深度纳入监控：持续打满说明消费端跟不上，是扩容或限流信号。
@@ -101,6 +101,8 @@ def make_unbounded_queue_unsafe() -> queue.Queue[int]:
 ```python
 def make_bounded_queue(maxsize: int = 100) -> queue.Queue[int]:
     """Bounded queue: producers feel backpressure. Ref: PY-CON-002."""
+    if maxsize <= 0:
+        raise ValueError("maxsize must be positive; 0 would mean unbounded")
     return queue.Queue(maxsize=maxsize)
 ```
 

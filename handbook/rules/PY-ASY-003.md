@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-ASY-003", "异步超时应用 asyncio.timeout 并区分超时与外部取消", "第14章 异步编程与结构化并发", "asyncio.timeout", "异步超时", "wait_for", "超时取消区分"]
+trigger_terms = ["PY-ASY-003", "异步超时应用 asyncio.timeout 并区分超时与外部取消", "第14章 异步编程与结构化并发", "asyncio.timeout", "异步超时", "wait_for", "超时取消区分", "超时还是被取消", "超时别当取消", "asyncio.TimeoutError", "超时异常分不清", "timed out or cancelled", "区分超时和取消"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -69,7 +69,7 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 
 1. 异步操作设期限用 `async with asyncio.timeout(...)`（3.11+），不用手写竞速任务拼超时。
 2. 捕获时区分：`TimeoutError` 是自己设的期限到了；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
-3. 超时预算逐层递减：外层期限大于内层之和留余量，不让内层先把外层耗光。
+3. 超时预算逐层递减：外层期限要留足内层预算：串行内层按耗时求和，并行子任务按最慢的一个算留余量，不让内层先把外层耗光。
 
 ---
 
@@ -109,7 +109,7 @@ async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
 
 ## 适用边界与例外
 
-1. 3.11 以下环境用 `wait_for` 并注意其取消语义差异。
+1. 低于 3.11 的环境不在本条作用域内；确需 `wait_for` 时另行核对取消语义差异。
 2. 无期限的长连接靠心跳与空闲超时管理，不套总期限。
 
 ---

@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "本手册基于工程风险与可维护性作出的约定，样板见合规正例。"
 [agent]
 priority = 2
-trigger_terms = ["PY-LLM-002", "提示词与模型配置应版本化管理，变更须跑固定评测集", "第23章 AI 应用工程实践", "提示词版本", "prompt 版本管理", "模型评测集", "prompt evaluation"]
+trigger_terms = ["PY-LLM-002", "提示词与模型配置应版本化管理，变更须跑固定评测集", "第23章 AI 应用工程实践", "提示词版本", "prompt 版本管理", "模型评测集", "prompt evaluation", "提示词改版", "改提示词没跑评测", "提示词回归测试", "模型配置版本化", "固定评测集", "eval dataset"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -105,6 +105,7 @@ class PromptVersion:
 
     name: str
     version: int
+    prompt: str
     model: str
     temperature: float
 ```

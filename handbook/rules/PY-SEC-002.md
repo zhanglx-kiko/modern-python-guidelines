@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-002", "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本", "第20章 安全编码及配置管理", "SQL 注入", "参数化查询", "拼接 SQL", "sql injection", "parameterized query", "execute 拼接"]
+trigger_terms = ["PY-SEC-002", "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本", "第20章 安全编码及配置管理", "SQL 注入", "参数化查询", "拼接 SQL", "sql injection", "parameterized query", "execute 拼接", "SQL 拼接", "拼 SQL 语句", "f-string 拼 SQL", "字符串拼查询", "占位符查询", "绑定参数查询"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

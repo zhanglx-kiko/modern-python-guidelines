@@ -68,7 +68,7 @@ verified_date = "2026-12-16"
 note_zh = "凌霄版参考指南：按实际职责选用 Python 原生数据模型，拒绝机械照搬 Java 多层接口与实现后缀。"
 [agent]
 priority = 3
-trigger_terms = ["PY-CLS-002", "按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`", "第6章 类、数据模型与组合设计", "dataclass", "NamedTuple", "TypedDict", "Protocol 类型", "值语义", "不可变对象"]
+trigger_terms = ["PY-CLS-002", "按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`", "第6章 类、数据模型与组合设计", "dataclass", "NamedTuple", "TypedDict", "Protocol 类型", "值语义", "不可变对象", "数据类怎么选", "具名元组", "类型字典", "frozen=True", "不可变数据类", "value object", "选哪种数据模型"]
 preflight_zh = ["明确对象是值、记录、可变实体还是行为协议。", "核对运行时实例化、序列化和调用方类型需求。"]
 required_evidence_zh = ["验证构造、比较、变更和序列化行为，并运行静态类型检查。", "用调用方对照证明 Protocol 或结构类型的边界实际生效。"]
 stop_conditions_zh = ["类型语义、可变性或运行时构造方式不清时停止抽象替换。", "只凭类型声明而未核对运行时行为时不得宣称兼容。"]

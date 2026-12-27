@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-MOD-003", "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖", "第2章 模块、导入与文档字符串", "循环导入", "circular import", "import 循环", "延迟导入"]
+trigger_terms = ["PY-MOD-003", "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖", "第2章 模块、导入与文档字符串", "循环导入", "circular import", "import 循环", "延迟导入", "互相导入", "模块互相依赖", "循环依赖", "导入死循环", "partially initialized module", "import cycle"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -88,8 +88,12 @@ human_decision_zh = ["需要偏离本规则或改变对外契约时由负责人�
 ```python
 def status_label_with_local_import_unsafe(status: str) -> str:
     """Counterexample for PY-MOD-003: local import hides a cycle."""
+    # The import lives inside the function only to dodge a circular import
+    # between this module and the label table module; the cycle is still
+    # there, just harder to see and paid for on every call.
+    from json import dumps
 
-    return json.dumps({"status": status}, ensure_ascii=False)
+    return dumps({"status": status}, ensure_ascii=False)
 ```
 
 ---

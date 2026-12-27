@@ -83,7 +83,7 @@ verified_date = "2026-12-16"
 note_zh = "核实 Ruff 0.17.7 中 `PLW1514` 候选规则的检测能力。"
 [agent]
 priority = 1
-trigger_terms = ["PY-FIO-001", "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误", "第11章 文件、路径、编码与序列化", "文件编码", "UTF-8", "open(", "subprocess 管道", "解码错误", "errors=\"ignore\""]
+trigger_terms = ["PY-FIO-001", "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误", "第11章 文件、路径、编码与序列化", "文件编码", "UTF-8", "open(", "subprocess 管道", "解码错误", "errors=\"ignore\"", "中文乱码", "encoding=None", "errors='ignore'", "errors='replace'", "UnicodeDecodeError", "打开文件没指定编码", "默认编码不一致"]
 preflight_zh = ["确认输入文件、输出文件和子进程管道的编码协议。", "列出解码失败、非法 Unicode 和跨平台默认编码的预期。"]
 required_evidence_zh = ["运行隔离验证，用 UTF-8 正常文本、非法字节和子进程输出核对失败行为。", "检查所有读写入口的显式 encoding 与 errors 策略。"]
 stop_conditions_zh = ["外部编码协议或错误处理归属不清时停止。", "使用 errors=\"ignore\" 或未核对默认编码时不得宣称数据完整。"]

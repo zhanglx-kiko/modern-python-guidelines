@@ -49,12 +49,12 @@ description_zh = "行为测试覆盖合规路径与反例差异。"
 [[sources]]
 title = "Python Packaging User Guide — dependency specifiers"
 url = "https://packaging.python.org/en/latest/specifications/dependency-specifiers/"
-kind = "python-stdlib-docs"
+kind = "tool-docs"
 verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 3
-trigger_terms = ["PY-PKG-002", "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖", "第18章 环境、包管理与构建发布", "依赖最小化", "可选依赖", "extras", "第三方库选型"]
+trigger_terms = ["PY-PKG-002", "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖", "第18章 环境、包管理与构建发布", "依赖最小化", "可选依赖", "extras", "第三方库选型", "标准库能不能做", "引入第三方库", "少装一个包", "依赖太重", "optional dependency", "新增一个依赖"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]
@@ -127,4 +127,4 @@ def optional_feature_hint(module_name: str) -> str:
 
 ## 权威来源
 
-- [Python Packaging User Guide — dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Packaging User Guide — dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/)（`tool-docs`，核验日期：`2026-12-27`）

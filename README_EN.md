@@ -78,7 +78,7 @@ The table lists formal rules in ID order. Each rule has a single source of truth
 | [PY-LLM-001](./handbook/rules/PY-LLM-001.md) | Mandatory | Ch. 23 | Python 3.11–3.15 | Validate LLM Outputs Deterministically as Untrusted Input with Count Conservation and Human Approval for High-Risk Actions | Behavioral tests + review |
 | [PY-LLM-002](./handbook/rules/PY-LLM-002.md) | Recommended | Ch. 23 | Python 3.11–3.15 | Version Prompts and Model Config; Gate Changes on a Fixed Evaluation Set | Behavioral tests + review |
 | [PY-LOG-001](./handbook/rules/PY-LOG-001.md) | Recommended | Ch. 10 | Python 3.11–3.15 | Log with Structured Context and Correlation IDs; Keep Message Templates Separate from Arguments | Behavioral tests + review |
-| [PY-LOG-002](./handbook/rules/PY-LOG-002.md) | Recommended | Ch. 10 | Python 3.11–3.15 | Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data | Behavioral tests + review |
+| [PY-LOG-002](./handbook/rules/PY-LOG-002.md) | Mandatory | Ch. 10 | Python 3.11–3.15 | Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data | Behavioral tests + review |
 | [PY-LOG-003](./handbook/rules/PY-LOG-003.md) | Reference | Ch. 10 | Python 3.11–3.15 | Choose Log Levels by Actionability: ERROR Requires Action, DEBUG Stays Off by Default | Behavioral tests + review |
 | [PY-MEM-001](./handbook/rules/PY-MEM-001.md) | Reference | Ch. 22 | Python 3.11–3.15 | Distinguish Streaming Reads from Unbounded Result Accumulation and Manage Cache Eviction Lifecycles Explicitly | Behavioral tests + review |
 | [PY-MOD-001](./handbook/rules/PY-MOD-001.md) | Mandatory | Ch. 2 | Python 3.11–3.15 | Avoid Uncontrolled External Side Effects at Module Import Time | Behavioral tests + review |
@@ -102,7 +102,7 @@ The table lists formal rules in ID order. Each rule has a single source of truth
 | [PY-SEC-003](./handbook/rules/PY-SEC-003.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Invoke Subprocesses with Argument Lists and No Shell; Never Build Command Strings from Input | Behavioral tests + review |
 | [PY-SEC-004](./handbook/rules/PY-SEC-004.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Never Deserialize Untrusted Data with pickle or Unsafe YAML Loaders | Behavioral tests + review |
 | [PY-SEC-005](./handbook/rules/PY-SEC-005.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Normalize External Paths and Verify They Stay Under the Allowed Root | Behavioral tests + review |
-| [PY-SEC-006](./handbook/rules/PY-SEC-006.md) | Recommended | Ch. 20 | Python 3.11–3.15 | Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time | Behavioral tests + review |
+| [PY-SEC-006](./handbook/rules/PY-SEC-006.md) | Mandatory | Ch. 20 | Python 3.11–3.15 | Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time | Behavioral tests + review |
 | [PY-TIM-001](./handbook/rules/PY-TIM-001.md) | Mandatory | Ch. 12 | Python 3.11–3.15 | Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts | ruff `DTZ005` (configured) + behavioral tests + review |
 | [PY-TIM-002](./handbook/rules/PY-TIM-002.md) | Reference | Ch. 12 | Python 3.11–3.15 | Convert Time Zones Only at System Boundaries; Store and Compute in UTC Internally | Behavioral tests + review |
 | [PY-TST-001](./handbook/rules/PY-TST-001.md) | Mandatory | Ch. 19 | Python 3.11–3.15 | Require Verified Test Execution Evidence and Config Integrity in Quality Gates; Never Treat Collect-Only as Passing | Behavioral tests + review |

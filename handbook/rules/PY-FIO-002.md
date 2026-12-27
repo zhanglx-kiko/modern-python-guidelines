@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "核验本规则所依据的标准库行为与安全边界。"
 [agent]
 priority = 2
-trigger_terms = ["PY-FIO-002", "文件写入应原子化：写临时文件后 os.replace，防半成品", "第11章 文件、路径、编码与序列化", "原子写", "os.replace", "临时文件写入", "atomic write"]
+trigger_terms = ["PY-FIO-002", "文件写入应原子化：写临时文件后 os.replace，防半成品", "第11章 文件、路径、编码与序列化", "原子写", "os.replace", "临时文件写入", "atomic write", "写文件写一半崩了", "文件写坏了", "半成品文件", "先写临时文件再替换", "write to temp file", "原子替换文件", "断电文件损坏"]
 preflight_zh = ["确认任务是否落入本规则适用范围与例外。", "核对现有实现与契约，再决定改法。"]
 required_evidence_zh = ["运行对应行为测试并核对结果。", "评审时逐项对照规则正文与例外。"]
 stop_conditions_zh = ["适用范围或例外前提不清时停止并请人裁决。"]

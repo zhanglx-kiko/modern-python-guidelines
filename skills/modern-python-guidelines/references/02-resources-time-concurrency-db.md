@@ -13,7 +13,7 @@
 | Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |
 | --- | --- | --- | --- | --- | --- | --- |
 | `PY-LOG-001` | P2 | Recommended (`【推荐】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Use lazy %-style logging arguments and attach request/task correlation fields via LoggerAdapter or extra, not string concatenation. |
-| `PY-LOG-002` | P2 | Recommended (`【推荐】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging. |
+| `PY-LOG-002` | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging. |
 | `PY-LOG-003` | P3 | Reference (`【参考】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Reserve ERROR for failures needing intervention, WARNING for degradation, INFO for lifecycle events, DEBUG for diagnostics. |
 | `PY-RES-001` | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
 | `PY-FIO-001` | P1 | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
@@ -52,7 +52,7 @@
 **【推荐】** 日志应带结构化上下文与关联 ID，消息模板与参数分离。
 
 1. 日志调用传模板与参数（`logger.info("order %s done", oid)`）或结构化字段，禁止先用 f-string 拼好整串再记录——级别关闭时也白拼，且破坏聚合检索。
-2. 请求/任务级关联 ID、用户/租户标识等上下文通过 `LoggerAdapter`、`extra` 或 `contextvars` 统一注入，不靠每条日志手写前缀。
+2. 请求/任务级关联 ID、用户/租户标识等上下文通过 `LoggerAdapter` 或 `extra` 注入；用 `contextvars` 存上下文时须配 `logging.Filter` 把值写进日志记录，它本身不会自动注入，不靠每条日志手写前缀。
 3. 字段名在全项目保持稳定词表（如 `order_id`、`duration_ms`），同一概念不换名，方便检索与告警。
 
 **适用边界与例外**
@@ -74,17 +74,17 @@
 ### PY-LOG-002: 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志
 
 - **English Title**: Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
-- **Level**: Recommended (`【推荐】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
+- **Level**: Mandatory (`【强制】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用工程场景，例外见适用边界与例外。
 - **Coverage**: `manual` | **Human Review Required**: `True`
-- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Use logger.exception at handling boundaries; redact tokens, passwords and personal data before logging.
 
 
 **正式条款** (`handbook/rules/PY-LOG-002.md`)
 
-**【推荐】** 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志。
+**【强制】** 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志。
 
 1. 在真正处理/吞掉异常的边界用 `logger.exception(...)` 或 `exc_info=True` 保留堆栈，只记 `str(exc)` 会丢掉定位信息。
 2. 口令、令牌、完整证件号、支付信息等不得进入日志；确需定位时记掩码或哈希指纹（如前 4 位 + 长度）。
@@ -375,7 +375,7 @@
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_con_001_locked_counter_enforces_cap_while_interleaved_unlocked_overshoots`
 - Test: `tests/test_stage3_concurrency_and_net.py#test_py_con_001_contended_reservations_match_independent_receipts`
 
-### PY-CON-002: 生产者消费者队列必须有界，满时背压而非无限堆积
+### PY-CON-002: 生产者消费者队列应有界，满时背压而非无限堆积
 
 - **English Title**: Producer-Consumer Queues Must Be Bounded with Backpressure
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第13章 线程、进程与共享状态
@@ -388,7 +388,7 @@
 
 **正式条款** (`handbook/rules/PY-CON-002.md`)
 
-**【推荐】** 生产者消费者队列必须有界，满时背压而非无限堆积。
+**【推荐】** 生产者消费者队列应有界，满时背压而非无限堆积。
 
 1. 线程/任务间队列设 `maxsize` 上限；满时生产者阻塞、降级或丢弃低优先级任务，策略写明，不无限堆积吃内存。
 2. 队列深度纳入监控：持续打满说明消费端跟不上，是扩容或限流信号。
@@ -505,11 +505,11 @@
 
 1. 异步操作设期限用 `async with asyncio.timeout(...)`（3.11+），不用手写竞速任务拼超时。
 2. 捕获时区分：`TimeoutError` 是自己设的期限到了；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
-3. 超时预算逐层递减：外层期限大于内层之和留余量，不让内层先把外层耗光。
+3. 超时预算逐层递减：外层期限要留足内层预算：串行内层按耗时求和，并行子任务按最慢的一个算留余量，不让内层先把外层耗光。
 
 **适用边界与例外**
 
-1. 3.11 以下环境用 `wait_for` 并注意其取消语义差异。
+1. 低于 3.11 的环境不在本条作用域内；确需 `wait_for` 时另行核对取消语义差异。
 2. 无期限的长连接靠心跳与空闲超时管理，不套总期限。
 
 **Tool Support**:
@@ -577,7 +577,7 @@
 
 **【推荐】** HTTP 客户端应复用会话与连接池并显式配置池上限。
 
-1. HTTP 客户端/会话按服务单例复用，连接池、TLS 会话、DNS 缓存都靠复用摊薄成本；禁止每请求新建客户端。
+1. HTTP 客户端/会话按服务单例复用，连接池与 TLS 会话靠复用摊薄成本，复用也避免反复做 DNS 解析（主流客户端本身不缓存 DNS）；禁止每请求新建客户端。
 2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。
 3. 客户端生命周期与应用一致，关停时显式关闭释放连接。
 
@@ -723,7 +723,7 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 **【推荐】** 查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序。
 
 1. 循环里逐条查关联数据（N+1）应改为一次批量查询（`IN`/JOIN）后在内存组装；ORM 场景显式预加载。
-2. 热点查询用 `EXPLAIN` 核对走索引；只查所需列，禁止无界 `SELECT *` 拉回大字段再丢弃。
+2. 热点查询用 `EXPLAIN` 核对执行计划（小表或低选择性列全表扫描本就是对的计划，不必硬走索引）；只查所需列，禁止无界 `SELECT *` 拉回大字段再丢弃。
 3. 分页与导出查询带唯一稳定排序键，避免翻页重漏；大表扫描类任务走离线或分批游标。
 
 **适用边界与例外**
@@ -777,7 +777,7 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#migration_plan_unsafe` — Counterexample; see the violation example.
 - Test: `tests/test_extended_rules.py#test_py_dbt_004_expand_contract_order`
 
-### PY-DBT-005: 缓存必须有失效策略与容量上限，防穿透、击穿与雪崩
+### PY-DBT-005: 缓存应有失效策略与容量上限，防穿透、击穿与雪崩
 
 - **English Title**: Caches Need Invalidation, Capacity Bounds, and Protection against Penetration, Stampede, and Avalanche
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
@@ -790,16 +790,16 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 
 **正式条款** (`handbook/rules/PY-DBT-005.md`)
 
-**【推荐】** 缓存必须有失效策略与容量上限，防穿透、击穿与雪崩。
+**【推荐】** 缓存应有失效策略与容量上限，防穿透、击穿与雪崩。
 
-1. 每份缓存写明失效方式：TTL、主动失效或版本键；禁止无过期时间的进程内无界缓存。
+1. 每份缓存写明失效方式：TTL、主动失效或版本键；不应使用无过期时间的进程内无界缓存。
 2. TTL 加随机抖动防同批过期雪崩；空结果短缓存防穿透；热点键并发回源用锁/单飞合并防击穿。
 3. 缓存键包含租户与版本维度，容量有上限并监控命中率；缓存不可用时降级回源而非报错（除强一致场景）。
 
 **适用边界与例外**
 
 1. 强一致读不走缓存或用读穿透校验，须写明一致性要求。
-2. 进程内小字典缓存静态配置可无 TTL，但须有重载机制。
+2. 进程内条目数有明确上限（如不超过数百条）且有重载机制的小字典缓存静态配置可无 TTL，但须有重载机制。
 
 **Tool Support**:
 - No static linter rule covers this business contract completely; verify via runtime code, behavioral tests, and review.
