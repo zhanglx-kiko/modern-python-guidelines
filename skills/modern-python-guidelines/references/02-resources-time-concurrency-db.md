@@ -10,18 +10,18 @@
 
 ## Quick Summary Table
 
-| Rule ID | Level | Chapter | Python Scope | Coverage | Summary |
-| --- | --- | --- | --- | --- | --- |
-| `PY-RES-001` | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
-| `PY-FIO-001` | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
-| `PY-NUM-001` | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
-| `PY-TIM-001` | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
-| `PY-CON-001` | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
-| `PY-ASY-001` | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
-| `PY-ASY-002` | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
-| `PY-NET-001` | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success. |
-| `PY-DBT-001` | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
-| `PY-DBT-002` | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
+| Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PY-RES-001` | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections. |
+| `PY-FIO-001` | P1 | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit. |
+| `PY-NUM-001` | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate). |
+| `PY-TIM-001` | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time. |
+| `PY-CON-001` | P1 | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`). |
+| `PY-ASY-001` | P1 | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
+| `PY-ASY-002` | P2 | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
+| `PY-NET-001` | P1 | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success. |
+| `PY-DBT-001` | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
+| `PY-DBT-002` | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement. |
 
 ## Detailed Guardrails
 
@@ -31,8 +31,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下管理文件句柄、数据库连接、网络会话、临时目录与多资源组合的同步/异步代码。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Own resources via `with` / `contextlib.ExitStack` (or `AsyncExitStack`) so self-opened handles close deterministically on both normal and error paths, while never closing caller-supplied streams or connections.
+
 
 **正式条款** (`handbook/rules/PY-RES-001.md`)
 
@@ -62,8 +64,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第11章 文件、路径、编码与序列化
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有跨平台文本文件读写、子进程输出解码及重要状态文件替换操作。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Always pass explicit `encoding='utf-8'` (and `newline='\n'` for canonical LF files), never silently discard corrupt bytes with `errors='ignore'`, and use same-directory temp file + `os.replace` for atomic updates where platform locks permit.
+
 
 **正式条款** (`handbook/rules/PY-FIO-001.md`)
 
@@ -93,8 +97,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第12章 时间、数值与精度
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有涉及金额、单价、税额、折扣、汇率与对账清结算的业务代码。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never compute money or tax with IEEE 754 binary `float` or `Decimal(float_val)`; use `Decimal` (from str/int) or integer minor units and explicitly codify the contract's rounding mode and granularity (per-line vs aggregate).
+
 
 **正式条款** (`handbook/rules/PY-NUM-001.md`)
 
@@ -123,8 +129,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第12章 时间、数值与精度
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有事件时间戳存储、跨服务时间传输、耗时测量与截止超时计算。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Always construct UTC event timestamps via `datetime.now(UTC)` and `datetime.fromtimestamp(ts, tz=UTC)` (never naive `datetime.now()` or deprecated `utcnow()`), and compute timeouts/durations using `time.monotonic()` rather than wall-clock time.
+
 
 **正式条款** (`handbook/rules/PY-TIM-001.md`)
 
@@ -154,8 +162,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第13章 线程、进程与共享状态
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下常规带 GIL CPython 与自由线程构建（3.13+ 实验 / 3.14+ 官方支持）的所有多线程共享可变状态。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never assume the GIL makes compound check-then-act or read-modify-write operations thread-safe; wrap the entire business invariant in `threading.Lock` (or avoid shared mutation via immutable snapshots / `queue.Queue`).
+
 
 **正式条款** (`handbook/rules/PY-CON-001.md`)
 
@@ -185,8 +195,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第14章 异步编程与结构化并发
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有运行在 `asyncio` 事件循环、`asyncio.TaskGroup` 或 `asyncio.timeout` 内的协程与异步资源管理逻辑。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent.
+
 
 **正式条款** (`handbook/rules/PY-ASY-001.md`)
 
@@ -229,8 +241,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第14章 异步编程与结构化并发
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下需要对大批量或流式输入发起异步并发处理的 `asyncio` 任务管道。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N).
+
 
 **正式条款** (`handbook/rules/PY-ASY-002.md`)
 
@@ -259,8 +273,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第15章 网络请求与外部调用
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有发起外部 HTTP/HTTPS、RPC 或第三方服务调用的同步与异步客户端适配层。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success.
+
 
 **正式条款** (`handbook/rules/PY-NET-001.md`)
 
@@ -296,8 +312,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有包含多条关联写入（如主表与明细表）的关系型数据库持久化用例与事务集成测试。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection.
+
 
 **正式条款** (`handbook/rules/PY-DBT-001.md`)
 
@@ -346,8 +364,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第16章 数据库、事务与缓存一致性
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下依赖关系型数据库维护唯一性、外键参照完整性与重复提交幂等裁决的持久化层。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Validate one immutable request snapshot before writing. Validate the original order number, creator, SKUs and counts on input and readback. Compare text exactly and preserve line order. Reject invalid data and conflicting replays without mutation. Rely on database `PRIMARY KEY`/`UNIQUE` and foreign-key constraints rather than racy pre-SELECTs; for SQLite, execute `PRAGMA foreign_keys = ON` ONLY while `in_transaction` is `False` (before switching `autocommit=False` on Python 3.12+) and read back `1` to confirm enforcement.
+
 
 **正式条款** (`handbook/rules/PY-DBT-002.md`)
 

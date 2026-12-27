@@ -7,12 +7,12 @@
 
 [Changelog](./CHANGELOG.md) · [Release checks](./RELEASE.md) · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
-Follow a replenishment order from input validation to recovery. Each formal rule connects a decision to its scope, exceptions, examples and behavioral tests.
+This is a **complete Python engineering handbook** for developers and code reviewers. Its 24 chapters cover naming, functions, object semantics, concurrency, databases, web APIs, data processing and AI applications, alongside project structure, testing and release. Read the chapters for design trade-offs and version differences. Look up a rule by ID for its scope, exceptions, examples and behavioral tests.
 
 ## Choose a starting point
 
 1. **Read the handbook** through the [24 chapters and reading paths](./handbook/README.md) or the [English rule reference](./generated/rules.en.md). Chinese formal rules are authoritative.
-2. **Code, refactor or review with AI**. Follow the [five-minute setup](./ai/README.md), merge one template with your project constraints, then check exceptions in the matching [Agent Skill](./skills/modern-python-guidelines/SKILL.md) or Chinese rule and run project tests.
+2. **Code, refactor or review with AI**. Follow the [five-minute setup](./ai/README.md), merge one template with your project constraints, and copy the [execution protocol](./ai/agent-protocol.md) plus [project profiles](./ai/profiles.toml) to the downstream project root. The protocol provides deterministic rule routing, evidence requirements and stop conditions. Then check exceptions in the matching [Agent Skill](./skills/modern-python-guidelines/SKILL.md) or Chinese rule and run project tests.
 3. **Run the [importer](./examples/replenishment/importer.py)** in the isolated environment below or choose [optional project settings](./configs/README.md). Reading requires no installation.
 
 For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification commands below target this repository. CI checks Python on Windows, Ubuntu and macOS and builds the site on Ubuntu.
@@ -21,16 +21,20 @@ For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification
 
 ## Quick Links
 
-[Task templates](./ai/tasks.md) · [Offline evaluation](./ai/evaluation.md)
+| Everyday question | Start here (Chinese) |
+| --- | --- |
+| Why does the next call see the previous call’s list? | [Chapter 5 · Default arguments](./handbook/chapters/05-functions-and-call-semantics.md) |
+| When can a JSONL importer continue after a malformed row? | [Chapter 11 · File and record errors](./handbook/chapters/11-files-encoding-and-serialization.md) |
+| Why can tax totals differ by a cent? | [Chapter 12 · Precision and rounding](./handbook/chapters/12-time-numbers-and-precision.md) |
 
-- **Full 24-Chapter Chinese Handbook & 7 Reading Paths (SSOT)**: [handbook/README.md](./handbook/README.md)
+- **Full 24-Chapter Chinese Handbook & 7 Reading Paths**: [handbook/README.md](./handbook/README.md)
 - **Conventions, Levels & Conflict Resolution (ZH)**: [handbook/conventions.md](./handbook/conventions.md)
 - **Python Version Policy & Verification Scope (ZH)**: [handbook/version-policy.md](./handbook/version-policy.md)
 - **English Rule Quick Reference (Generated)**: [generated/rules.en.md](./generated/rules.en.md)
 - **Structured Rule Dictionary (Generated)**: [generated/rules.json](./generated/rules.json)
 - **Runnable Business & Pattern Samples**: [Replenishment Importer](./examples/replenishment/importer.py) · [mixed.jsonl](./examples/data/mixed.jsonl) · [Pattern Modules](./examples/patterns/)
 - **Downstream Config Templates**: [configs/README.md](./configs/README.md) (new-project / library / legacy-adoption / EditorConfig)
-- **Downstream AI Templates & Agent Skill**: [ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
+- **Downstream AI Templates & Execution Layer**: [ai/README.md](./ai/README.md) · [ai/agent-protocol.md](./ai/agent-protocol.md) · [ai/profiles.toml](./ai/profiles.toml) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md) · [Task templates](./ai/tasks.md) · [Offline evaluation](./ai/evaluation.md)
 - **Static Docs Site & Continuous Integration**: [site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **Contributing Guide (ZH)**: [CONTRIBUTING.md](./CONTRIBUTING.md) · **License**: [Apache License 2.0](./LICENSE)
 
@@ -38,7 +42,7 @@ For handbook maintenance see [Contributing](./CONTRIBUTING.md). The verification
 
 ## Implemented Formal Rules
 
-All formal rules are authored under `handbook/rules/*.md` as the single source of truth, paired with runnable examples and behavioral tests (the complete 24-chapter Chinese manual is indexed in [handbook/README.md](./handbook/README.md); [generated/rules.en.md](./generated/rules.en.md) and Agent Skill references are automatically generated from the SSOT):
+The table lists formal rules in ID order. Each rule has a single source of truth in `handbook/rules/*.md` and links to runnable examples and behavioral tests. Browse the [24 chapters by topic](./handbook/README.md). The [English quick reference](./generated/rules.en.md) and Agent Skill references are generated from the same sources.
 
 <!-- derived: rules -->
 | Rule ID | Level | Chapter | Scope | Summary | Automation & Review Boundary |

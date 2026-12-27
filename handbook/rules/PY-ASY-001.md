@@ -96,6 +96,13 @@ url = "https://docs.python.org/3.11/library/asyncio-task.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "确认 Python 3.11 引入 `TaskGroup` 与 `timeout` 并沿用 `CancelledError` 继承自 `BaseException` 的传播语义。"
+[agent]
+priority = 1
+trigger_terms = ["PY-ASY-001", "异步任务被取消时必须完成必要资源清理并允许取消向上传播", "第14章 异步编程与结构化并发", "任务取消", "取消传播", "CancelledError", "取消清理", "异步资源清理", "取消异步任务", "异步取消", "任务被取消", "取消释放资源", "取消路径", "处理取消", "并发取消"]
+preflight_zh = ["列出任务父子关系、取消传播路径和每项资源的释放责任。", "设计取消、正常完成和清理失败时的预期状态。"]
+required_evidence_zh = ["运行隔离验证，注入取消并核对任务、连接、文件和锁的最终状态。", "验证取消仍向上传播且清理异常不会吞掉原始取消。"]
+stop_conditions_zh = ["资源释放责任或取消语义不清时停止修改。", "只测正常完成而未覆盖取消路径时不得宣称通过。"]
+human_decision_zh = ["需要改变取消传播、重试或资源生命周期契约时由负责人裁决。"]
 ```
 
 ---

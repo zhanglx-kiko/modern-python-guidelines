@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "project": "modern-python-guidelines",
   "handbook_version": "1.0.0",
   "release_status": "versioned",
@@ -39,6 +39,36 @@
         ],
         "not_covered_en": [
           "Whether an AI coding agent respected authorization boundaries and reported honest verification evidence requires independent reproduction and human review."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-AGT-001",
+          "AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界",
+          "第24章 AI Coding Agent 协同规约",
+          "修改前核查",
+          "工作区现状",
+          "目标 Python 版本",
+          "验证证据",
+          "未验证",
+          "版本矩阵",
+          "AI 编码"
+        ],
+        "preflight_zh": [
+          "确认目标 Python 版本、项目边界、授权范围和当前工作区差异。",
+          "区分本轮候选、已有记录和需要独立复现的证据。"
+        ],
+        "required_evidence_zh": [
+          "运行实际入口或行为测试，报告命令、解释器、退出码和统计。",
+          "列出未执行的版本、工具、环境验收和仍未验证的边界。"
+        ],
+        "stop_conditions_zh": [
+          "目标版本、授权或数据保留义务无法确认时停止受影响写入。",
+          "只有静态判断、收集结果或历史记录时不得宣称运行通过。"
+        ],
+        "human_decision_zh": [
+          "规则例外、兼容承诺冲突或不可逆外部影响交由负责人裁决。"
         ]
       },
       "examples": {
@@ -130,6 +160,36 @@
           "Static tools cannot evaluate whether domain boundaries stay cleanly decoupled from CLI/Web adapters."
         ]
       },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-ARC-001",
+          "核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖",
+          "第17章 项目结构与模块边界",
+          "架构分层",
+          "核心业务逻辑",
+          "CLI 适配层",
+          "Web 适配层",
+          "依赖方向",
+          "Protocol",
+          "领域服务"
+        ],
+        "preflight_zh": [
+          "画出适配层、核心逻辑和基础设施的依赖方向。",
+          "确认核心函数输入、结构化结果和外部副作用的所有权。"
+        ],
+        "required_evidence_zh": [
+          "从 CLI、Web 或测试入口调用核心逻辑并核对结构化结果。",
+          "提供导入依赖检查和适配层、核心层行为回归结果。"
+        ],
+        "stop_conditions_zh": [
+          "公共调用方或边界职责不清时停止大范围抽象重构。",
+          "需要改变对外接口或跨层副作用时先请求契约决策。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共 API、模块归属或长期兼容承诺时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -207,6 +267,41 @@
         "not_covered_en": [
           "Neither Ruff nor mypy verifies that async coroutines release acquired resources on cancellation or refrain from swallowing `asyncio.CancelledError` via fallback returns.",
           "Cancellation propagation and `TaskGroup` interaction must be verified with deterministic event-loop tests using primitives such as `asyncio.Event`."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-ASY-001",
+          "异步任务被取消时必须完成必要资源清理并允许取消向上传播",
+          "第14章 异步编程与结构化并发",
+          "任务取消",
+          "取消传播",
+          "CancelledError",
+          "取消清理",
+          "异步资源清理",
+          "取消异步任务",
+          "异步取消",
+          "任务被取消",
+          "取消释放资源",
+          "取消路径",
+          "处理取消",
+          "并发取消"
+        ],
+        "preflight_zh": [
+          "列出任务父子关系、取消传播路径和每项资源的释放责任。",
+          "设计取消、正常完成和清理失败时的预期状态。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，注入取消并核对任务、连接、文件和锁的最终状态。",
+          "验证取消仍向上传播且清理异常不会吞掉原始取消。"
+        ],
+        "stop_conditions_zh": [
+          "资源释放责任或取消语义不清时停止修改。",
+          "只测正常完成而未覆盖取消路径时不得宣称通过。"
+        ],
+        "human_decision_zh": [
+          "需要改变取消传播、重试或资源生命周期契约时由负责人裁决。"
         ]
       },
       "examples": {
@@ -321,6 +416,40 @@
           "Neither Ruff nor mypy can detect unbounded task pre-allocation or indirect synchronous blocking I/O inside `async def` call chains."
         ]
       },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-ASY-002",
+          "异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞",
+          "第14章 异步编程与结构化并发",
+          "并发上限",
+          "有界并发",
+          "无界扇出",
+          "任务创建规模",
+          "并发槽位",
+          "bounded concurrency",
+          "批量并发",
+          "并发限制",
+          "限制并发",
+          "任务并发",
+          "并发任务"
+        ],
+        "preflight_zh": [
+          "确认任务总量、并发槽位、排队上限、单任务超时和取消契约。",
+          "识别阻塞调用、外部副作用和创建规模与执行规模的差异。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用受控任务量核对同时执行数、排队上限、超时和取消统计。",
+          "证明阻塞调用已隔离，并核对部分失败后的任务与副作用状态。"
+        ],
+        "stop_conditions_zh": [
+          "并发边界、背压或阻塞调用归属不清时停止。",
+          "只测小样本而未证明规模上限时不得宣称有界。"
+        ],
+        "human_decision_zh": [
+          "需要改变吞吐、队列或外部副作用策略时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -417,6 +546,34 @@
           "Both baseline Ruff and strict mypy accept mutable class attributes on ordinary classes; behavioral isolation tests and code review are required."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-CLS-001",
+          "禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`",
+          "第6章 类、数据模型与组合设计",
+          "类属性共享",
+          "可变类属性",
+          "default_factory",
+          "实例间共享",
+          "数据类默认值"
+        ],
+        "preflight_zh": [
+          "区分类级共享状态与每个实例独立状态，并确认所有权。",
+          "列出空实例、多个实例和并发访问时的预期身份与内容。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，创建多个实例并验证可变字段不意外共享。",
+          "检查数据类默认值、序列化和重复调用后的对象身份。"
+        ],
+        "stop_conditions_zh": [
+          "共享状态是否有意设计或由谁清理无法确认时停止。",
+          "只看单实例结果时不得宣称实例隔离。"
+        ],
+        "human_decision_zh": [
+          "需要改变对象身份、序列化或公共构造契约时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -499,6 +656,35 @@
         ],
         "not_covered_en": [
           "Selecting between dataclasses, NamedTuples, TypedDicts, and Protocols is a design trade-off that static tools cannot adjudicate beyond type consistency."
+        ]
+      },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-CLS-002",
+          "按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`",
+          "第6章 类、数据模型与组合设计",
+          "dataclass",
+          "NamedTuple",
+          "TypedDict",
+          "Protocol 类型",
+          "值语义",
+          "不可变对象"
+        ],
+        "preflight_zh": [
+          "明确对象是值、记录、可变实体还是行为协议。",
+          "核对运行时实例化、序列化和调用方类型需求。"
+        ],
+        "required_evidence_zh": [
+          "验证构造、比较、变更和序列化行为，并运行静态类型检查。",
+          "用调用方对照证明 Protocol 或结构类型的边界实际生效。"
+        ],
+        "stop_conditions_zh": [
+          "类型语义、可变性或运行时构造方式不清时停止抽象替换。",
+          "只凭类型声明而未核对运行时行为时不得宣称兼容。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共类型、序列化格式或实例化方式时由负责人裁决。"
         ]
       },
       "examples": {
@@ -587,6 +773,35 @@
           "The eight-worker test compares receipts with capacity. It does not establish compatibility of native extensions or production throughput."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-CON-001",
+          "跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证",
+          "第13章 线程、进程与共享状态",
+          "线程安全",
+          "共享可变状态",
+          "竞态",
+          "race condition",
+          "锁保护",
+          "GIL"
+        ],
+        "preflight_zh": [
+          "列出跨线程共享变量、不变量、读写临界区和锁的所有权。",
+          "设计至少一个真实竞争时序和无竞争对照。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用屏障或受控调度重复触发竞争并核对最终不变量。",
+          "验证锁、队列或原子操作覆盖完整业务步骤且不会死锁。"
+        ],
+        "stop_conditions_zh": [
+          "同步原语、锁顺序或跨进程边界不清时停止。",
+          "只依赖 GIL 或单次偶然通过时不得宣称线程安全。"
+        ],
+        "human_decision_zh": [
+          "需要跨进程锁、数据库锁或改变并发语义时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -669,6 +884,35 @@
         "not_covered_en": [
           "Neither Ruff nor mypy can verify whether dependent SQL writes share a single atomic transaction, roll back cleanly on failure, or properly close `sqlite3.Connection` handles.",
           "Isolated SQLite tests prove local transaction orchestration on SQLite only and must not be extrapolated as concurrency or isolation-level guarantees for PostgreSQL or MySQL."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-DBT-001",
+          "多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态",
+          "第16章 数据库、事务与缓存一致性",
+          "事务回滚",
+          "部分写入",
+          "数据库事务",
+          "atomic transaction",
+          "独立连接核对",
+          "中途失败"
+        ],
+        "preflight_zh": [
+          "列出事务边界、写入顺序、失败点和提交责任。",
+          "写出成功、途中失败、重复执行和中断后的持久化预期。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，在每个关键写入点注入失败，并用独立连接核对提交或回滚状态。",
+          "验证外部副作用与数据库事务的恢复、补偿和审计记录。"
+        ],
+        "stop_conditions_zh": [
+          "事务边界或外部副作用无法共同裁决时停止。",
+          "只看调用返回值而未查独立持久化状态时不得宣称原子。"
+        ],
+        "human_decision_zh": [
+          "需要改变事务、补偿、迁移或恢复契约时由负责人裁决。"
         ]
       },
       "examples": {
@@ -837,6 +1081,35 @@
         "not_covered_en": [
           "Neither Ruff nor mypy detects silent no-op `PRAGMA foreign_keys = ON` inside active SQLite transactions or verifies database-enforced idempotency conflicts.",
           "Static checks cannot establish storage classes or lossless readback. SQLite behavioral tests prove SQLite semantics only and must not be extrapolated to PostgreSQL or MySQL."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-DBT-002",
+          "关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认",
+          "第16章 数据库、事务与缓存一致性",
+          "幂等键",
+          "重复提交",
+          "唯一约束",
+          "外键约束",
+          "SQLite 外键",
+          "同键异参"
+        ],
+        "preflight_zh": [
+          "确定幂等键作用域、同键异参处理和数据库约束归属。",
+          "确认 SQLite 或目标数据库约束在实际连接生命周期中已启用。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，重复提交同键同参、同键异参和外键非法数据，并核对独立连接状态。",
+          "读取实际约束状态和错误分类，验证重试不会重复副作用。"
+        ],
+        "stop_conditions_zh": [
+          "数据库无法兜底唯一性、外键或幂等性时停止。",
+          "仅在内存锁或单进程测试中通过时不得宣称持久化安全。"
+        ],
+        "human_decision_zh": [
+          "需要改变 schema、幂等键语义或重复请求响应时由负责人裁决。"
         ]
       },
       "examples": {
@@ -1067,6 +1340,35 @@
           "Static checks only verify presence of a `from` clause and cannot judge whether a boundary requires `from exc` versus redacting via `from None`, nor whether domain context is accurate and secret-free."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-EXC-001",
+          "在异常边界转换为领域异常时必须显式保留或裁决原始原因链",
+          "第9章 异常处理与错误模型",
+          "异常链",
+          "raise from",
+          "__cause__",
+          "__context__",
+          "领域异常",
+          "异常转换"
+        ],
+        "preflight_zh": [
+          "列出边界异常、对外异常类型和需要保留的根因信息。",
+          "确认日志、调试和对外响应各自允许展示的异常内容。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，验证异常类型、__cause__、__context__、字符串和标准回溯输出。",
+          "覆盖正常错误、底层失败和边界转换后的对照。"
+        ],
+        "stop_conditions_zh": [
+          "公共错误契约或敏感信息展示边界不清时停止。",
+          "只看异常类型而未核对原因链和日志时不得宣称保留正确。"
+        ],
+        "human_decision_zh": [
+          "需要改变对外错误码、根因保留或隐私边界时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1203,6 +1505,35 @@
           "Distinguishing legitimate cleanup-and-reraise `except BaseException:` blocks from signal-swallowing bugs requires behavioral tests and code review."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-EXC-002",
+          "禁止裸 `except:` 与静默吞掉业务异常或系统控制信号",
+          "第9章 异常处理与错误模型",
+          "裸 except",
+          "吞掉异常",
+          "KeyboardInterrupt",
+          "SystemExit",
+          "CancelledError",
+          "异常传播"
+        ],
+        "preflight_zh": [
+          "列出可恢复业务异常与必须传播的系统控制信号。",
+          "设计正常错误、取消、中断和未知异常的分流。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，分别注入业务异常、KeyboardInterrupt、SystemExit、CancelledError 和未知异常。",
+          "核对资源清理、日志和上层可见结果没有被静默吞掉。"
+        ],
+        "stop_conditions_zh": [
+          "异常归属、控制信号或清理责任不清时停止。",
+          "存在裸 except 或无证据的 pass 时不得宣称错误隔离。"
+        ],
+        "human_decision_zh": [
+          "需要吞掉控制信号、改变重试或改变进程退出语义时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1304,6 +1635,35 @@
         "not_covered_en": [
           "In pinned `Ruff 0.17.7`, `PLW1514` (`unspecified-encoding`) remains preview-only (no effect without `preview = true`), so neither root `pyproject.toml` nor stable downstream templates enable it; pair `python -X warn_default_encoding` with cross-encoding tests.",
           "Static checks do not prevent silent data loss via `errors='ignore'` or verify atomic replacement boundaries across filesystems and Windows file locks."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-FIO-001",
+          "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误",
+          "第11章 文件、路径、编码与序列化",
+          "文件编码",
+          "UTF-8",
+          "open(",
+          "subprocess 管道",
+          "解码错误",
+          "errors=\"ignore\""
+        ],
+        "preflight_zh": [
+          "确认输入文件、输出文件和子进程管道的编码协议。",
+          "列出解码失败、非法 Unicode 和跨平台默认编码的预期。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用 UTF-8 正常文本、非法字节和子进程输出核对失败行为。",
+          "检查所有读写入口的显式 encoding 与 errors 策略。"
+        ],
+        "stop_conditions_zh": [
+          "外部编码协议或错误处理归属不清时停止。",
+          "使用 errors=\"ignore\" 或未核对默认编码时不得宣称数据完整。"
+        ],
+        "human_decision_zh": [
+          "需要改变文件格式、兼容旧编码或错误恢复策略时由负责人裁决。"
         ]
       },
       "examples": {
@@ -1415,6 +1775,38 @@
           "Mutable defaults bound via module-level variables rather than inline literals are outside B006.",
           "Ruff B006 does not catch `items or []` logic bugs that break caller-supplied empty list identity.",
           "Ruff marks the B006 autofix as unsafe and it must not be blindly enabled for intentional caching patterns."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-FUN-001",
+          "避免默认参数导致意外共享可变状态",
+          "第5章 函数、参数与调用语义",
+          "默认参数",
+          "可变默认值",
+          "默认列表共享",
+          "跨调用共享",
+          "items or []",
+          "default argument",
+          "default parameter",
+          "mutable default",
+          "原地追加"
+        ],
+        "preflight_zh": [
+          "明确省略参数时是独立对象还是有意共享对象。",
+          "区分显式空容器、非空容器和省略参数的身份契约。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，连续两次省略参数并核对对象身份与内容。",
+          "分别传入空列表和非空列表，验证原地或复制契约。"
+        ],
+        "stop_conditions_zh": [
+          "默认对象的所有权或有意共享语义不清时停止。",
+          "只测非空输入而未测省略和显式空值时不得宣称通过。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共函数默认值、身份或兼容行为时由负责人裁决。"
         ]
       },
       "examples": {
@@ -1556,6 +1948,35 @@
           "Static analysis cannot reliably distinguish intentional late binding to shared live state from accidental loop-variable capture across indirect assignments."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-FUN-002",
+          "循环内构建延迟执行的闭包时必须显式捕获当次迭代值",
+          "第5章 函数、参数与调用语义",
+          "闭包捕获",
+          "循环闭包",
+          "延迟回调",
+          "lambda 循环",
+          "late binding",
+          "for 循环回调"
+        ],
+        "preflight_zh": [
+          "确认闭包何时调用、是否逃逸以及应该捕获哪一轮值。",
+          "区分立即同步消费与回调、异步任务或注册表延迟消费。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，延迟执行循环内创建的全部闭包并核对每轮输入值。",
+          "覆盖空循环、单项和多项结果以及重复调用。"
+        ],
+        "stop_conditions_zh": [
+          "闭包生命周期或预期捕获值不清时停止。",
+          "只测立即调用而未测延迟执行时不得宣称捕获正确。"
+        ],
+        "human_decision_zh": [
+          "需要改变回调时序、公共回调签名或兼容行为时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1673,6 +2094,35 @@
           "Unit tests that pass only reusable lists completely mask silent exhaustion of generators and file iterators."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-ITR-001",
+          "一次性迭代器不得在未明确物化或重放契约下被重复消费",
+          "第4章 集合、迭代器与生成器",
+          "迭代器重复消费",
+          "一次性迭代器",
+          "Iterator",
+          "Iterable",
+          "重复遍历",
+          "生成器耗尽"
+        ],
+        "preflight_zh": [
+          "确认输入是可重放 Iterable 还是一次性 Iterator。",
+          "列出每次消费顺序、物化成本和重复读取的预期。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，重复消费同一对象并核对空结果、顺序和物化后的行为。",
+          "在大输入对照中记录是否完整物化及其资源成本。"
+        ],
+        "stop_conditions_zh": [
+          "重放契约或物化内存预算不清时停止。",
+          "只测列表而未测一次性迭代器时不得宣称可重复消费。"
+        ],
+        "human_decision_zh": [
+          "需要改变消费次数、缓存策略或公共迭代契约时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1769,6 +2219,37 @@
           "Passing structural schema validation does NOT prove a SKU exists, caller authorization holds, or persistence is safe."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-LLM-001",
+          "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认",
+          "第23章 AI 应用工程实践",
+          "模型输出",
+          "大语言模型",
+          "LLM",
+          "提示词",
+          "prompt",
+          "工具调用",
+          "人工确认",
+          "模型驱动写入"
+        ],
+        "preflight_zh": [
+          "把模型输出视为不可信外部输入，明确 schema、主数据、权限和副作用边界。",
+          "写出每条候选的有效、拒绝或显式跳过去向以及审批绑定字段。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用非法结构、未知主数据、空候选和重复候选核对守恒计数。",
+          "在写入前重新核对权限、主数据、人工确认内容和最终载荷。"
+        ],
+        "stop_conditions_zh": [
+          "模型输出会直接触发高风险副作用或无法重核权限时停止。",
+          "用模型结果自身作为预期或校验依据时不得宣称通过。"
+        ],
+        "human_decision_zh": [
+          "高风险写入、审批身份或主数据归属不清时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1860,6 +2341,36 @@
           "Memory and throughput claims must come from reproducible `tracemalloc` / `cProfile` measurements rather than fabricated figures."
         ]
       },
+      "agent": {
+        "priority": 3,
+        "trigger_terms": [
+          "PY-MEM-001",
+          "大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期",
+          "第22章 数据工程、性能与内存",
+          "内存上限",
+          "内存增长",
+          "大文件处理",
+          "批量刷新",
+          "lru_cache",
+          "cached_property",
+          "慢消费者"
+        ],
+        "preflight_zh": [
+          "固定输入规模、记录分布、慢消费者和内存预算。",
+          "区分输入读取、结果累计、错误累计和缓存对象生命周期。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用大输入和慢消费者测量峰值内存、批量刷新和错误累计。",
+          "验证缓存淘汰、强引用和对象可回收边界。"
+        ],
+        "stop_conditions_zh": [
+          "任何 O(N) 累计是否被允许或内存预算不清时停止。",
+          "只看逐行读取而未测结果列表和缓存时不得宣称有界内存。"
+        ],
+        "human_decision_zh": [
+          "需要改变保留策略、缓存上限或数据完整性取舍时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -1942,6 +2453,34 @@
         "not_covered_en": [
           "Neither Ruff nor mypy distinguishes pure top-level constant initialization from import-time I/O or global state mutation.",
           "Import safety must be ensured via explicit entry-point separation, isolated unit tests, and code review."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-MOD-001",
+          "公共与可复用模块在导入阶段不得产生不可控的外部副作用",
+          "第2章 模块、导入与文档字符串",
+          "导入副作用",
+          "import side effect",
+          "模块导入执行 I/O",
+          "导入时注册",
+          "import time"
+        ],
+        "preflight_zh": [
+          "列出模块导入阶段可能触发的 I/O、注册、线程和环境读取。",
+          "确认公共模块导入应保持的可重复和可测试边界。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，在隔离进程中重复导入并核对文件、网络、线程和注册副作用。",
+          "验证显式初始化入口仍能完成所需注册和失败恢复。"
+        ],
+        "stop_conditions_zh": [
+          "导入副作用的所有权或初始化时机不清时停止。",
+          "只在已污染进程中测试而未核对干净导入时不得宣称安全。"
+        ],
+        "human_decision_zh": [
+          "需要改变插件注册、全局初始化或导入兼容行为时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2040,6 +2579,34 @@
           "Ruff's enabled `F` set includes `F403` (`star-import`) and mypy `strict` includes `no_implicit_reexport`, yet static tools cannot decide whether a package's intended public API surface in `__all__` matches business compatibility commitments."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-MOD-002",
+          "生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界",
+          "第2章 模块、导入与文档字符串",
+          "通配符导入",
+          "import *",
+          "__all__",
+          "公共导出",
+          "模块 API"
+        ],
+        "preflight_zh": [
+          "确定模块公共导出集合和内部符号边界。",
+          "核对调用方是否依赖隐式导出或导入顺序。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，检查通配符导入、__all__ 和实际 import 行为。",
+          "用公共调用方和内部符号对照验证导出变更影响。"
+        ],
+        "stop_conditions_zh": [
+          "下游依赖或公共导出边界不清时停止删除或重命名。",
+          "只看源码而未运行实际导入时不得宣称导出稳定。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共导出、弃用符号或包级 API 时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -2133,6 +2700,36 @@
           "Public API evolution and deprecation shims require behavioral compatibility tests and code review."
         ]
       },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-NAM-001",
+          "对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数",
+          "第1章 命名、布局与格式",
+          "参数单位",
+          "秒和毫秒",
+          "金额单位",
+          "关键字参数",
+          "keyword-only",
+          "可选开关",
+          "timeout_ms"
+        ],
+        "preflight_zh": [
+          "识别跨模块参数的单位、默认值和可选开关组合。",
+          "确认调用方能从签名和名称区分秒、毫秒、金额或计数。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，以错误单位、关键字和位置参数对照调用并核对实际效果。",
+          "搜索全部调用方和序列化边界，验证命名与单位一致。"
+        ],
+        "stop_conditions_zh": [
+          "参数单位、默认值或组合语义不清时停止。",
+          "只改定义而未核对跨模块调用方时不得宣称兼容。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共参数、单位或默认开关时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -2217,6 +2814,38 @@
         "not_covered_en": [
           "Neither Ruff nor mypy can determine whether a remote endpoint enforces idempotency keys or whether retry budgets match SLA requirements.",
           "Repository tests verify policy logic with offline protocol stubs and injectable clocks; live network/TLS behavior requires integration testing."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-NET-001",
+          "外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试",
+          "第15章 网络请求与外部调用",
+          "网络重试",
+          "结果未知",
+          "请求超时",
+          "幂等重放",
+          "重试预算",
+          "HTTP 写入",
+          "timeout",
+          "timeouts",
+          "retry"
+        ],
+        "preflight_zh": [
+          "确认单次超时、整体预算、重试次数和下游幂等协议。",
+          "区分确知未发送、明确拒绝、已成功和结果未知四种状态。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，注入超时、连接失败、明确拒绝和结果未知，并核对单调预算。",
+          "验证重试仅在同作用域、同键、同载荷可重放且有查单或对账路径时发生。"
+        ],
+        "stop_conditions_zh": [
+          "结果未知且没有权威回执、查单、幂等或对账依据时停止重试。",
+          "只凭后续失败或日志推断前一次未成功时不得宣称安全。"
+        ],
+        "human_decision_zh": [
+          "需要改变重试、幂等、对账或外部写入策略时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2323,6 +2952,38 @@
           "mypy rejects passing `float` directly to `Decimal` parameters, yet cannot catch `Decimal(0.1)` construction drift or verify whether a contract requires per-line vs aggregate rounding."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-NUM-001",
+          "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略",
+          "第12章 时间、数值与精度",
+          "金额计算",
+          "四舍五入",
+          "金额舍入",
+          "Decimal",
+          "税率",
+          "舍入",
+          "货币精度",
+          "最小整数单位",
+          "currency rounding"
+        ],
+        "preflight_zh": [
+          "确认金额单位、精度、舍入模式、税率范围和溢出边界。",
+          "区分展示值、计算值、持久化值和对账值。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，覆盖小数边界、舍入半入、负数、税率和总额对照。",
+          "核对 Decimal 或最小整数单位贯穿计算、持久化和对账。"
+        ],
+        "stop_conditions_zh": [
+          "会计舍入、币种单位或溢出策略不清时停止。",
+          "只看格式化结果而未核对中间和持久化值时不得宣称准确。"
+        ],
+        "human_decision_zh": [
+          "需要改变金额、税率、舍入或对账规则时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -2412,6 +3073,35 @@
         "not_covered_en": [
           "Neither Ruff nor mypy can determine whether a shallow copy (`copy.copy`, `dict.copy`, `dataclasses.replace`) is intended to share or isolate nested mutable state.",
           "`@dataclass(frozen=True)` prevents top-level attribute rebinding only and does not prevent in-place mutation of nested lists or dicts."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-OBJ-001",
+          "复制含嵌套可变状态的业务对象时必须明确保证隔离边界",
+          "第3章 对象模型、数据类型与引用语义",
+          "深拷贝",
+          "浅拷贝",
+          "嵌套可变状态",
+          "对象隔离",
+          "copy.deepcopy",
+          "复制对象"
+        ],
+        "preflight_zh": [
+          "画出对象中需要共享和需要隔离的引用层级。",
+          "确认返回对象、输入对象和后续修改的所有权。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，复制后修改每一层嵌套可变值并核对输入、原对象和副本。",
+          "覆盖空嵌套、共享只读对象和大对象性能对照。"
+        ],
+        "stop_conditions_zh": [
+          "嵌套所有权或复制成本不清时停止选择浅拷贝或深拷贝。",
+          "只核对顶层身份而未修改嵌套对象时不得宣称隔离。"
+        ],
+        "human_decision_zh": [
+          "需要改变复制语义、性能预算或共享对象契约时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2536,6 +3226,39 @@
           "Sentinel designs distinguishing omitted arguments from explicit `None` require behavioral tests and code review."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-OBJ-002",
+          "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器",
+          "第3章 对象模型、数据类型与引用语义",
+          "判空",
+          "is None",
+          "truthiness",
+          "空列表与 None",
+          "零值",
+          "显式空值",
+          "缺失值",
+          "missing key",
+          "explicit None",
+          "set to None"
+        ],
+        "preflight_zh": [
+          "区分 None、0、False、空字符串和空容器在业务中的不同含义。",
+          "确认接口允许的缺省值和显式空值契约。"
+        ],
+        "required_evidence_zh": [
+          "用 None、0、False、空字符串、空列表和非空值运行真值表对照。",
+          "核对数据库、JSON 和 HTTP 边界的缺省与显式空值。"
+        ],
+        "stop_conditions_zh": [
+          "缺省、空值和零值语义无法确认时停止。",
+          "只用 truthiness 测试而未覆盖边界值时不得宣称判空正确。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共参数或数据格式的空值语义时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -2630,6 +3353,35 @@
         ],
         "not_covered_en": [
           "`uv lock --check` verifies lockfile parity but does not judge whether a public library imposes arbitrary `requires-python` caps or overly tight runtime pins."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-PKG-001",
+          "应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖",
+          "第18章 环境、包管理与构建发布",
+          "依赖锁定",
+          "uv.lock",
+          "requires-python",
+          "虚拟环境",
+          "传递依赖",
+          "公共库依赖"
+        ],
+        "preflight_zh": [
+          "识别应用、验证工程或公共库形态，确认最低 Python 和锁文件。",
+          "检查依赖来源、版本约束、许可证和是否存在个人路径或凭据。"
+        ],
+        "required_evidence_zh": [
+          "运行锁文件一致性、隔离安装、构建和最低版本检查。",
+          "分别核对公共库 requires-python 与运行依赖，以及应用的完整传递依赖。"
+        ],
+        "stop_conditions_zh": [
+          "支持范围、依赖来源或锁文件归属不清时停止。",
+          "只看当前宿主安装而未核对干净隔离环境时不得宣称可复现。"
+        ],
+        "human_decision_zh": [
+          "需要改变支持版本、锁文件、许可证或发布依赖策略时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2728,6 +3480,35 @@
           "Static tools cannot track resource ownership across callers or verify that borrowed streams stay open while owned handles close on exceptions."
         ]
       },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-RES-001",
+          "明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源",
+          "第10章 日志、上下文与资源生命周期",
+          "资源释放",
+          "with open",
+          "连接池",
+          "文件句柄",
+          "借入资源",
+          "资源所有权"
+        ],
+        "preflight_zh": [
+          "标记每个文件、连接、流、锁和任务的创建者、借用者与释放者。",
+          "列出正常、异常、取消和部分成功路径的资源终态。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，在正常、异常和取消路径核对自有资源已释放且借入资源未被关闭。",
+          "检查文件描述符、连接池、锁和任务的真实状态。"
+        ],
+        "stop_conditions_zh": [
+          "资源所有权或释放责任不清时停止。",
+          "只测正常返回而未测异常和取消时不得宣称无泄漏。"
+        ],
+        "human_decision_zh": [
+          "需要改变资源生命周期、连接池或借用契约时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -2798,6 +3579,36 @@
         "not_covered_en": [
           "Neither Ruff nor mypy detects secret values echoed through chained tracebacks (`from exc`), error messages, or logs.",
           "`from None` suppresses default traceback formatting without erasing `__context__`, and `field(repr=False)` controls dataclass `repr` only; external boundaries must never serialize exception internals or frame locals."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-SEC-001",
+          "启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值",
+          "第20章 安全编码及配置管理",
+          "敏感配置",
+          "环境变量密钥",
+          "秘密泄露",
+          "脱敏日志",
+          "from None",
+          "硬编码密码",
+          "配置校验"
+        ],
+        "preflight_zh": [
+          "列出敏感配置来源、类型、必填项、范围和日志边界。",
+          "确认错误消息、异常链、repr、序列化和对外响应各自的泄露面。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，用缺失、非法和边界配置核对快速失败、脱敏消息和标准回溯输出。",
+          "检查 dataclass repr、日志、异常上报和外部响应不会回显原值。"
+        ],
+        "stop_conditions_zh": [
+          "秘密来源、日志采集器或异常展示边界无法确认时停止。",
+          "只看 str(err) 而未核对 traceback、repr 和上报器时不得宣称脱敏。"
+        ],
+        "human_decision_zh": [
+          "需要改变秘密轮换、配置来源或安全错误契约时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2896,6 +3707,41 @@
         ],
         "not_covered_en": [
           "Static checks cannot reliably detect wall-clock `time.time()` misuse in timeout calculations or DST business-rule defects."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-TIM-001",
+          "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟",
+          "第12章 时间、数值与精度",
+          "UTC 时间",
+          "UTC datetime",
+          "time zone",
+          "timezone",
+          "ZoneInfo",
+          "DST",
+          "夏令时",
+          "时区",
+          "单调时钟",
+          "monotonic",
+          "超时预算",
+          "datetime.now"
+        ],
+        "preflight_zh": [
+          "区分事件时间、展示时间和耗时预算，确认时区与精度合同。",
+          "确认跨系统时间戳和单调时钟分别用于什么判断。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，覆盖不同本地时区、DST、序列化和系统时钟跳变对照。",
+          "验证超时与耗时只依赖单调时钟，持久化事件使用带时区 UTC。"
+        ],
+        "stop_conditions_zh": [
+          "时区、精度或时钟来源归属不清时停止。",
+          "只用 wall clock 验证超时或只看本地时间字符串时不得宣称正确。"
+        ],
+        "human_decision_zh": [
+          "需要改变时间格式、时区政策或超时预算时由负责人裁决。"
         ]
       },
       "examples": {
@@ -2999,6 +3845,36 @@
         ],
         "not_covered_en": [
           "Vanilla `pytest` exits `0` on `--collect-only` or when `python_functions` silently hides a failing test; structured execution auditing and negative gate regressions are required."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-TST-001",
+          "自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过",
+          "第19章 测试与工程质量门禁",
+          "测试门禁",
+          "collect-only",
+          "测试收集",
+          "测试统计",
+          "静默筛选",
+          "pytest 退出码",
+          "只读验收"
+        ],
+        "preflight_zh": [
+          "确认测试入口、配置、过滤器、插件和报告目录均在授权范围内。",
+          "定义收集、执行、通过、失败、跳过、筛除和清理的预期统计。"
+        ],
+        "required_evidence_zh": [
+          "运行真实测试门禁并核对收集、执行、通过、失败、跳过和筛除计数。",
+          "检查配置、stderr、环境变量和只读路径没有静默改变门禁或写入正式文件。"
+        ],
+        "stop_conditions_zh": [
+          "只有 collect-only、静态检查或零执行结果时停止通过判定。",
+          "配置、过滤器或报告产物来源无法核对时不得宣称门禁通过。"
+        ],
+        "human_decision_zh": [
+          "需要改变质量门禁、豁免、跳过或发布准入标准时由负责人裁决。"
         ]
       },
       "examples": {
@@ -3107,6 +3983,35 @@
           "Static checking loses guarantees across Any, untyped functions, dynamic dispatch, and unvalidated external deserialization boundaries (such as json.loads).",
           "Static `int` annotations cannot express business value-domain invariants such as strictly positive non-bool integers.",
           "mypy `arg-type` is a default error check; the separate `no-untyped-def` probe confirms `disallow_untyped_defs` but does not by itself prove every flag implied by `strict = true`, which must also be verified via config and stderr checks."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-TYP-001",
+          "已知类型的调用应满足声明的参数契约",
+          "第7章 类型注解与公共接口",
+          "类型错误",
+          "参数类型",
+          "mypy",
+          "类型契约",
+          "arg-type",
+          "调用签名"
+        ],
+        "preflight_zh": [
+          "确认声明类型、调用方实际值和项目静态目标版本。",
+          "识别 Any、运行时输入和类型收窄可能隐藏的边界。"
+        ],
+        "required_evidence_zh": [
+          "运行类型检查并以正常、非法和边界调用核对运行时结果。",
+          "搜索所有调用方，确认参数契约和返回类型没有单侧漂移。"
+        ],
+        "stop_conditions_zh": [
+          "期望类型、调用方契约或版本语义不清时停止。",
+          "只看 mypy 通过而未核对真实调用时不得宣称契约满足。"
+        ],
+        "human_decision_zh": [
+          "需要改变公共签名、泛型边界或兼容版本时由负责人裁决。"
         ]
       },
       "examples": {
@@ -3233,6 +4138,35 @@
           "Behavioral tests remain necessary to verify narrowing logic correctly excludes subtleties like `bool` subclasses of `int`."
         ]
       },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-TYP-002",
+          "未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散",
+          "第7章 类型注解与公共接口",
+          "外部载荷类型",
+          "object 收窄",
+          "Any 扩散",
+          "TypedDict 校验",
+          "运行时类型校验",
+          "cast"
+        ],
+        "preflight_zh": [
+          "标记外部不可信载荷进入核心逻辑的第一处边界。",
+          "定义结构校验、字段收窄、未知字段和错误去向。"
+        ],
+        "required_evidence_zh": [
+          "用缺字段、错类型、未知字段和嵌套异常载荷核对显式收窄。",
+          "验证核心函数不存在 Any 扩散，并检查类型检查与运行时断言互相一致。"
+        ],
+        "stop_conditions_zh": [
+          "载荷 schema、权威校验层或未知字段策略不清时停止。",
+          "只靠 cast、Any 或宽泛 ignore 时不得宣称类型安全。"
+        ],
+        "human_decision_zh": [
+          "需要改变外部 schema、兼容字段或错误响应时由负责人裁决。"
+        ]
+      },
       "examples": {
         "compliant": [
           {
@@ -3312,6 +4246,36 @@
           "Neither Ruff nor mypy can verify domain input contracts such as strict positive integer bounds, boolean rejection, surrogate-free SKU rules, or protocol-specific JSON policies.",
           "Code using `isinstance(value, int) and value > 0` passes both Ruff and strict mypy while silently accepting `True` at runtime.",
           "Annotating values read from `json.loads` (`Any`) passes strict mypy without preventing invalid runtime payloads."
+        ]
+      },
+      "agent": {
+        "priority": 1,
+        "trigger_terms": [
+          "PY-VAL-001",
+          "外部输入进入业务逻辑前必须按契约校验",
+          "第8章 类型收窄与输入校验",
+          "输入校验",
+          "非法输入",
+          "JSON 校验",
+          "字段范围",
+          "未知字段",
+          "边界校验",
+          "外部载荷"
+        ],
+        "preflight_zh": [
+          "写出输入字段、类型、范围、编码、重复项和未知字段策略。",
+          "为每类非法输入指定拒绝码、记录去向和是否继续处理。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，从真实入口覆盖正常、缺失、错类型、越界、重复、未知字段和恶意输入。",
+          "独立核对拒绝结果、持久化副作用、审计记录和部分成功状态。"
+        ],
+        "stop_conditions_zh": [
+          "验证权威、错误归属或非法输入处置不清时停止。",
+          "只测 happy path 或只凭异常存在而未核对副作用时不得宣称通过。"
+        ],
+        "human_decision_zh": [
+          "需要改变输入合同、拒绝码、部分成功或数据保留策略时由负责人裁决。"
         ]
       },
       "examples": {
@@ -3465,6 +4429,37 @@
         "not_covered_en": [
           "Neither Ruff nor mypy verifies RFC 9110 `412` vs `409` semantics or whether response DTOs omit private ORM fields.",
           "Separate FastAPI and Django integration checks exclude production authorization, network transport and asynchronous SQLAlchemy sessions."
+        ]
+      },
+      "agent": {
+        "priority": 2,
+        "trigger_terms": [
+          "PY-WEB-001",
+          "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）",
+          "第21章 Web API 与框架实践",
+          "HTTP API",
+          "If-Match",
+          "412",
+          "409",
+          "ETag",
+          "幂等键冲突",
+          "分页上限",
+          "Web 路由"
+        ],
+        "preflight_zh": [
+          "区分请求、响应、持久化模型和认证授权边界。",
+          "列出 If-Match、业务版本、幂等键同键异参和分页上限的状态码预期。"
+        ],
+        "required_evidence_zh": [
+          "运行隔离验证，验证 If-Match 失败零写入并返回 412，业务版本或同键异参冲突返回 409。",
+          "核对认证、并发、分页、持久化终态和重复请求的独立状态。"
+        ],
+        "stop_conditions_zh": [
+          "认证授权、版本权威或写入结果未知且无对账路径时停止。",
+          "只看 HTTP 响应而未核对持久化状态时不得宣称契约正确。"
+        ],
+        "human_decision_zh": [
+          "需要改变状态码、公共 API、幂等键或兼容响应时由负责人裁决。"
         ]
       },
       "examples": {

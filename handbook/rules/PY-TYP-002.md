@@ -61,6 +61,13 @@ url = "https://mypy.readthedocs.io/en/stable/dynamic_typing.html"
 kind = "tool-docs"
 verified_date = "2026-12-16"
 note_zh = "说明优先使用 `object` 替代 `Any` 以保留静态类型检查保护。"
+[agent]
+priority = 2
+trigger_terms = ["PY-TYP-002", "未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散", "第7章 类型注解与公共接口", "外部载荷类型", "object 收窄", "Any 扩散", "TypedDict 校验", "运行时类型校验", "cast"]
+preflight_zh = ["标记外部不可信载荷进入核心逻辑的第一处边界。", "定义结构校验、字段收窄、未知字段和错误去向。"]
+required_evidence_zh = ["用缺字段、错类型、未知字段和嵌套异常载荷核对显式收窄。", "验证核心函数不存在 Any 扩散，并检查类型检查与运行时断言互相一致。"]
+stop_conditions_zh = ["载荷 schema、权威校验层或未知字段策略不清时停止。", "只靠 cast、Any 或宽泛 ignore 时不得宣称类型安全。"]
+human_decision_zh = ["需要改变外部 schema、兼容字段或错误响应时由负责人裁决。"]
 ```
 
 ---

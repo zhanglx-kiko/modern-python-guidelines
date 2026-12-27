@@ -102,7 +102,8 @@ def test_version_propagation_and_individual_drift(tmp_path: Path) -> None:
 
     skill = root / "skills/modern-python-guidelines"
     refs = sorted((skill / "references").glob("*.md"))
-    assert len(refs) == 4
+    assert len(refs) == 5
+    routing = root / "generated/agent-routing.json"
     outputs = [
         root / "README.md",
         root / "README_EN.md",
@@ -111,6 +112,7 @@ def test_version_propagation_and_individual_drift(tmp_path: Path) -> None:
         skill / "SKILL.md",
         *refs,
         catalog,
+        routing,
     ]
     before = {path: path.read_bytes() for path in outputs}
     assert generate_artifacts(root) == []

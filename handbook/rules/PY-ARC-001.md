@@ -59,6 +59,13 @@ ref = "examples/replenishment/__main__.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-16"
 note_zh = "凌霄版推荐架构：业务核与薄入口分层，不引入无意义的 Java 式空壳接口与深层目录。"
+[agent]
+priority = 2
+trigger_terms = ["PY-ARC-001", "核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖", "第17章 项目结构与模块边界", "架构分层", "核心业务逻辑", "CLI 适配层", "Web 适配层", "依赖方向", "Protocol", "领域服务"]
+preflight_zh = ["画出适配层、核心逻辑和基础设施的依赖方向。", "确认核心函数输入、结构化结果和外部副作用的所有权。"]
+required_evidence_zh = ["从 CLI、Web 或测试入口调用核心逻辑并核对结构化结果。", "提供导入依赖检查和适配层、核心层行为回归结果。"]
+stop_conditions_zh = ["公共调用方或边界职责不清时停止大范围抽象重构。", "需要改变对外接口或跨层副作用时先请求契约决策。"]
+human_decision_zh = ["需要改变公共 API、模块归属或长期兼容承诺时由负责人裁决。"]
 ```
 
 ---

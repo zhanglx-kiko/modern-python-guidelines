@@ -50,19 +50,22 @@ def test_consecutive_generation_is_byte_identical(tmp_path: Path) -> None:
     assert generate_artifacts(root, check=False) == []
     ref_dir = root / "skills" / "modern-python-guidelines" / "references"
     first_json = (root / "generated" / "rules.json").read_bytes()
+    first_routing = (root / "generated" / "agent-routing.json").read_bytes()
     first_en = (root / "generated" / "rules.en.md").read_bytes()
     first_refs = {p.name: p.read_bytes() for p in sorted(ref_dir.glob("*.md"))}
-    assert len(first_refs) == 4
+    assert len(first_refs) == 5
 
     assert generate_artifacts(root, check=False) == []
     second_json = (root / "generated" / "rules.json").read_bytes()
+    second_routing = (root / "generated" / "agent-routing.json").read_bytes()
     second_en = (root / "generated" / "rules.en.md").read_bytes()
     second_refs = {p.name: p.read_bytes() for p in sorted(ref_dir.glob("*.md"))}
 
     assert first_json == second_json
+    assert first_routing == second_routing
     assert first_en == second_en
     assert first_refs == second_refs
-    for raw in (first_json, first_en, *first_refs.values()):
+    for raw in (first_json, first_routing, first_en, *first_refs.values()):
         assert b"\r" not in raw
         assert not raw.startswith(b"\xef\xbb\xbf")
     assert generate_artifacts(root, check=True) == []
@@ -127,6 +130,58 @@ def test_missing_required_field_is_rejected(tmp_path: Path) -> None:
 
     errors = generate_artifacts(root, check=True)
     assert any("summary_en" in err for err in errors)
+
+
+def test_agent_routing_contract_is_present_in_catalog(tmp_path: Path) -> None:
+    root = _copy_project_subset(tmp_path / "repo")
+    assert generate_artifacts(root, check=False) == []
+    payload = json.loads(
+        (root / "generated" / "rules.json").read_text(encoding="utf-8")
+    )
+    assert payload["rules"]
+    for rule in payload["rules"]:
+        routing = rule["agent"]
+        assert routing["priority"] in {1, 2, 3}
+        assert rule["id"] in routing["trigger_terms"]
+        assert routing["preflight_zh"]
+        assert routing["required_evidence_zh"]
+        assert routing["stop_conditions_zh"]
+        assert routing["human_decision_zh"]
+
+
+def test_skill_has_compact_fallback_routing_card(tmp_path: Path) -> None:
+    root = _copy_project_subset(tmp_path / "repo")
+    assert generate_artifacts(root, check=False) == []
+    refs = root / "skills/modern-python-guidelines/references"
+    routing = refs / "05-agent-routing.md"
+    text = routing.read_text(encoding="utf-8")
+    assert "AI Agent Routing Cards" in text
+    assert "route.py" in text and "rule.py" in text
+    assert "execution is prohibited" in text
+    assert "load only the matching topic slice" not in text
+    assert "| Rule ID | P | Topic | Trigger hints |" in text
+    assert "PY-FUN-001" in text
+    assert "**Preflight**" not in text
+    for name in (
+        "01-foundations-types-exceptions.md",
+        "02-resources-time-concurrency-db.md",
+        "03-architecture-security-web-ai.md",
+    ):
+        slice_text = (refs / name).read_text(encoding="utf-8")
+        assert "AI Routing Contract" not in slice_text
+        assert "**Routing card**" in slice_text
+    assert generate_artifacts(root, check=True) == []
+
+
+def test_agent_priority_must_match_constraint_level(tmp_path: Path) -> None:
+    root = _copy_project_subset(tmp_path / "repo")
+    rule = root / "handbook" / "rules" / "PY-TYP-001.md"
+    text = rule.read_text(encoding="utf-8").replace("priority = 1", "priority = 3", 1)
+    _write_lf(rule, text)
+    errors = generate_artifacts(root, check=True)
+    assert any(
+        "agent.priority 3 does not match level 'mandatory'" in err for err in errors
+    )
 
 
 def test_missing_code_reference_is_rejected(tmp_path: Path) -> None:
@@ -460,7 +515,8 @@ def test_rule_add_remove_updates_indexes_and_rejects_stale_rows(tmp_path: Path) 
     )
     english = root / "generated/rules.en.md"
     catalog = root / "generated/rules.json"
-    outputs = [*tables, reference, english, catalog]
+    routing = root / "generated" / "agent-routing.json"
+    outputs = [*tables, reference, english, catalog, routing]
     saved = {p: p.read_bytes() for p in outputs}
     # Keep the surrounding handbook links consistent in the reduced copy.
     chapter = next((root / "handbook/chapters").glob("24-*.md"))

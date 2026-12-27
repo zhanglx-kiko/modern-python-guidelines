@@ -90,6 +90,13 @@ url = "https://docs.astral.sh/ruff/rules/none-comparison/"
 kind = "tool-docs"
 verified_date = "2026-12-16"
 note_zh = "结合 Ruff 0.17.7 核实 `E711` 已由根配置 `E7` 组启用及精确诊断跨度。"
+[agent]
+priority = 1
+trigger_terms = ["PY-OBJ-002", "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器", "第3章 对象模型、数据类型与引用语义", "判空", "is None", "truthiness", "空列表与 None", "零值", "显式空值", "缺失值", "missing key", "explicit None", "set to None"]
+preflight_zh = ["区分 None、0、False、空字符串和空容器在业务中的不同含义。", "确认接口允许的缺省值和显式空值契约。"]
+required_evidence_zh = ["用 None、0、False、空字符串、空列表和非空值运行真值表对照。", "核对数据库、JSON 和 HTTP 边界的缺省与显式空值。"]
+stop_conditions_zh = ["缺省、空值和零值语义无法确认时停止。", "只用 truthiness 测试而未覆盖边界值时不得宣称判空正确。"]
+human_decision_zh = ["需要改变公共参数或数据格式的空值语义时由负责人裁决。"]
 ```
 
 ---

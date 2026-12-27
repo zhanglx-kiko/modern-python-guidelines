@@ -114,9 +114,7 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
             "Invalid float configuration for APP_TIMEOUT_SECONDS"
         ) from None
     if not (0.1 <= timeout <= 60.0):
-        raise ConfigValidationError(
-            "APP_TIMEOUT_SECONDS must be between 0.1 and 60.0"
-        )
+        raise ConfigValidationError("APP_TIMEOUT_SECONDS must be between 0.1 and 60.0")
 
     return ServiceConfig(
         api_base_url=base_url,

@@ -76,6 +76,13 @@ url = "https://docs.python.org/3.15/library/asyncio-task.html#task-groups"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-17"
 note_zh = "结构化并发 `TaskGroup` 保证退出块前所有工作协程均已完成或清理。"
+[agent]
+priority = 2
+trigger_terms = ["PY-ASY-002", "异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞", "第14章 异步编程与结构化并发", "并发上限", "有界并发", "无界扇出", "任务创建规模", "并发槽位", "bounded concurrency", "批量并发", "并发限制", "限制并发", "任务并发", "并发任务"]
+preflight_zh = ["确认任务总量、并发槽位、排队上限、单任务超时和取消契约。", "识别阻塞调用、外部副作用和创建规模与执行规模的差异。"]
+required_evidence_zh = ["运行隔离验证，用受控任务量核对同时执行数、排队上限、超时和取消统计。", "证明阻塞调用已隔离，并核对部分失败后的任务与副作用状态。"]
+stop_conditions_zh = ["并发边界、背压或阻塞调用归属不清时停止。", "只测小样本而未证明规模上限时不得宣称有界。"]
+human_decision_zh = ["需要改变吞吐、队列或外部副作用策略时由负责人裁决。"]
 ```
 
 ---

@@ -7,12 +7,12 @@
 
 [变更记录](./CHANGELOG.md) · [发布与校验](./RELEASE.md) · [Apache License 2.0](./LICENSE) · [GitHub Actions](https://github.com/zhanglx-kiko/modern-python-guidelines/actions/workflows/verify.yml)
 
-开发者可以从一次补货单导入读懂输入校验、错误隔离和重试的取舍。AI 编码、重构和审查时，可以按规则 ID 找到适用条件、例外、正反例与行为测试。
+这是一本面向开发者和代码评审者的**完整 Python 工程手册**。24 章从命名、函数和对象语义讲到并发、数据库、Web API、数据处理与 AI 应用，也讨论项目结构、测试和发布。读正文了解设计取舍与版本差异，做评审时按规则 ID 查适用条件、例外、正反例和行为测试。
 
 ## 从你要做的事开始
 
 1. **阅读手册**。按[角色和任务](./handbook/README.md)进入 24 章，遇到分歧先查[约束等级与裁决顺序](./handbook/conventions.md)。中文正式规则是唯一依据。
-2. **用于 AI 编码与审查**。从[五分钟接入](./ai/README.md)开始，按工具选一份常驻模板，保留项目约束。按任务查同版 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 或中文正式规则，核对例外并运行项目测试。
+2. **用于 AI 编码与审查**。从[五分钟接入](./ai/README.md)开始，按工具选一份常驻模板，并把[执行协议](./ai/agent-protocol.md)与[项目画像](./ai/profiles.toml)放到业务项目根目录。协议负责确定性规则路由、验证证据和停止条件，按任务再查同版 [Agent Skill](./skills/modern-python-guidelines/SKILL.md) 或中文正式规则，核对例外并运行项目测试。
 3. **验证示例或选择工程配置**。先用本页的隔离环境运行[补货单](./examples/replenishment/importer.py)。下游项目可单独选用[配置模板](./configs/README.md)，阅读无需安装工具。
 
 维护本仓库请读[贡献指南](./CONTRIBUTING.md)。下列验收命令用于本仓库，CI 在 Windows、Ubuntu 与 macOS 检查 Python，在 Ubuntu 构建文档站。
@@ -21,7 +21,11 @@
 
 ## 快速入口
 
-[复制开发与审核任务](./ai/tasks.md) · [离线评测](./ai/evaluation.md)
+| 日常开发问题 | 从这里开始 |
+| --- | --- |
+| 为什么第二次调用还能看到上一次的列表内容？ | [第 5 章 · 默认参数](./handbook/chapters/05-functions-and-call-semantics.md) |
+| JSONL 遇到坏行，什么时候可以继续读？ | [第 11 章 · 文件和记录的错误边界](./handbook/chapters/11-files-encoding-and-serialization.md) |
+| 逐行算税与汇总算税为什么差一分钱？ | [第 12 章 · 金额精度与舍入时机](./handbook/chapters/12-time-numbers-and-precision.md) |
 
 - **阅读全书 24 章与 7 条角色阅读路径**：[handbook/README.md](./handbook/README.md)
 - **凡例、三级约束与冲突裁决**：[handbook/conventions.md](./handbook/conventions.md)
@@ -30,7 +34,7 @@
 - **结构化规则字典（自动生成）**：[generated/rules.json](./generated/rules.json)
 - **可运行业务与工程样板**：[补货单逐行导入样板](./examples/replenishment/importer.py) · [mixed.jsonl](./examples/data/mixed.jsonl) · [全书核心规则模式样板](./examples/patterns/)
 - **下游工程配置模板**：[configs/README.md](./configs/README.md)（新项目 / 公共库 / 存量渐进接入 / EditorConfig）
-- **下游 AI 模板与 Agent Skill**：[ai/README.md](./ai/README.md) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md)
+- **下游 AI 模板与执行层**：[ai/README.md](./ai/README.md) · [ai/agent-protocol.md](./ai/agent-protocol.md) · [ai/profiles.toml](./ai/profiles.toml) · [skills/modern-python-guidelines/SKILL.md](./skills/modern-python-guidelines/SKILL.md) · [复制开发与审核任务](./ai/tasks.md) · [离线评测](./ai/evaluation.md)
 - **静态文档站与持续集成**：[site/README.md](./site/README.md) · [.github/workflows/verify.yml](./.github/workflows/verify.yml)
 - **贡献与维护流程**：[CONTRIBUTING.md](./CONTRIBUTING.md) · **开源许可证**：[Apache License 2.0](./LICENSE)
 
@@ -38,7 +42,7 @@
 
 ## 已实现的正式规则
 
-全部正式规则以 `handbook/rules/*.md` 为唯一事实源，与可执行正反例及行为测试严格绑定，按章归类（完整 24 章导航见 [handbook/README.md](./handbook/README.md)）：
+下表按规则 ID 排序。每条规则都在 `handbook/rules/*.md` 中唯一定义，并关联可执行的正反例和行为测试。按主题查阅请用[全书 24 章导航](./handbook/README.md)。
 
 <!-- derived: rules -->
 | 规则 ID | 约束等级 | 所属章节 | 版本作用域 | 中文标题 | 自动化与评审边界 |

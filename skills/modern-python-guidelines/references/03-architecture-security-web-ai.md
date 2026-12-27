@@ -10,16 +10,16 @@
 
 ## Quick Summary Table
 
-| Rule ID | Level | Chapter | Python Scope | Coverage | Summary |
-| --- | --- | --- | --- | --- | --- |
-| `PY-ARC-001` | Recommended (`【推荐】`) | Ch. 17 | `Python 3.11–3.15` | `manual` | Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests. |
-| `PY-PKG-001` | Recommended (`【推荐】`) | Ch. 18 | `Python 3.11–3.15` | `manual` | Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies. |
-| `PY-TST-001` | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files. |
-| `PY-SEC-001` | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values. |
-| `PY-WEB-001` | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts. |
-| `PY-MEM-001` | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
-| `PY-LLM-001` | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing. |
-| `PY-AGT-001` | Reference (`【参考】`) | Ch. 24 | `Python 3.11–3.15` | `manual` | Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately. |
+| Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PY-ARC-001` | P2 | Recommended (`【推荐】`) | Ch. 17 | `Python 3.11–3.15` | `manual` | Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests. |
+| `PY-PKG-001` | P2 | Recommended (`【推荐】`) | Ch. 18 | `Python 3.11–3.15` | `manual` | Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies. |
+| `PY-TST-001` | P1 | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files. |
+| `PY-SEC-001` | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values. |
+| `PY-WEB-001` | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts. |
+| `PY-MEM-001` | P3 | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements. |
+| `PY-LLM-001` | P1 | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing. |
+| `PY-AGT-001` | P3 | Reference (`【参考】`) | Ch. 24 | `Python 3.11–3.15` | `manual` | Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately. |
 
 ## Detailed Guardrails
 
@@ -29,8 +29,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第17章 项目结构与模块边界
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有兼具核心业务规则与 CLI / Web / 批处理入口的工程项目。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests.
+
 
 **正式条款** (`handbook/rules/PY-ARC-001.md`)
 
@@ -57,8 +59,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第18章 环境、包管理与构建发布
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有应用服务、验证工程与对外发布公共库/SDK 的 `pyproject.toml` 与依赖锁定治理。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Pin full transitive dependency graphs via lockfiles (e.g., `uv.lock`) for applications and CI/verification repos inside isolated venvs, while public libraries should declare a `requires-python` floor without arbitrary upper caps and avoid hard-pinning consumer runtime dependencies.
+
 
 **正式条款** (`handbook/rules/PY-PKG-001.md`)
 
@@ -89,8 +93,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第19章 测试与工程质量门禁
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有工程测试验收入口、CI 质量门禁脚本与缺陷回归验证流程。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never judge a test gate solely by `pytest` exit code `0`; verify real collected/executed/passed/failed/skipped/deselected counts (including teardown skips), prevent collect-only or silent filter bypasses, and keep read-only gates from mutating repository files.
+
 
 **正式条款** (`handbook/rules/PY-TST-001.md`)
 
@@ -123,8 +129,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有读取环境变量、密钥配置与输出启动/拒绝日志的安全边界代码。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Validate required startup config upfront into a typed immutable dataclass (using `field(repr=False)` on secrets), reject missing secrets instead of falling back to hardcoded defaults, and raise redacted errors with `from None` so neither `str(err)` nor default `traceback.format_exception` echoes raw values.
+
 
 **正式条款** (`handbook/rules/PY-SEC-001.md`)
 
@@ -156,8 +164,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第21章 Web API 与框架实践
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下实现条件更新（ETag / `If-Match`）、业务乐观锁与幂等键冲突裁决的 HTTP/REST Web API。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Separate HTTP request/response models from ORM entities; per RFC 9110, refuse writes and return `412 Precondition Failed` when strong `If-Match` comparison evaluates false (with the standard `2xx` exception when the exact state change already succeeded), while reserving `409 Conflict` for application-level version or idempotency-key payload conflicts.
+
 
 **正式条款** (`handbook/rules/PY-WEB-001.md`)
 
@@ -190,8 +200,10 @@
 - **Level**: Reference (`【参考】`) | **Chapter**: 第22章 数据工程、性能与内存
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下处理大文件、长数据流或高频进程内缓存的数据管道与服务端组件。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Do not equate line-by-line input reading with bounded total memory when results/errors accumulate in O(N) lists; use bounded batch flushing for large streams, and understand `lru_cache` strong-reference eviction vs `cached_property` writable-`__dict__` requirements.
+
 
 **正式条款** (`handbook/rules/PY-MEM-001.md`)
 
@@ -224,8 +236,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第23章 AI 应用工程实践
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有消费大语言模型结构化输出或执行 AI 工具调用（Tool Calling）的业务应用。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Treat LLM outputs as untrusted external data: validate schema and authoritative domain constraints (e.g., SKU allowlists), enforce explicit blank-candidate handling so `total == valid + rejected + explicitly_skipped`, and bind human confirmation to the exact action, scope and payload before high-risk writes. Recheck current permissions and master data before writing.
+
 
 **正式条款** (`handbook/rules/PY-LLM-001.md`)
 
@@ -260,8 +274,10 @@
 - **Level**: Reference (`【参考】`) | **Chapter**: 第24章 AI Coding Agent 协同规约
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 研发仓库中所有参与编码、重构、文档更新与验收报告的 AI Coding Agent 协同工作流。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Before editing, inspect `pyproject.toml`, lockfiles, target Python version, and workspace state; on delivery, report real commands, exact final CPython versions, and outcomes without inferring untested minor versions or mistaking pre-releases for final builds. Use a current-only product baseline only after confirmation of non-use, disposable data and no old-version support. Keep runtime commitments. Check real effects, scope rechecks to evidence and judge each stage separately.
+
 
 **正式条款** (`handbook/rules/PY-AGT-001.md`)
 

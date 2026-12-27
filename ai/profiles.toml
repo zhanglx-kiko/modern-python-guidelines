@@ -1,0 +1,40 @@
+schema_version = 1
+
+# These profiles narrow retrieval and validation focus. They never disable the
+# baseline rules listed below or the target project's own instructions.
+baseline_rules = ["PY-SEC-001", "PY-VAL-001", "PY-TST-001"]
+
+[profiles.library]
+title_zh = "公共库或 SDK"
+signals = ["public API", "公共库", "client library", "Python library", "SDK", "py.typed", "pyproject.toml", "打包", "发布包"]
+focus_rules = ["PY-MOD-001", "PY-MOD-002", "PY-TYP-001", "PY-TYP-002", "PY-ARC-001", "PY-PKG-001"]
+verification = ["minimum_python", "import_side_effects", "public_api_contract", "clean_install", "compatibility_matrix"]
+stop_conditions = ["public contract or supported Python range is unclear", "a breaking change lacks an authorized compatibility decision"]
+
+[profiles.cli_batch]
+title_zh = "CLI 或批处理"
+signals = ["argparse", "console script", "command line", "command-line", "命令行", "CLI", "批处理", "JSONL", "导入工具", "exit code"]
+focus_rules = ["PY-VAL-001", "PY-FIO-001", "PY-EXC-001", "PY-EXC-002", "PY-RES-001", "PY-PKG-001"]
+verification = ["invalid_input", "partial_success", "exit_code", "repeat_execution", "interrupted_recovery"]
+stop_conditions = ["input ownership or partial-failure semantics are undefined", "the requested command would mutate real data without explicit authorization"]
+
+[profiles.web_service]
+title_zh = "Web 服务或 HTTP API"
+signals = ["FastAPI", "Django", "Flask", "ASGI", "WSGI", "HTTP API", "Web 服务", "HTTP 接口", "PATCH 接口", "API 端点", "If-Match", "Web 路由", "API 路由"]
+focus_rules = ["PY-VAL-001", "PY-SEC-001", "PY-NET-001", "PY-DBT-001", "PY-DBT-002", "PY-ASY-001", "PY-ASY-002", "PY-WEB-001"]
+verification = ["authentication_authorization", "status_codes", "timeout_budget", "concurrency", "persisted_state", "redacted_error"]
+stop_conditions = ["authentication, authorization, or tenant ownership is not authoritative", "an external write timed out without a reconciliation path", "a migration or rollback can cause irreversible data loss"]
+
+[profiles.data_processing]
+title_zh = "数据处理或数据工程"
+signals = ["ETL", "pipeline", "数据处理", "数据管道", "pandas", "CSV", "JSONL", "流式处理", "warehouse"]
+focus_rules = ["PY-ITR-001", "PY-MEM-001", "PY-FIO-001", "PY-VAL-001", "PY-DBT-001", "PY-DBT-002", "PY-RES-001"]
+verification = ["large_input", "slow_consumer", "memory_bound", "duplicate_input", "transaction_rollback", "independent_state_check"]
+stop_conditions = ["the authoritative source or deduplication key is unclear", "a retry can duplicate an external side effect", "the required recovery state cannot be independently checked"]
+
+[profiles.ai_application]
+title_zh = "AI 应用或模型驱动流程"
+signals = ["LLM", "大语言模型", "RAG", "模型输出", "模型驱动", "prompt", "提示词", "embedding", "智能体", "tool call", "AI 应用"]
+focus_rules = ["PY-LLM-001", "PY-VAL-001", "PY-TYP-002", "PY-SEC-001", "PY-NET-001", "PY-DBT-001", "PY-WEB-001"]
+verification = ["candidate_conservation", "schema_validation", "authority_check", "permission_recheck", "human_confirmation", "write_before_effect"]
+stop_conditions = ["model output would directly trigger a high-risk side effect", "approval identity or current permission cannot be rechecked", "the model result is used as the expected value for its own validation"]

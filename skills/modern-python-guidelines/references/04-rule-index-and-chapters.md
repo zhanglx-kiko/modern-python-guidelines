@@ -37,38 +37,38 @@
 
 ## Complete Formal Rule Directory
 
-| Rule ID | Level | Chapter | Scope | Coverage | Tool Mappings | Chinese Title |
-| --- | --- | --- | --- | --- | --- | --- |
-| [`PY-AGT-001`](./03-architecture-security-web-ai.md) | Reference (`【参考】`) | Ch. 24 | `Python 3.11–3.15` | `manual` | behavioral tests + review | AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界 |
-| [`PY-ARC-001`](./03-architecture-security-web-ai.md) | Recommended (`【推荐】`) | Ch. 17 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖 |
-| [`PY-ASY-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异步任务被取消时必须完成必要资源清理并允许取消向上传播 |
-| [`PY-ASY-002`](./02-resources-time-concurrency-db.md) | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞 |
-| [`PY-CLS-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory` |
-| [`PY-CLS-002`](./01-foundations-types-exceptions.md) | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol` |
-| [`PY-CON-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证 |
-| [`PY-DBT-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态 |
-| [`PY-DBT-002`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认 |
-| [`PY-EXC-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (B904; configured) | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 |
-| [`PY-EXC-002`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (E722; configured) | 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号 |
-| [`PY-FIO-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | `ruff` (PLW1514; candidate) | 文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误 |
-| [`PY-FUN-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | `ruff` (B006; configured) | 避免默认参数导致意外共享可变状态 |
-| [`PY-FUN-002`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | `ruff` (B023; configured) | 循环内构建延迟执行的闭包时必须显式捕获当次迭代值 |
-| [`PY-ITR-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 一次性迭代器不得在未明确物化或重放契约下被重复消费 |
-| [`PY-LLM-001`](./03-architecture-security-web-ai.md) | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 |
-| [`PY-MEM-001`](./03-architecture-security-web-ai.md) | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 |
-| [`PY-MOD-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 |
-| [`PY-MOD-002`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | `ruff` (F403; configured) | 生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界 |
-| [`PY-NAM-001`](./01-foundations-types-exceptions.md) | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数 |
-| [`PY-NET-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试 |
-| [`PY-NUM-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略 |
-| [`PY-OBJ-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 复制含嵌套可变状态的业务对象时必须明确保证隔离边界 |
-| [`PY-OBJ-002`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | `ruff` (E711; configured) | 判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器 |
-| [`PY-PKG-001`](./03-architecture-security-web-ai.md) | Recommended (`【推荐】`) | Ch. 18 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖 |
-| [`PY-RES-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源 |
-| [`PY-SEC-001`](./03-architecture-security-web-ai.md) | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值 |
-| [`PY-TIM-001`](./02-resources-time-concurrency-db.md) | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | `ruff` (DTZ005; configured) | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 |
-| [`PY-TST-001`](./03-architecture-security-web-ai.md) | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 |
-| [`PY-TYP-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | `mypy` (arg-type; configured) | 已知类型的调用应满足声明的参数契约 |
-| [`PY-TYP-002`](./01-foundations-types-exceptions.md) | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散 |
-| [`PY-VAL-001`](./01-foundations-types-exceptions.md) | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部输入进入业务逻辑前必须按契约校验 |
-| [`PY-WEB-001`](./03-architecture-security-web-ai.md) | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`） |
+| Rule ID | Priority | Level | Chapter | Scope | Coverage | Tool Mappings | Chinese Title |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [`PY-AGT-001`](./03-architecture-security-web-ai.md) | P3 | Reference (`【参考】`) | Ch. 24 | `Python 3.11–3.15` | `manual` | behavioral tests + review | AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界 |
+| [`PY-ARC-001`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 17 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖 |
+| [`PY-ASY-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异步任务被取消时必须完成必要资源清理并允许取消向上传播 |
+| [`PY-ASY-002`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞 |
+| [`PY-CLS-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory` |
+| [`PY-CLS-002`](./01-foundations-types-exceptions.md) | P3 | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol` |
+| [`PY-CON-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证 |
+| [`PY-DBT-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态 |
+| [`PY-DBT-002`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认 |
+| [`PY-EXC-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (B904; configured) | 在异常边界转换为领域异常时必须显式保留或裁决原始原因链 |
+| [`PY-EXC-002`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | `ruff` (E722; configured) | 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号 |
+| [`PY-FIO-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 11 | `Python 3.11–3.15` | `manual` | `ruff` (PLW1514; candidate) | 文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors="ignore"` 掩盖解码错误 |
+| [`PY-FUN-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | `ruff` (B006; configured) | 避免默认参数导致意外共享可变状态 |
+| [`PY-FUN-002`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | `ruff` (B023; configured) | 循环内构建延迟执行的闭包时必须显式捕获当次迭代值 |
+| [`PY-ITR-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 一次性迭代器不得在未明确物化或重放契约下被重复消费 |
+| [`PY-LLM-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 |
+| [`PY-MEM-001`](./03-architecture-security-web-ai.md) | P3 | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 |
+| [`PY-MOD-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 |
+| [`PY-MOD-002`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | `ruff` (F403; configured) | 生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界 |
+| [`PY-NAM-001`](./01-foundations-types-exceptions.md) | P2 | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数 |
+| [`PY-NET-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试 |
+| [`PY-NUM-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略 |
+| [`PY-OBJ-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 复制含嵌套可变状态的业务对象时必须明确保证隔离边界 |
+| [`PY-OBJ-002`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | `ruff` (E711; configured) | 判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器 |
+| [`PY-PKG-001`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 18 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖 |
+| [`PY-RES-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源 |
+| [`PY-SEC-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值 |
+| [`PY-TIM-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | `ruff` (DTZ005; configured) | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 |
+| [`PY-TST-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 |
+| [`PY-TYP-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | `mypy` (arg-type; configured) | 已知类型的调用应满足声明的参数契约 |
+| [`PY-TYP-002`](./01-foundations-types-exceptions.md) | P2 | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散 |
+| [`PY-VAL-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部输入进入业务逻辑前必须按契约校验 |
+| [`PY-WEB-001`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 21 | `Python 3.11–3.15` | `manual` | behavioral tests + review | Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`） |

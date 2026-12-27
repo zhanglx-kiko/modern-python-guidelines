@@ -71,6 +71,13 @@ ref = "handbook/conventions.md"
 kind = "lingxiao-decision"
 verified_date = "2026-12-16"
 note_zh = "凌霄版 AI 协同核心约定：先读真实配置、支持范围与工作区，按候选和阶段核对证据，区分已实测与未验证项。"
+[agent]
+priority = 3
+trigger_terms = ["PY-AGT-001", "AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界", "第24章 AI Coding Agent 协同规约", "修改前核查", "工作区现状", "目标 Python 版本", "验证证据", "未验证", "版本矩阵", "AI 编码"]
+preflight_zh = ["确认目标 Python 版本、项目边界、授权范围和当前工作区差异。", "区分本轮候选、已有记录和需要独立复现的证据。"]
+required_evidence_zh = ["运行实际入口或行为测试，报告命令、解释器、退出码和统计。", "列出未执行的版本、工具、环境验收和仍未验证的边界。"]
+stop_conditions_zh = ["目标版本、授权或数据保留义务无法确认时停止受影响写入。", "只有静态判断、收集结果或历史记录时不得宣称运行通过。"]
+human_decision_zh = ["规则例外、兼容承诺冲突或不可逆外部影响交由负责人裁决。"]
 ```
 
 ---

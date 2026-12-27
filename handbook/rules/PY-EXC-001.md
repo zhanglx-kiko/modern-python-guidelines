@@ -113,6 +113,13 @@ url = "https://docs.astral.sh/ruff/rules/raise-without-from-inside-except/"
 kind = "tool-docs"
 verified_date = "2026-12-26"
 note_zh = "结合 Ruff 0.17.7 CLI (`ruff rule B904`) 核实静态检查覆盖范围。"
+[agent]
+priority = 1
+trigger_terms = ["PY-EXC-001", "在异常边界转换为领域异常时必须显式保留或裁决原始原因链", "第9章 异常处理与错误模型", "异常链", "raise from", "__cause__", "__context__", "领域异常", "异常转换"]
+preflight_zh = ["列出边界异常、对外异常类型和需要保留的根因信息。", "确认日志、调试和对外响应各自允许展示的异常内容。"]
+required_evidence_zh = ["运行隔离验证，验证异常类型、__cause__、__context__、字符串和标准回溯输出。", "覆盖正常错误、底层失败和边界转换后的对照。"]
+stop_conditions_zh = ["公共错误契约或敏感信息展示边界不清时停止。", "只看异常类型而未核对原因链和日志时不得宣称保留正确。"]
+human_decision_zh = ["需要改变对外错误码、根因保留或隐私边界时由负责人裁决。"]
 ```
 
 ---

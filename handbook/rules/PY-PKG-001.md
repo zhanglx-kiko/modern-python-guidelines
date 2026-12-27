@@ -78,6 +78,13 @@ url = "https://docs.astral.sh/uv/concepts/projects/sync/"
 kind = "tool-docs"
 verified_date = "2026-12-16"
 note_zh = "说明 `uv lock --check` 与 `uv sync --locked` 的外层环境复现机制。"
+[agent]
+priority = 2
+trigger_terms = ["PY-PKG-001", "应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖", "第18章 环境、包管理与构建发布", "依赖锁定", "uv.lock", "requires-python", "虚拟环境", "传递依赖", "公共库依赖"]
+preflight_zh = ["识别应用、验证工程或公共库形态，确认最低 Python 和锁文件。", "检查依赖来源、版本约束、许可证和是否存在个人路径或凭据。"]
+required_evidence_zh = ["运行锁文件一致性、隔离安装、构建和最低版本检查。", "分别核对公共库 requires-python 与运行依赖，以及应用的完整传递依赖。"]
+stop_conditions_zh = ["支持范围、依赖来源或锁文件归属不清时停止。", "只看当前宿主安装而未核对干净隔离环境时不得宣称可复现。"]
+human_decision_zh = ["需要改变支持版本、锁文件、许可证或发布依赖策略时由负责人裁决。"]
 ```
 
 ---

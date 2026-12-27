@@ -68,6 +68,13 @@ ref = "examples/patterns/api_and_modules.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-16"
 note_zh = "凌霄版工程推荐：对外接口涉及量纲与多开关时优先显式单位与仅关键字参数。"
+[agent]
+priority = 2
+trigger_terms = ["PY-NAM-001", "对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数", "第1章 命名、布局与格式", "参数单位", "秒和毫秒", "金额单位", "关键字参数", "keyword-only", "可选开关", "timeout_ms"]
+preflight_zh = ["识别跨模块参数的单位、默认值和可选开关组合。", "确认调用方能从签名和名称区分秒、毫秒、金额或计数。"]
+required_evidence_zh = ["运行隔离验证，以错误单位、关键字和位置参数对照调用并核对实际效果。", "搜索全部调用方和序列化边界，验证命名与单位一致。"]
+stop_conditions_zh = ["参数单位、默认值或组合语义不清时停止。", "只改定义而未核对跨模块调用方时不得宣称兼容。"]
+human_decision_zh = ["需要改变公共参数、单位或默认开关时由负责人裁决。"]
 ```
 
 ---

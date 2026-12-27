@@ -315,6 +315,28 @@ class SourceRef:
 
 
 @dataclass(frozen=True, slots=True)
+class AgentRouting:
+    """Machine-readable routing hints for AI agents."""
+
+    priority: int
+    trigger_terms: tuple[str, ...]
+    preflight_zh: tuple[str, ...]
+    required_evidence_zh: tuple[str, ...]
+    stop_conditions_zh: tuple[str, ...]
+    human_decision_zh: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "priority": self.priority,
+            "trigger_terms": list(self.trigger_terms),
+            "preflight_zh": list(self.preflight_zh),
+            "required_evidence_zh": list(self.required_evidence_zh),
+            "stop_conditions_zh": list(self.stop_conditions_zh),
+            "human_decision_zh": list(self.human_decision_zh),
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class RuleSpec:
     rule_id: str
     source_path: str
@@ -343,6 +365,7 @@ class RuleSpec:
     violation_examples: tuple[ExampleRef, ...]
     behavior_tests: tuple[TestRef, ...]
     sources: tuple[SourceRef, ...]
+    agent: AgentRouting
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -374,6 +397,7 @@ class RuleSpec:
                 "not_covered_zh": list(self.not_covered_zh),
                 "not_covered_en": list(self.not_covered_en),
             },
+            "agent": self.agent.to_dict(),
             "examples": {
                 "compliant": [item.to_dict() for item in self.compliant_examples],
                 "violations": [item.to_dict() for item in self.violation_examples],
@@ -433,6 +457,74 @@ def _require_str_list(
     if not allow_empty and not result:
         raise RuleValidationError(f"{ctx}: field '{key}' must not be empty")
     return tuple(result)
+
+
+def _parse_agent_routing(
+    raw: object,
+    *,
+    rel_source: str,
+    rule_id: str,
+    title_zh: str,
+    chapter_zh: str,
+    level: str,
+    requires_human_review: bool,
+    coverage: str,
+) -> AgentRouting:
+    """Parse the AI routing contract attached to a formal rule."""
+    if not isinstance(raw, dict):
+        raise RuleValidationError(f"{rel_source}: missing [agent] table")
+
+    priority = raw.get("priority")
+    if type(priority) is not int or priority not in {1, 2, 3}:
+        raise RuleValidationError(
+            f"{rel_source}: agent.priority must be integer 1, 2, or 3"
+        )
+    expected_priority = {"mandatory": 1, "recommended": 2, "reference": 3}[level]
+    if priority != expected_priority:
+        raise RuleValidationError(
+            f"{rel_source}: agent.priority {priority} does not match level {level!r} "
+            f"(expected {expected_priority})"
+        )
+
+    trigger_terms = _require_str_list(raw, "trigger_terms", rel_source)
+    if not trigger_terms:
+        raise RuleValidationError(
+            f"{rel_source}: agent.trigger_terms must not be empty"
+        )
+    required_terms = {rule_id, title_zh, chapter_zh}
+    if not required_terms.issubset(trigger_terms):
+        missing = sorted(required_terms.difference(trigger_terms))
+        raise RuleValidationError(
+            f"{rel_source}: agent.trigger_terms missing canonical terms {missing!r}"
+        )
+
+    preflight = _require_str_list(raw, "preflight_zh", rel_source)
+    evidence = _require_str_list(raw, "required_evidence_zh", rel_source)
+    stops = _require_str_list(raw, "stop_conditions_zh", rel_source)
+    human = _require_str_list(raw, "human_decision_zh", rel_source)
+    if not preflight or not evidence or not stops or not human:
+        raise RuleValidationError(
+            f"{rel_source}: agent preflight/evidence/stop/human lists must not be empty"
+        )
+    if requires_human_review and not human:
+        raise RuleValidationError(
+            f"{rel_source}: human review rules require agent.human_decision_zh"
+        )
+    if coverage == "manual" and not any(
+        "运行" in item or "测试" in item for item in evidence
+    ):
+        raise RuleValidationError(
+            f"{rel_source}: manual rules require agent evidence to mention runtime/test evidence"
+        )
+
+    return AgentRouting(
+        priority=priority,
+        trigger_terms=trigger_terms,
+        preflight_zh=preflight,
+        required_evidence_zh=evidence,
+        stop_conditions_zh=stops,
+        human_decision_zh=human,
+    )
 
 
 def _require_dict_list(
@@ -971,6 +1063,17 @@ def parse_rule_file(rule_path: Path, repo_root: Path) -> RuleSpec:
     not_covered_zh = _require_str_list(automation_raw, "not_covered_zh", rel_source)
     not_covered_en = _require_str_list(automation_raw, "not_covered_en", rel_source)
 
+    agent = _parse_agent_routing(
+        meta.get("agent"),
+        rel_source=rel_source,
+        rule_id=rule_id,
+        title_zh=title_zh,
+        chapter_zh=chapter_zh,
+        level=level,
+        requires_human_review=requires_human_review,
+        coverage=coverage,
+    )
+
     tools_raw = _require_dict_list(
         automation_raw,
         "tools",
@@ -1150,6 +1253,7 @@ def parse_rule_file(rule_path: Path, repo_root: Path) -> RuleSpec:
         violation_examples=violation_tuple,
         behavior_tests=tuple(behavior_tests),
         sources=tuple(sources),
+        agent=agent,
     )
 
 

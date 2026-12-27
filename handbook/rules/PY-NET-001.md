@@ -88,6 +88,13 @@ url = "https://docs.python.org/3.15/library/time.html#time.monotonic"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-17"
 note_zh = "使用单调时钟管控端到端整体截止预算。"
+[agent]
+priority = 1
+trigger_terms = ["PY-NET-001", "外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试", "第15章 网络请求与外部调用", "网络重试", "结果未知", "请求超时", "幂等重放", "重试预算", "HTTP 写入", "timeout", "timeouts", "retry"]
+preflight_zh = ["确认单次超时、整体预算、重试次数和下游幂等协议。", "区分确知未发送、明确拒绝、已成功和结果未知四种状态。"]
+required_evidence_zh = ["运行隔离验证，注入超时、连接失败、明确拒绝和结果未知，并核对单调预算。", "验证重试仅在同作用域、同键、同载荷可重放且有查单或对账路径时发生。"]
+stop_conditions_zh = ["结果未知且没有权威回执、查单、幂等或对账依据时停止重试。", "只凭后续失败或日志推断前一次未成功时不得宣称安全。"]
+human_decision_zh = ["需要改变重试、幂等、对账或外部写入策略时由负责人裁决。"]
 ```
 
 ---

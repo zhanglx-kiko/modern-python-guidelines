@@ -78,6 +78,13 @@ ref = "examples/patterns/core_patterns.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-16"
 note_zh = "凌霄版工程决策：优先单次流式归约，不要求所有迭代器一律先转为 list；按数据规模在单次消费、显式有界物化与重放源之间合理取舍。"
+[agent]
+priority = 1
+trigger_terms = ["PY-ITR-001", "一次性迭代器不得在未明确物化或重放契约下被重复消费", "第4章 集合、迭代器与生成器", "迭代器重复消费", "一次性迭代器", "Iterator", "Iterable", "重复遍历", "生成器耗尽"]
+preflight_zh = ["确认输入是可重放 Iterable 还是一次性 Iterator。", "列出每次消费顺序、物化成本和重复读取的预期。"]
+required_evidence_zh = ["运行隔离验证，重复消费同一对象并核对空结果、顺序和物化后的行为。", "在大输入对照中记录是否完整物化及其资源成本。"]
+stop_conditions_zh = ["重放契约或物化内存预算不清时停止。", "只测列表而未测一次性迭代器时不得宣称可重复消费。"]
+human_decision_zh = ["需要改变消费次数、缓存策略或公共迭代契约时由负责人裁决。"]
 ```
 
 ---

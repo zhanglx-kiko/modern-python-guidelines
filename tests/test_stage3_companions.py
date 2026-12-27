@@ -288,7 +288,8 @@ def test_ai_templates_and_skill_portability() -> None:
     rel_md_files = [
         p.relative_to(skill_dir).as_posix() for p in sorted(skill_dir.rglob("*.md"))
     ]
-    assert len(rel_md_files) == 5
+    assert len(rel_md_files) == 6
+    assert "references/05-agent-routing.md" in rel_md_files
     _, _, link_errors = check_markdown_links(skill_dir, rel_md_files)
     assert link_errors == []
 

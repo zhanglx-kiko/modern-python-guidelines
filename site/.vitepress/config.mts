@@ -80,7 +80,7 @@ export default defineConfig({
   cacheDir: '../target/site-cache',
   title: '现代 Python 开发手册（凌霄版）',
   description:
-    `面向 Python 3.11–3.15 的现代工程规范体系，含 24 章中文手册、正式规则、工程配置与 AI 编码指南（${version}）`,
+    `完整 Python 3.11–3.15 工程手册，含 24 章中文正文、案例、正式规则、工程配置与 AI 编码指南（${version}）`,
   head: [
     ['meta', { name: 'handbook-version', content: version }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }]
@@ -210,7 +210,7 @@ export default defineConfig({
       link: '/en/',
       title: 'Modern Python Guidelines (Lingxiao Edition)',
       description:
-        `Modern Python (3.11–3.15) engineering guidelines with 24 handbook chapters, formal rules, Ruff/mypy/pytest templates and AI coding guidance (${version}).`,
+        `A complete Python 3.11–3.15 engineering handbook with 24 chapters in Chinese, examples, formal rules, testing tools and AI coding guidance (${version}).`,
       themeConfig: {
         siteTitle: 'Modern Python Guidelines',
         nav: [

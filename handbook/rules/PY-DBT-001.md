@@ -148,6 +148,13 @@ ref = "examples/patterns/sqlite_transactions.py"
 kind = "lingxiao-decision"
 verified_date = "2026-12-16"
 note_zh = "凌霄版工程决策：事务提交与回滚测试必须使用独立连接读取最终落盘状态，且明确区分本地 SQLite 样板验证与生产数据库差异。"
+[agent]
+priority = 1
+trigger_terms = ["PY-DBT-001", "多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态", "第16章 数据库、事务与缓存一致性", "事务回滚", "部分写入", "数据库事务", "atomic transaction", "独立连接核对", "中途失败"]
+preflight_zh = ["列出事务边界、写入顺序、失败点和提交责任。", "写出成功、途中失败、重复执行和中断后的持久化预期。"]
+required_evidence_zh = ["运行隔离验证，在每个关键写入点注入失败，并用独立连接核对提交或回滚状态。", "验证外部副作用与数据库事务的恢复、补偿和审计记录。"]
+stop_conditions_zh = ["事务边界或外部副作用无法共同裁决时停止。", "只看调用返回值而未查独立持久化状态时不得宣称原子。"]
+human_decision_zh = ["需要改变事务、补偿、迁移或恢复契约时由负责人裁决。"]
 ```
 
 ---

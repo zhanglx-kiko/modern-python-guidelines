@@ -84,6 +84,13 @@ url = "https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-no
 kind = "tool-docs"
 verified_date = "2026-12-18"
 note_zh = "mypy 2.4.1 在本仓库配置下接受列入 `__all__` 的导入名和显式同名重导出。"
+[agent]
+priority = 1
+trigger_terms = ["PY-MOD-002", "生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界", "第2章 模块、导入与文档字符串", "通配符导入", "import *", "__all__", "公共导出", "模块 API"]
+preflight_zh = ["确定模块公共导出集合和内部符号边界。", "核对调用方是否依赖隐式导出或导入顺序。"]
+required_evidence_zh = ["运行隔离验证，检查通配符导入、__all__ 和实际 import 行为。", "用公共调用方和内部符号对照验证导出变更影响。"]
+stop_conditions_zh = ["下游依赖或公共导出边界不清时停止删除或重命名。", "只看源码而未运行实际导入时不得宣称导出稳定。"]
+human_decision_zh = ["需要改变公共导出、弃用符号或包级 API 时由负责人裁决。"]
 ```
 
 ---

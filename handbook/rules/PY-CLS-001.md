@@ -67,6 +67,13 @@ url = "https://docs.python.org/3.15/library/dataclasses.html#mutable-default-val
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "说明 `dataclass` 必须通过 `field(default_factory=...)` 构造可变字段默认值，并明确 `frozen=True` 仅保护顶层重绑定。"
+[agent]
+priority = 1
+trigger_terms = ["PY-CLS-001", "禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`", "第6章 类、数据模型与组合设计", "类属性共享", "可变类属性", "default_factory", "实例间共享", "数据类默认值"]
+preflight_zh = ["区分类级共享状态与每个实例独立状态，并确认所有权。", "列出空实例、多个实例和并发访问时的预期身份与内容。"]
+required_evidence_zh = ["运行隔离验证，创建多个实例并验证可变字段不意外共享。", "检查数据类默认值、序列化和重复调用后的对象身份。"]
+stop_conditions_zh = ["共享状态是否有意设计或由谁清理无法确认时停止。", "只看单实例结果时不得宣称实例隔离。"]
+human_decision_zh = ["需要改变对象身份、序列化或公共构造契约时由负责人裁决。"]
 ```
 
 ---

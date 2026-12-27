@@ -66,6 +66,13 @@ url = "https://docs.python.org/3.15/library/tracemalloc.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-16"
 note_zh = "提供精确的 Python 内存分配快照与对比工具。"
+[agent]
+priority = 3
+trigger_terms = ["PY-MEM-001", "大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期", "第22章 数据工程、性能与内存", "内存上限", "内存增长", "大文件处理", "批量刷新", "lru_cache", "cached_property", "慢消费者"]
+preflight_zh = ["固定输入规模、记录分布、慢消费者和内存预算。", "区分输入读取、结果累计、错误累计和缓存对象生命周期。"]
+required_evidence_zh = ["运行隔离验证，用大输入和慢消费者测量峰值内存、批量刷新和错误累计。", "验证缓存淘汰、强引用和对象可回收边界。"]
+stop_conditions_zh = ["任何 O(N) 累计是否被允许或内存预算不清时停止。", "只看逐行读取而未测结果列表和缓存时不得宣称有界内存。"]
+human_decision_zh = ["需要改变保留策略、缓存上限或数据完整性取舍时由负责人裁决。"]
 ```
 
 ---

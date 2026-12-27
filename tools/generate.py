@@ -46,11 +46,16 @@ SKILL_REF_SLICES: tuple[tuple[str, str, int, int], ...] = (
     ),
 )
 
+# The routing cards are intentionally kept in one compact reference.  Keeping
+# them outside the topic slices prevents every slice from repeating the same
+# execution-layer fields for its rules.
+AGENT_ROUTING_REFERENCE = "05-agent-routing.md"
+
 
 def render_rules_json(rules: Sequence[RuleSpec], version: str) -> str:
     """Render deterministic JSON rule catalog with zero runtime timestamps."""
     payload: dict[str, object] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "project": "modern-python-guidelines",
         "handbook_version": version,
         "release_status": "unreleased" if version == UNRELEASED else "versioned",
@@ -64,6 +69,26 @@ def render_rules_json(rules: Sequence[RuleSpec], version: str) -> str:
         ),
         "rule_count": len(rules),
         "rules": [rule.to_dict() for rule in rules],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def render_agent_routing_json(rules: Sequence[RuleSpec], version: str) -> str:
+    """Render the compact routing catalog consumed by the offline AI router."""
+    payload: dict[str, object] = {
+        "schema_version": 1,
+        "project": "modern-python-guidelines",
+        "handbook_version": version,
+        "source_of_truth": "handbook/rules",
+        "rule_count": len(rules),
+        "rules": [
+            {
+                "id": rule.rule_id,
+                "priority": rule.agent.priority,
+                "trigger_terms": list(rule.agent.trigger_terms),
+            }
+            for rule in rules
+        ],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
@@ -187,6 +212,67 @@ def _portable_clause(text: str) -> str:
     return re.sub(r"\[([^\]]+)\]\(\.{1,2}/[^)]+\)", r"\1", text)
 
 
+def render_agent_routing_md(rules: Sequence[RuleSpec], version: str) -> str:
+    """Render a manual routing fallback for clients without script execution.
+
+    Trigger terms remain in the structured catalog and rule metadata so this
+    human-readable card does not duplicate the largest routing field for every
+    rule.  The deterministic router consumes those terms directly.
+    """
+    lines: list[str] = [
+        "# AI Agent Routing Cards",
+        "",
+        "<!-- Generated automatically by `python -m tools.generate`. "
+        "Do not edit manually. -->",
+        "",
+        f"- **Handbook version** `{version}`",
+        "Use this card when `route.py` is unavailable or execution is prohibited.",
+        "- **Merge order**: baseline rules, matched profile focus rules, then trigger-term matches.",
+        "- **Priority order**: P1, P2, P3, then stable rule ID order.",
+        "Trigger hints omit ID, title and chapter aliases. See `generated/agent-routing.json` for all terms.",
+        "",
+        "When clauses are needed, use `rule.py` with matching sources if permitted. "
+        "Otherwise read the exact ID in its topic slice or Chinese source. "
+        "For high-risk tasks check all `[agent]` fields in the source.",
+        "",
+        "| Rule ID | P | Topic | Trigger hints | Preflight | Evidence | Stop | Human decision |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+
+    def compact(items: tuple[str, ...]) -> str:
+        """Keep one actionable hint here; full lists remain in the rule source."""
+        if not items:
+            return "—"
+        return items[0].replace("|", "／") + (
+            "（其余见规则元数据）" if len(items) > 1 else ""
+        )
+
+    for rule in sorted(rules, key=lambda item: (item.agent.priority, item.rule_id)):
+        aliases = {rule.rule_id, rule.title_zh, rule.chapter_zh}
+        trigger_hints = "、".join(
+            term for term in rule.agent.trigger_terms if term not in aliases
+        ).replace("|", "／")
+
+        lines.append(
+            f"| `{rule.rule_id}` | `P{rule.agent.priority}` | "
+            f"`{_slice_name_for_chapter(rule.chapter_number)}` | "
+            f"{trigger_hints} | "
+            f"{compact(rule.agent.preflight_zh)} | "
+            f"{compact(rule.agent.required_evidence_zh)} | "
+            f"{compact(rule.agent.stop_conditions_zh)} | "
+            f"{compact(rule.agent.human_decision_zh)} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _slice_name_for_chapter(chapter_number: int) -> str:
+    """Return the generated topic slice containing a chapter."""
+    for filename, _, start, end in SKILL_REF_SLICES:
+        if start <= chapter_number <= end:
+            return filename
+    raise ValueError(f"No Skill reference slice contains chapter {chapter_number}")
+
+
 def render_skill_slice_md(
     rules: Sequence[RuleSpec],
     *,
@@ -214,12 +300,13 @@ def render_skill_slice_md(
         "",
         "## Quick Summary Table",
         "",
-        "| Rule ID | Level | Chapter | Python Scope | Coverage | Summary |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for rule in selected:
         lines.append(
-            f"| `{rule.rule_id}` | {LEVEL_EN[rule.level]} (`【{rule.level_zh}】`) | "
+            f"| `{rule.rule_id}` | P{rule.agent.priority} | "
+            f"{LEVEL_EN[rule.level]} (`【{rule.level_zh}】`) | "
             f"Ch. {rule.chapter_number} | `{rule.python_scope}` | `{rule.coverage}` | "
             f"{rule.summary_en} |"
         )
@@ -236,8 +323,15 @@ def render_skill_slice_md(
                 f"- **Level**: {LEVEL_EN[rule.level]} (`【{rule.level_zh}】`) | **Chapter**: {rule.chapter_zh}",
                 f"- **Scope**: `{rule.python_scope}` | **Applicability**: {rule.applicability_zh}",
                 f"- **Coverage**: `{rule.coverage}` | **Human Review Required**: `{rule.requires_human_review}`",
+                f"- **AI Priority**: `P{rule.agent.priority}` | **Routing card**: "
+                f"[05-agent-routing.md](./{AGENT_ROUTING_REFERENCE})",
                 "",
                 f"**Rule Summary**: {rule.summary_en}",
+                "",
+            ]
+        )
+        lines.extend(
+            [
                 "",
                 f"**正式条款** (`{rule.source_path}`)",
                 "",
@@ -326,8 +420,8 @@ def render_skill_index_md(rules: Sequence[RuleSpec], version: str) -> str:
             "",
             "## Complete Formal Rule Directory",
             "",
-            "| Rule ID | Level | Chapter | Scope | Coverage | Tool Mappings | Chinese Title |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
+            "| Rule ID | Priority | Level | Chapter | Scope | Coverage | Tool Mappings | Chinese Title |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     for rule in rules:
@@ -341,7 +435,8 @@ def render_skill_index_md(rules: Sequence[RuleSpec], version: str) -> str:
         )
         slice_file = slice_by_chapter[rule.chapter_number]
         lines.append(
-            f"| [`{rule.rule_id}`](./{slice_file}) | {LEVEL_EN[rule.level]} (`【{rule.level_zh}】`) | "
+            f"| [`{rule.rule_id}`](./{slice_file}) | P{rule.agent.priority} | "
+            f"{LEVEL_EN[rule.level]} (`【{rule.level_zh}】`) | "
             f"Ch. {rule.chapter_number} | `{rule.python_scope}` | `{rule.coverage}` | "
             f"{tool_str} | {rule.title_zh} |"
         )
@@ -420,11 +515,17 @@ def expected_derived_outputs(
     skill = skill_ref_dir.parent / "SKILL.md"
     outputs: dict[Path, str] = {
         repo_root / "generated" / "rules.json": render_rules_json(rules, version),
+        repo_root / "generated" / "agent-routing.json": render_agent_routing_json(
+            rules, version
+        ),
         repo_root / "generated" / "rules.en.md": render_rules_en_md(rules, version),
         skill: render_version_line(
             skill.read_text(encoding="utf-8"), version, skill.name
         ),
         skill_ref_dir / "04-rule-index-and-chapters.md": render_skill_index_md(
+            rules, version
+        ),
+        skill_ref_dir / AGENT_ROUTING_REFERENCE: render_agent_routing_md(
             rules, version
         ),
     }

@@ -4,7 +4,19 @@
 **手册版本** `1.0.0`
 
 - [变更记录](../CHANGELOG.md) · [五分钟接入 AI 编码与审查](../ai/README.md)
-- **规范体系**：两层结构——24 章精修工程正文（`handbook/chapters/*.md`）+ 唯一规范事实源正式规则（`handbook/rules/*.md`）
+
+这本**完整 Python 工程手册**面向日常开发、设计和代码评审。初学者可按角色选一条阅读路径，熟悉 Python 的读者可以直接查问题或按章浏览。24 章正文讲解常见写法、取舍、版本差异与验证方法。评审时再查章节关联的中文正式规则，核对约束等级、适用范围和例外。AI 编码助手按任务读取相关条款。
+
+## 按日常问题查阅
+
+| 遇到的问题 | 如何排查 |
+| --- | --- |
+| 两次操作为什么会改到同一份列表？ | 多次调用同一函数，查[第 5 章的默认参数](./chapters/05-functions-and-call-semantics.md)。新建两个实例后仍共享，查[第 6 章的类属性和默认工厂](./chapters/06-classes-and-data-models.md)。复制后仍共享嵌套内容，查[第 3 章的浅拷贝](./chapters/03-object-model-and-references.md)。 |
+| 导入 JSONL 时碰到坏行，该跳过还是停止？ | 在[第 8 章](./chapters/08-narrowing-and-input-validation.md)确定字段契约，用[第 11 章](./chapters/11-files-encoding-and-serialization.md)区分单条记录错误和文件级失败，再看[第 17 章](./chapters/17-project-structure-and-boundaries.md)怎样通过输出流与退出码报告结果。 |
+| 三笔税额相加为什么差一分钱？ | [第 12 章](./chapters/12-time-numbers-and-precision.md)对比逐行舍入的 `2.13` 与汇总舍入的 `2.12`。先按合同确定舍入时机与模式，再依[第 19 章](./chapters/19-testing-and-quality-gates.md)的做法用独立预期写测试。 |
+
+## 配套材料
+
 - **英文规则速查（自动生成）**：[generated/rules.en.md](../generated/rules.en.md)
 - **结构化规则字典（自动生成）**：[generated/rules.json](../generated/rules.json)
 - **配套可运行样板**：[补货单逐行导入样板](../examples/replenishment/importer.py) · [核心语言、并发、事务、安全与 AI 样板](../examples/patterns/)
@@ -19,27 +31,17 @@
 
 ---
 
-## 跟一张补货单走完五个故障场景
-
-在仓库根目录按[隔离环境说明](../README.md)同步依赖，用对应虚拟环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期退出码为 2。完整回归用 `python -m tools.verify`。下面的案例复用同一业务语境，各有独立入口。CLI 只生成报告，后续数据库操作由测试显式调用。
-
-1. **五行中有三行失败，还能继续吗？** 第 1、3 行分别得到 6 件和 4 件。第 2、4、5 行的布尔值、字符串和零均被拒绝。[输入契约](./rules/PY-VAL-001.md)说明为什么类型提示不够。[分批导入](./rules/PY-MEM-001.md)在首行提交后中断，重读相同不可变批次，以批号和原行号去重。文件改版要换批次，不能拿新文件套用旧行号。
-2. **订单已提交，客户端没拿到回执。** 先查[重试条件](./rules/PY-NET-001.md)，再看[唯一约束和冲突](./rules/PY-DBT-002.md)。[离线网关测试](../tests/test_order_workflow.py)约定单店、单 SKU、键等于订单号。无重放保证时只发一次并查单，有保证时重放取得同一回执。回包丢失由桩模拟，落库和查单使用独立 SQLite 连接。
-3. **库存只有五箱，两笔各要四箱。** 对比[进程内锁](./rules/PY-CON-001.md)与[数据库事务](./rules/PY-DBT-001.md)。两个线程读到相同余量后，条件更新只允许一笔成功。另一次多行预占在第二行失败，首行扣减和请求记录一起回滚。重复预占报冲突，与订单返回旧回执的契约不同。
-4. **导入任务超时，槽位还在占用吗？** 从[取消传播](./rules/PY-ASY-001.md)到[槽位复用测试](../tests/test_rule_py_asy_001.py)，先确认子任务已经占用资源，再触发超时。外层应得到 `TimeoutError`，子任务已取消，槽位归零且可复用。这里用真实事件循环和计数器模拟资源池。
-5. **AI 提取的订单可以直接写吗？** [候选校验与确认](./rules/PY-LLM-001.md)要求逐条交代去向。对比批量导入允许部分成功的约定，[审批样例](../examples/patterns/data_and_ai.py)要求整批合格、当前有权、人工确认与预览一致。[行为测试](../tests/test_order_workflow.py)覆盖撤权、改量和重复确认，未接入真实身份系统或模型。
-
 ## 按角色与场景推荐阅读路径
 
 | 读者角色 / 工程场景 | 推荐阅读顺序 |
 | --- | --- |
-| **Python 开发基础（新人 / 语言迁移）** | [凡例](./conventions.md) → [第1章](./chapters/01-naming-and-formatting.md) → [第2章](./chapters/02-imports-and-docstrings.md) → [第3章](./chapters/03-object-model-and-references.md) → [第4章](./chapters/04-collections-and-iterators.md) → [第5章](./chapters/05-functions-and-call-semantics.md) → [第6章](./chapters/06-classes-and-data-models.md) → [第9章](./chapters/09-exceptions-and-error-models.md) |
-| **企业后端与 Web API** | [第7章](./chapters/07-type-annotations-and-interfaces.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第9章](./chapters/09-exceptions-and-error-models.md) → [第10章](./chapters/10-logging-context-and-resources.md) → [第15章](./chapters/15-networking-and-external-calls.md) → [第16章](./chapters/16-databases-transactions-and-cache.md) → [第20章](./chapters/20-security-and-configuration.md) → [第21章](./chapters/21-web-apis-and-frameworks.md) |
-| **通用应用、脚本与 CLI** | [第2章](./chapters/02-imports-and-docstrings.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第10章](./chapters/10-logging-context-and-resources.md) → [第11章](./chapters/11-files-encoding-and-serialization.md) → [第17章](./chapters/17-project-structure-and-boundaries.md) → [第18章](./chapters/18-environments-packaging-and-release.md) |
-| **公共库与 SDK** | [第1章](./chapters/01-naming-and-formatting.md) → [第2章](./chapters/02-imports-and-docstrings.md) → [第5章](./chapters/05-functions-and-call-semantics.md) → [第6章](./chapters/06-classes-and-data-models.md) → [第7章](./chapters/07-type-annotations-and-interfaces.md) → [第9章](./chapters/09-exceptions-and-error-models.md) → [第17章](./chapters/17-project-structure-and-boundaries.md) → [第18章](./chapters/18-environments-packaging-and-release.md) |
-| **异步并发与数据库** | [第10章](./chapters/10-logging-context-and-resources.md) → [第12章](./chapters/12-time-numbers-and-precision.md) → [第13章](./chapters/13-threads-processes-and-state.md) → [第14章](./chapters/14-async-and-structured-concurrency.md) → [第15章](./chapters/15-networking-and-external-calls.md) → [第16章](./chapters/16-databases-transactions-and-cache.md) |
-| **数据处理与 AI 应用** | [第4章](./chapters/04-collections-and-iterators.md) → [第8章](./chapters/08-narrowing-and-input-validation.md) → [第11章](./chapters/11-files-encoding-and-serialization.md) → [第12章](./chapters/12-time-numbers-and-precision.md) → [第22章](./chapters/22-data-performance-and-memory.md) → [第23章](./chapters/23-ai-application-engineering.md) |
-| **团队质量门禁与 AI Coding Agent** | [凡例](./conventions.md) → [版本策略](./version-policy.md) → [第18章](./chapters/18-environments-packaging-and-release.md) → [第19章](./chapters/19-testing-and-quality-gates.md) → [第20章](./chapters/20-security-and-configuration.md) → [第24章](./chapters/24-ai-coding-agents.md) |
+| **Python 开发基础（新人 / 语言迁移）** | [凡例](./conventions.md) → [1 命名与格式](./chapters/01-naming-and-formatting.md) → [2 模块与导入](./chapters/02-imports-and-docstrings.md) → [3 对象与引用](./chapters/03-object-model-and-references.md) → [4 集合与迭代](./chapters/04-collections-and-iterators.md) → [5 函数与参数](./chapters/05-functions-and-call-semantics.md) → [6 类与数据模型](./chapters/06-classes-and-data-models.md) → [9 异常处理](./chapters/09-exceptions-and-error-models.md) |
+| **企业后端与 Web API** | [7 类型注解](./chapters/07-type-annotations-and-interfaces.md) → [8 输入校验](./chapters/08-narrowing-and-input-validation.md) → [9 异常处理](./chapters/09-exceptions-and-error-models.md) → [10 日志与资源](./chapters/10-logging-context-and-resources.md) → [15 网络调用](./chapters/15-networking-and-external-calls.md) → [16 事务与缓存](./chapters/16-databases-transactions-and-cache.md) → [20 安全与配置](./chapters/20-security-and-configuration.md) → [21 Web 接口](./chapters/21-web-apis-and-frameworks.md) |
+| **通用应用、脚本与 CLI** | [2 模块与导入](./chapters/02-imports-and-docstrings.md) → [8 输入校验](./chapters/08-narrowing-and-input-validation.md) → [10 日志与资源](./chapters/10-logging-context-and-resources.md) → [11 文件与编码](./chapters/11-files-encoding-and-serialization.md) → [17 模块边界](./chapters/17-project-structure-and-boundaries.md) → [18 环境与打包](./chapters/18-environments-packaging-and-release.md) |
+| **公共库与 SDK** | [1 命名与格式](./chapters/01-naming-and-formatting.md) → [2 模块与导入](./chapters/02-imports-and-docstrings.md) → [5 函数与参数](./chapters/05-functions-and-call-semantics.md) → [6 类与数据模型](./chapters/06-classes-and-data-models.md) → [7 类型注解](./chapters/07-type-annotations-and-interfaces.md) → [9 异常处理](./chapters/09-exceptions-and-error-models.md) → [17 模块边界](./chapters/17-project-structure-and-boundaries.md) → [18 环境与打包](./chapters/18-environments-packaging-and-release.md) |
+| **异步并发与数据库** | [10 日志与资源](./chapters/10-logging-context-and-resources.md) → [12 时间与数值](./chapters/12-time-numbers-and-precision.md) → [13 线程与进程](./chapters/13-threads-processes-and-state.md) → [14 异步并发](./chapters/14-async-and-structured-concurrency.md) → [15 网络调用](./chapters/15-networking-and-external-calls.md) → [16 事务与缓存](./chapters/16-databases-transactions-and-cache.md) |
+| **数据处理与 AI 应用** | [4 集合与迭代](./chapters/04-collections-and-iterators.md) → [8 输入校验](./chapters/08-narrowing-and-input-validation.md) → [11 文件与编码](./chapters/11-files-encoding-and-serialization.md) → [12 时间与数值](./chapters/12-time-numbers-and-precision.md) → [22 性能与内存](./chapters/22-data-performance-and-memory.md) → [23 AI 应用](./chapters/23-ai-application-engineering.md) |
+| **团队质量门禁与 AI Coding Agent** | [凡例](./conventions.md) → [版本策略](./version-policy.md) → [18 环境与打包](./chapters/18-environments-packaging-and-release.md) → [19 测试与质量门禁](./chapters/19-testing-and-quality-gates.md) → [20 安全与配置](./chapters/20-security-and-configuration.md) → [24 智能体协作](./chapters/24-ai-coding-agents.md) |
 
 ---
 
@@ -75,6 +77,18 @@
 | 第23章 | [AI 应用工程实践](./chapters/23-ai-application-engineering.md) | [PY-LLM-001](./rules/PY-LLM-001.md) | 正式规则 1 条 |
 | 第24章 | [AI Coding Agent 协同规约](./chapters/24-ai-coding-agents.md) | [PY-AGT-001](./rules/PY-AGT-001.md) | 正式规则 1 条 |
 <!-- /derived -->
+
+---
+
+## 跟一张补货单走完五个故障场景
+
+在仓库根目录按[隔离环境说明](../README.md)同步依赖，用对应虚拟环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期退出码为 2。完整回归用 `python -m tools.verify`。下面的案例复用同一业务语境，各有独立入口。CLI 只生成报告，后续数据库操作由测试显式调用。
+
+1. **五行中有三行失败，还能继续吗？** 第 1、3 行分别得到 6 件和 4 件。第 2、4、5 行的布尔值、字符串和零均被拒绝。[输入契约](./rules/PY-VAL-001.md)说明为什么类型提示不够。[分批导入](./rules/PY-MEM-001.md)在首行提交后中断，重读相同不可变批次，以批号和原行号去重。文件改版要换批次，不能拿新文件套用旧行号。
+2. **订单已提交，客户端没拿到回执。** 先查[重试条件](./rules/PY-NET-001.md)，再看[唯一约束和冲突](./rules/PY-DBT-002.md)。[离线网关测试](../tests/test_order_workflow.py)约定单店、单 SKU、键等于订单号。无重放保证时只发一次并查单，有保证时重放取得同一回执。回包丢失由桩模拟，落库和查单使用独立 SQLite 连接。
+3. **库存只有五箱，两笔各要四箱。** 对比[进程内锁](./rules/PY-CON-001.md)与[数据库事务](./rules/PY-DBT-001.md)。两个线程读到相同余量后，条件更新只允许一笔成功。另一次多行预占在第二行失败，首行扣减和请求记录一起回滚。重复预占报冲突，与订单返回旧回执的契约不同。
+4. **导入任务超时，槽位还在占用吗？** 从[取消传播](./rules/PY-ASY-001.md)到[槽位复用测试](../tests/test_rule_py_asy_001.py)，先确认子任务已经占用资源，再触发超时。外层应得到 `TimeoutError`，子任务已取消，槽位归零且可复用。这里用真实事件循环和计数器模拟资源池。
+5. **AI 提取的订单可以直接写吗？** [候选校验与确认](./rules/PY-LLM-001.md)要求逐条交代去向。对比批量导入允许部分成功的约定，[审批样例](../examples/patterns/data_and_ai.py)要求整批合格、当前有权、人工确认与预览一致。[行为测试](../tests/test_order_workflow.py)覆盖撤权、改量和重复确认，未接入真实身份系统或模型。
 
 ---
 

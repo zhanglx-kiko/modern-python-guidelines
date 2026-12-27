@@ -10,23 +10,23 @@
 
 ## Quick Summary Table
 
-| Rule ID | Level | Chapter | Python Scope | Coverage | Summary |
-| --- | --- | --- | --- | --- | --- |
-| `PY-NAM-001` | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
-| `PY-MOD-001` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
-| `PY-MOD-002` | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
-| `PY-OBJ-001` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
-| `PY-OBJ-002` | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
-| `PY-ITR-001` | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
-| `PY-FUN-001` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
-| `PY-FUN-002` | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
-| `PY-CLS-001` | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
-| `PY-CLS-002` | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
-| `PY-TYP-001` | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
-| `PY-TYP-002` | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
-| `PY-VAL-001` | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
-| `PY-EXC-001` | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
-| `PY-EXC-002` | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
+| Rule ID | Priority | Level | Chapter | Python Scope | Coverage | Summary |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PY-NAM-001` | P2 | Recommended (`【推荐】`) | Ch. 1 | `Python 3.11–3.15` | `manual` | Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions. |
+| `PY-MOD-001` | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points. |
+| `PY-MOD-002` | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `partial` | Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects. |
+| `PY-OBJ-001` | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `manual` | Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead. |
+| `PY-OBJ-002` | P1 | Mandatory (`【强制】`) | Ch. 3 | `Python 3.11–3.15` | `partial` | Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs. |
+| `PY-ITR-001` | P1 | Mandatory (`【强制】`) | Ch. 4 | `Python 3.11–3.15` | `manual` | Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed. |
+| `PY-FUN-001` | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup. |
+| `PY-FUN-002` | P1 | Mandatory (`【强制】`) | Ch. 5 | `Python 3.11–3.15` | `partial` | Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters). |
+| `PY-CLS-001` | P1 | Mandatory (`【强制】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
+| `PY-CLS-002` | P3 | Reference (`【参考】`) | Ch. 6 | `Python 3.11–3.15` | `manual` | Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies. |
+| `PY-TYP-001` | P1 | Mandatory (`【强制】`) | Ch. 7 | `Python 3.11–3.15` | `partial` | When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation. |
+| `PY-TYP-002` | P2 | Recommended (`【推荐】`) | Ch. 7 | `Python 3.11–3.15` | `manual` | Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls. |
+| `PY-VAL-001` | P1 | Mandatory (`【强制】`) | Ch. 8 | `Python 3.11–3.15` | `manual` | Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone. |
+| `PY-EXC-001` | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`. |
+| `PY-EXC-002` | P1 | Mandatory (`【强制】`) | Ch. 9 | `Python 3.11–3.15` | `partial` | Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup. |
 
 ## Detailed Guardrails
 
@@ -36,8 +36,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第1章 命名、布局与格式
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下跨模块或对外暴露、带有时长/容量/重试次数等量纲参数或多项可选布尔开关的公共函数与方法。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Name unit-bearing parameters with explicit units (e.g., `timeout_seconds`) and place optional flags after `*` as keyword-only parameters so call sites stay self-documenting and resilient to future parameter additions.
+
 
 **正式条款** (`handbook/rules/PY-NAM-001.md`)
 
@@ -67,8 +69,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第2章 模块、导入与文档字符串
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有业务模块、公共库模块与 CLI 模块（测试收集与多进程 spawn/forkserver 均会导入模块）。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Keep module top-level code free of file/network I/O, global environment/logging mutations, or process exits; defer runtime initialization to explicit functions or `if __name__ == '__main__':` entry points.
+
 
 **正式条款** (`handbook/rules/PY-MOD-001.md`)
 
@@ -104,8 +108,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第2章 模块、导入与文档字符串
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有生产源码、对外包 `__init__.py` 及需要重导出公共符号的模块。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never use wildcard imports in production code. Declare public exports in `__all__` or mark individual re-exports with `from mod import Name as Name`. Use `__all__` to specify which names a wildcard import selects.
+
 
 **正式条款** (`handbook/rules/PY-MOD-002.md`)
 
@@ -133,8 +139,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第3章 对象模型、数据类型与引用语义
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有基于已有业务对象（含嵌套 list、dict、set 或可变子对象）派生独立副本以便后续修改的场景。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Do not rely on shallow copy (`copy.copy`, `list.copy`, `dict.copy`, `dataclasses.replace`) when mutating nested containers or child objects must stay isolated from the original; explicitly clone nested mutable state or model immutable value objects instead.
+
 
 **正式条款** (`handbook/rules/PY-OBJ-001.md`)
 
@@ -173,8 +181,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第3章 对象模型、数据类型与引用语义
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有 `None` 身份判断及需要区分“未提供（None）”与“合法零值/空串/空容器”的业务边界。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Always compare against `None` with `is None` / `is not None` (Ruff `E711`, already active via `E7`), and avoid truthiness fallbacks (`x or default`) whenever `0`, `""`, or `[]` are valid distinct inputs.
+
 
 **正式条款** (`handbook/rules/PY-OBJ-002.md`)
 
@@ -205,8 +215,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第4章 集合、迭代器与生成器
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有接收 `Iterable` / `Iterator`、生成器或流式文件对象的处理函数与数据管道。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never iterate over an `Iterable` parameter more than once unless its contract requires a reusable `Sequence`/`Collection`, or it is explicitly bounded-materialized or re-opened; prefer single-pass streaming aggregation when both counts and items are needed.
+
 
 **正式条款** (`handbook/rules/PY-ITR-001.md`)
 
@@ -244,8 +256,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第5章 函数、参数与调用语义
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 通用语义下所有需要独立可变容器（list、dict、set 或自定义可变对象）的函数与方法参数。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: For independent state on omission, allocate on an explicit `is None` check. In-place APIs must preserve the identity of supplied empty and nonempty containers. Avoid `items or []`. Make intentional sharing explicit and review ownership, concurrency and cleanup.
+
 
 **正式条款** (`handbook/rules/PY-FUN-001.md`)
 
@@ -289,8 +303,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第5章 函数、参数与调用语义
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有在 `for`/`while` 循环或推导式中构造并在循环结束后（或异步/事件回调时机）延迟调用的闭包函数与 lambda。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Closures in Python look up loop variables lazily at call time; when building deferred callbacks inside loops, bind each iteration's value explicitly via a factory function or `functools.partial` (preferring clean callback signatures over leaking default-argument parameters).
+
 
 **正式条款** (`handbook/rules/PY-FUN-002.md`)
 
@@ -328,8 +344,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第6章 类、数据模型与组合设计
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有普通类及 `dataclass` 领域模型中的实例级状态初始化。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body.
+
 
 **正式条款** (`handbook/rules/PY-CLS-001.md`)
 
@@ -358,8 +376,10 @@
 - **Level**: Reference (`【参考】`) | **Chapter**: 第6章 类、数据模型与组合设计
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下领域数据模型、JSON 边界适配器与协作者接口抽象的架构选型。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P3` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Select `dataclass(frozen=True, slots=True)` for domain value objects, `NamedTuple` for lightweight unpackable tuples, `TypedDict` for JSON-shaped dicts, and `Protocol` for structural collaborator decoupling instead of mechanical Java-style inheritance hierarchies.
+
 
 **正式条款** (`handbook/rules/PY-CLS-002.md`)
 
@@ -392,8 +412,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第7章 类型注解与公共接口
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下受静态类型检查覆盖的业务函数、模块内部接口及库公共契约调用。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: When argument types are statically known, calls must satisfy the callee's annotated parameter types under static type checking without hiding mismatches via Any, cast, or blanket type: ignore; recognize that CPython does not enforce annotations at runtime and external boundaries still require runtime validation.
+
 
 **正式条款** (`handbook/rules/PY-TYP-001.md`)
 
@@ -434,8 +456,10 @@
 - **Level**: Recommended (`【推荐】`) | **Chapter**: 第7章 类型注解与公共接口
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下解析 JSON、环境变量、配置文件或异质外部字典边界的类型签名设计。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Bind unknown deserialized payloads (such as `json.loads` results) to `object` rather than letting `Any` propagate into core functions, forcing explicit runtime narrowing before downstream typed calls.
+
 
 **正式条款** (`handbook/rules/PY-TYP-002.md`)
 
@@ -464,8 +488,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第8章 类型收窄与输入校验
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有接收文件、JSON、网络请求、环境变量或命令行等外部不可信数据的系统入口与解析边界。
 - **Coverage**: `manual` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Validate untrusted external payloads against explicit structural, type, and domain-value contracts before passing them into internal business logic; remember that bool subclasses int in Python, avoid unauthorized silent coercion, and do not rely on static linters or type annotations alone.
+
 
 **正式条款** (`handbook/rules/PY-VAL-001.md`)
 
@@ -512,8 +538,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第9章 异常处理与错误模型
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有在 `except` 处理器内将底层异常转换为领域异常或公共接口异常的边界模块。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: When raising a new domain exception inside an `except` block, explicitly chain the original cause via `raise DomainError(...) from exc` (or use `from None` only when deliberately suppressing sensitive/irrelevant internal context at an external boundary); never emit an unchained bare `raise DomainError(...)`.
+
 
 **正式条款** (`handbook/rules/PY-EXC-001.md`)
 
@@ -549,8 +577,10 @@
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第9章 异常处理与错误模型
 - **Scope**: `Python 3.11–3.15` | **Applicability**: 适用于 Python 3.11 至 3.15 下所有业务异常处理、边界兜底与资源清理代码。
 - **Coverage**: `partial` | **Human Review Required**: `True`
+- **AI Priority**: `P1` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
 **Rule Summary**: Never write bare `except:` (caught by Ruff `E722`, already active via `E7`) or swallow `BaseException` control signals (`KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError`); catch only expected narrow exception types, or re-raise unchanged after cleanup.
+
 
 **正式条款** (`handbook/rules/PY-EXC-002.md`)
 

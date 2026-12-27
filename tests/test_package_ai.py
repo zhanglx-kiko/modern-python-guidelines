@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
 import zipfile
 from hashlib import sha256
@@ -49,6 +50,10 @@ def test_snapshot_kit_is_reproducible_and_portable(tmp_path: Path) -> None:
         )
         assert {n for n in names if n.startswith("ai/")} == {
             "ai/README.md",
+            "ai/agent-protocol.md",
+            "ai/profiles.toml",
+            "ai/route.py",
+            "ai/rule.py",
             "ai/tasks.md",
             "ai/evaluation.md",
             "ai/AGENTS.md",
@@ -130,4 +135,50 @@ def test_package_tracks_version_and_rejects_incomplete_sources(tmp_path: Path) -
     guide.write_bytes(content)
     (root / "ai/.github/copilot-instructions.md").unlink()
     with pytest.raises(FileNotFoundError):
+        render_kit(root)
+
+
+def test_package_rejects_profile_with_unknown_rule(tmp_path: Path) -> None:
+    root = _snapshot(tmp_path / "source")
+    profiles = root / "ai/profiles.toml"
+    profiles.write_text(
+        profiles.read_text(encoding="utf-8").replace(
+            '"PY-MOD-001"', '"PY-UNKNOWN-999"', 1
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError, match="unknown rules"):
+        render_kit(root)
+
+
+def test_package_rejects_profile_rule_list_with_non_string_item(tmp_path: Path) -> None:
+    root = _snapshot(tmp_path / "source")
+    profiles = root / "ai/profiles.toml"
+    profiles.write_text(
+        profiles.read_text(encoding="utf-8").replace(
+            'baseline_rules = ["PY-SEC-001", "PY-VAL-001", "PY-TST-001"]',
+            'baseline_rules = ["PY-SEC-001", { invalid = true }]',
+            1,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(
+        ValueError, match="baseline_rules must be a non-empty string list"
+    ):
+        render_kit(root)
+
+
+def test_package_rejects_profile_with_missing_machine_fields(tmp_path: Path) -> None:
+    root = _snapshot(tmp_path / "source")
+    profiles = root / "ai/profiles.toml"
+    broken, count = re.subn(
+        r"(?m)(^\[profiles\.library\]\n[^\[]*?^)signals = .*",
+        r"\1signals = []",
+        profiles.read_text(encoding="utf-8"),
+    )
+    assert count == 1
+    profiles.write_text(broken, encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match="profiles.library.signals"):
         render_kit(root)

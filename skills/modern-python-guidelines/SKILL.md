@@ -9,19 +9,24 @@ license: Apache-2.0
 <!-- handbook-version -->
 **Handbook version** `1.0.0`
 
-Check that the index and the selected slice show this version. For a development snapshot, also match the source revision and file hashes against the original package manifest. Report missing provenance or mixed versions before relying on a rule.
+Check the version of the materials you use. For a development snapshot, also match the source revision and file hashes against the original package manifest. Report missing provenance or mixed versions before relying on a rule.
 
-Use this skill for Python engineering decisions in a downstream project. For a prose-only change or a different language, follow the project's own guidance. The handbook's internal tooling is outside the downstream workflow.
+Use this skill for Python engineering decisions in a downstream project. For a prose-only change or a different language, follow the project's own guidance. The handbook's internal tooling is outside the downstream workflow. Read `agent-protocol.md` and `profiles.toml` at the project root or in the kit's `ai/` directory when available. The protocol defines execution, stop conditions, and evidence. Profiles narrow retrieval and never disable baseline safety or project constraints.
 
 ## Start with the request
 
-1. Identify the permitted paths and actions. Keep reviews read-only unless remediation is authorized separately. Inspect current edits, the supported Python floor, lockfile, static targets and actual runtime. Check uncertain API names and signatures against the installed version or its official source.
-2. Find the rule in the index below, then read the relevant slice. Search within it for the exact ID. Read **正式条款** and **适用边界与例外** together. The Chinese clauses govern. Preserve the distinction between mandatory, recommended and reference. A tool code only covers its documented scope.
-3. For the full rationale, inspect `handbook/rules/<ID>.md` in the matching handbook revision, then its examples, tests and chapter. The standalone directory includes clauses and exceptions. It lists source paths but does not bundle the handbook or executable examples. State what was unavailable.
+1. Identify the permitted paths and actions. Keep reviews read-only unless remediation is authorized separately. Inspect current edits, the supported Python floor, lockfile, static targets and actual runtime. When the full kit is available, also read `handbook/version-policy.md` sections 3, 4 and 6 before choosing syntax, standard-library APIs or version claims. Check uncertain API names and signatures against the installed version or its official source.
+2. When commands are permitted, prefer `python -B ai/route.py --root . "task" relative/path.py` in the kit or `python -B route.py "task" relative/path.py` in the project. Check the matched profiles, IDs and signals against the change. If commands are prohibited, the router fails or its inputs are missing, use the [05 routing card](./references/05-agent-routing.md). Follow the protocol's risk levels. A `fast-path` edit can use the route result directly.
+3. When clauses are needed and execution is permitted, prefer `python -B ai/rule.py --root . PY-FUN-001` in the kit or `python -B rule.py PY-FUN-001` at the project root. Substitute each selected ID. The extractor requires the matching `handbook/rules/`. Use the returned Chinese clause and exceptions directly. Skip the index and topic slice after successful extraction. If extraction is unavailable or forbidden, read the matching Chinese source or use the index below to find the exact ID in its topic slice.
+4. Check level, scope and applicability in the selected source metadata or slice. Keep mandatory, recommended and reference guidance distinct. For high-risk tasks read the complete `[agent]` checks, required evidence, stops and human decisions in `handbook/rules/<ID>.md` and the matched profiles' verification and stop conditions. The routing card gives only the first item per field. Pause affected actions if required evidence is missing.
 
-## Progressive Disclosure Routing (`references/`)
+### Using the Skill on its own
 
-Load ONLY the reference slice relevant to your current task:
+If the protocol is missing, reserve the fast path for edits to wording, formatting or local names with no behavior change or external effects. For other changes, read the applicable clauses and exceptions and check examples and tests. Treat persistence, external writes, access control, sensitive settings, cancellation, migrations, rollback, model-driven side effects and public compatibility as high risk. When in doubt, use the higher level. Keep project constraints and check security (PY-SEC-001), validation (PY-VAL-001) and testing (PY-TST-001) even without a profile. If the full rule checks, relevant profile requirements, authorization or recovery evidence are missing, pause the affected high-risk action and continue the permitted review.
+
+## Reference lookup (`references/`)
+
+The standalone Skill contains clauses, exceptions and paths to examples and tests. For rationale, full examples, executable tests or chapter context, consult the matching handbook. Report any unavailable evidence.
 
 | Task / Review Focus | Load Reference File | Chapter range / index |
 | --- | --- | --- |
@@ -32,10 +37,9 @@ Load ONLY the reference slice relevant to your current task:
 
 ---
 
-## Apply the rule
+## Apply the routed rules
 
-- For `PY-FUN-001` test omission twice, then the identity of explicit empty and nonempty inputs for in-place APIs. Check intentional sharing for documented ownership, concurrency and cleanup.
-- For `PY-NET-001` keep an uncertain order write pending unless confirmed. Retry only when the server guarantees replay for the same scope, key and payload throughout the retry window and the monotonic deadline permits bounded backoff. A later rejection alone cannot settle an earlier timeout.
+- Merge baseline rules, matched profile rules and task-specific matches. Keep all applicable mandatory rules. For standard and high-risk tasks, read every selected clause and `适用边界与例外`. Treat tool coverage as partial evidence.
 - For an implementation or refactor, state the invariant and observable effects. Exercise a failing case and a control through the public entry. Prefer one concrete operation over speculative abstractions. Keep real transactions, clocks or cancellation where they determine the outcome. Identify simulated boundaries.
 - For review, group findings by cause with trigger, expected versus actual behavior, location, applicable rule and closure test. If evidence is missing, say what would decide it.
 - Use existing isolated checks and report exact commands, interpreters, counts, exit codes and untested boundaries. Never claim runtime evidence from collection or static analysis, or silence failures with `Any`, `cast`, broad ignores or skipped assertions. Environment sync writes files and requires a permitted environment. Protect user IDE settings, system Python and unrelated edits. Git changes, publishing, payments and deletion need separate authority.

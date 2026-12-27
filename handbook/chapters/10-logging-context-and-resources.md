@@ -91,9 +91,7 @@ def count_non_empty_lines(source: Path | TextIO) -> int:
     """支持传入路径（自有打开并关闭）或已打开文本流（借用但不关闭）。"""
     with ExitStack() as stack:
         if isinstance(source, Path):
-            stream: TextIO = stack.enter_context(
-                source.open("r", encoding="utf-8")
-            )
+            stream: TextIO = stack.enter_context(source.open("r", encoding="utf-8"))
         else:
             stream = source
 

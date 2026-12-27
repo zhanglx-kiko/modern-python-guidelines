@@ -66,6 +66,13 @@ url = "https://peps.python.org/pep-0779/"
 kind = "pep"
 verified_date = "2026-12-16"
 note_zh = "PEP 703（Final，Python 3.13）与 PEP 779（Final，Python 3.14）正式确立自由线程 CPython 支持，进一步消除了对 GIL 隐式串行化的侥幸空间。"
+[agent]
+priority = 1
+trigger_terms = ["PY-CON-001", "跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证", "第13章 线程、进程与共享状态", "线程安全", "共享可变状态", "竞态", "race condition", "锁保护", "GIL"]
+preflight_zh = ["列出跨线程共享变量、不变量、读写临界区和锁的所有权。", "设计至少一个真实竞争时序和无竞争对照。"]
+required_evidence_zh = ["运行隔离验证，用屏障或受控调度重复触发竞争并核对最终不变量。", "验证锁、队列或原子操作覆盖完整业务步骤且不会死锁。"]
+stop_conditions_zh = ["同步原语、锁顺序或跨进程边界不清时停止。", "只依赖 GIL 或单次偶然通过时不得宣称线程安全。"]
+human_decision_zh = ["需要跨进程锁、数据库锁或改变并发语义时由负责人裁决。"]
 ```
 
 ---

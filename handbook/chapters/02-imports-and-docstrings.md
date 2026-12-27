@@ -87,7 +87,9 @@ Python 模块在首次 `import` 时会**顺序执行模块顶层的全部语句*
 import sys
 from pathlib import Path
 
-input_path = Path(sys.argv[1])  # pytest 导入该模块时直接 IndexError 或误读 pytest 参数！
+input_path = Path(
+    sys.argv[1]
+)  # pytest 导入该模块时直接 IndexError 或误读 pytest 参数！
 raw = input_path.read_text(encoding="utf-8")
 print(len(raw.splitlines()))
 sys.exit(0)
