@@ -163,9 +163,14 @@ def process_ai_extraction_candidates(
       dropping candidates: ``total_candidates == len(valid) + len(rejected) + explicitly_skipped``).
     - Verifies SKU membership against authoritative ``allowed_skus`` because
       structural JSON validity alone does not prove a SKU exists or is authorized.
-    - Flags ``requires_human_confirmation`` when any accepted candidate meets or
-      exceeds ``high_risk_write_threshold_boxes``.
+    - Flags ``requires_human_confirmation`` when the total boxes across all
+      accepted candidates meets or exceeds
+      ``high_risk_write_threshold_boxes``, so splitting one large write
+      into many small candidates cannot dodge the gate.
     """
+    allowed_obj: object = allowed_skus
+    if isinstance(allowed_obj, (str, bytes, bytearray)):
+        raise TypeError("allowed_skus must be a set of SKUs, not a string")
     if blank_policy not in ("reject", "skip"):
         raise ValueError("invalid blank policy")
     if (
@@ -210,7 +215,7 @@ def process_ai_extraction_candidates(
 
         valid.append(outcome)
 
-    needs_human = any(rec.boxes >= high_risk_write_threshold_boxes for rec in valid)
+    needs_human = sum(rec.boxes for rec in valid) >= high_risk_write_threshold_boxes
     return AiExtractionReport(
         total_candidates=total,
         valid=tuple(valid),
@@ -245,6 +250,12 @@ def submit_reviewed_extraction(
     and human decision. Never populate these from the model or request body.
     Only complete, validated batches are eligible. Revalidate before insertion.
     """
+    allowed_obj: object = allowed_skus
+    reviewers_obj: object = reviewers
+    if isinstance(allowed_obj, (str, bytes, bytearray)) or isinstance(
+        reviewers_obj, (str, bytes, bytearray)
+    ):
+        raise TypeError("allowed_skus and reviewers must be sets, not strings")
     report = request.report
     if (
         not actor.strip()

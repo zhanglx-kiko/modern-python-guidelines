@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "argparse 文档里用法错误默认退出码 2，本条在此基础上把运行失败和用法错误分开。"
 [agent]
 priority = 2
-trigger_terms = ["PY-CLI-001", "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别", "第17章 项目结构与模块边界", "退出码", "stdout stderr", "CLI 输出", "exit code", "错误信息走 stderr", "结果别混日志", "stdout 被日志污染", "管道输出被污染", "nonzero exit", "sys.stderr", "exit status"]
+trigger_terms = ["第17章 项目结构与模块边界", "PY-CLI-001", "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别", "退出码", "stdout stderr", "CLI 输出", "exit code", "错误信息走 stderr", "结果别混日志", "stdout 被日志污染", "管道输出被污染", "nonzero exit", "sys.stderr", "exit status"]
 preflight_zh = ["先定这个工具的输出谁在消费：人看、管道还是 CI，机器可读的结果必须独占 stdout。", "退出码表先列出来写进 --help：成功、用法错、运行失败各是几，批处理部分失败算哪类。"]
 required_evidence_zh = ["把 stdout 重定向到文件或管道，里面只有结果没有进度和警告，错误信息全在 stderr。", "故意传错参数和制造运行失败各跑一次，退出码分别是约定的两个非零值。"]
 stop_conditions_zh = ["已有脚本在靠解析输出文案判断成败、改退出码会打破它们时停下，先谈兼容期再改。"]

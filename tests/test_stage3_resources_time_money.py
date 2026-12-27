@@ -156,6 +156,18 @@ def test_py_num_001_decimal_rounding_policies_and_float_rejection() -> None:
     with pytest.raises(ValueError):
         parse_decimal_amount("NaN")
 
+    # Floats anywhere in the tax entry points are a clear TypeError,
+    # not an AttributeError from calling .is_finite() on a float.
+    for tax in (calculate_tax_per_line, calculate_tax_aggregate):
+        with pytest.raises(TypeError):
+            tax([10.08], rate)  # type: ignore[list-item]
+        with pytest.raises(TypeError):
+            tax(lines_diff, 0.07)  # type: ignore[arg-type]
+        with pytest.raises(TypeError):
+            tax(lines_diff, rate, quantum=0.01)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            tax([Decimal("-1")], rate)
+
     # Contrast binary float counterexample: exhibits classic IEEE 754 representation drift
     float_total = calculate_tax_with_float_bug([10.08, 10.08, 10.08], 0.07)
     assert abs(float_total - 2.13) < 1e-9

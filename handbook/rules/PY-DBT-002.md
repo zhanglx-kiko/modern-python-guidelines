@@ -197,7 +197,7 @@ verified_date = "2026-12-17"
 note_zh = "官方说明 Python 3.12+ 以 `autocommit=False` 建连即打开事务（`in_transaction == True`），开启外键须先于该事务完成。"
 [agent]
 priority = 1
-trigger_terms = ["PY-DBT-002", "关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认", "第16章 数据库、事务与缓存一致性", "幂等键", "重复提交", "唯一约束", "外键约束", "SQLite 外键", "同键异参", "重复下单", "点两次提交两遍", "幂等防重", "PRAGMA foreign_keys", "foreign_keys=ON", "IntegrityError", "duplicate submission"]
+trigger_terms = ["第16章 数据库、事务与缓存一致性", "PY-DBT-002", "关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认", "幂等键", "重复提交", "唯一约束", "外键约束", "SQLite 外键", "同键异参", "重复下单", "点两次提交两遍", "幂等防重", "PRAGMA foreign_keys", "foreign_keys=ON", "IntegrityError", "duplicate submission"]
 preflight_zh = ["确定幂等键作用域、同键异参处理和数据库约束归属。", "确认 SQLite 或目标数据库约束在实际连接生命周期中已启用。"]
 required_evidence_zh = ["运行隔离验证，重复提交同键同参、同键异参和外键非法数据，并核对独立连接状态。", "读取实际约束状态和错误分类，验证重试不会重复副作用。"]
 stop_conditions_zh = ["数据库无法兜底唯一性、外键或幂等性时停止。", "仅在内存锁或单进程测试中通过时不得宣称持久化安全。"]

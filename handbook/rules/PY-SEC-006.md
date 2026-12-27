@@ -1,10 +1,10 @@
-# PY-SEC-006 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较
+# PY-SEC-006 口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较
 
 ## 规则元数据
 
 ```toml
 id = "PY-SEC-006"
-title_zh = "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较"
+title_zh = "口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较"
 title_en = "Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time"
 level = "mandatory"
 level_zh = "强制"
@@ -35,6 +35,18 @@ symbol = "hash_password"
 description_zh = "hash_password 用 pbkdf2_hmac 跑 60 万轮加盐存口令，verify_password 用 compare_digest 比对，令牌走 secrets。"
 description_en = "hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "hash_password_new_salt"
+description_zh = "hash_password_new_salt 用 secrets.token_bytes(16) 给每个口令生成独立盐，盐和摘要一起存。"
+description_en = "hash_password_new_salt generates a per-password salt with secrets.token_bytes(16); store salt and digest together."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "verify_password"
+description_zh = "verify_password 用 hmac.compare_digest 做恒定时间比对，空口令或空盐直接拒绝。"
+description_en = "verify_password compares digests in constant time via hmac.compare_digest and rejects empty password or salt."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
 symbol = "hash_password_fast_unsafe"
@@ -47,14 +59,28 @@ symbol = "test_py_sec_006_password_hash_and_token"
 description_zh = "对口令算对、错口令验不过、两次生成的令牌长度达标，并对照无盐快哈希同输入同输出的问题。"
 
 [[sources]]
-title = "Python Standard Library — hashlib / secrets"
+title = "Python Standard Library — hashlib"
 url = "https://docs.python.org/3/library/hashlib.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "hashlib 与 secrets 文档：pbkdf2_hmac/scrypt 是口令专用慢哈希，secrets 才是令牌该用的随机源。"
+note_zh = "hashlib 文档：pbkdf2_hmac/scrypt 是口令专用慢哈希，快速哈希不适合存口令。"
+
+[[sources]]
+title = "Python Standard Library — secrets"
+url = "https://docs.python.org/3/library/secrets.html"
+kind = "python-stdlib-docs"
+verified_date = "2026-12-27"
+note_zh = "secrets 文档：令牌、盐这类不可预测随机值该用它生成，不用 random。"
+
+[[sources]]
+title = "Python Standard Library — hmac.compare_digest"
+url = "https://docs.python.org/3/library/hmac.html"
+kind = "python-stdlib-docs"
+verified_date = "2026-12-27"
+note_zh = "hmac 文档：compare_digest 做恒定时间比较，避免秘密比对的时序侧信道。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-006", "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较", "第20章 安全编码及配置管理", "密码哈希", "口令存储", "token 生成", "secrets 模块", "恒定时间比较", "password hashing", "密码怎么存", "密码明文存储", "bcrypt 哈希", "argon2 哈希", "compare_digest", "随机令牌生成"]
+trigger_terms = ["第20章 安全编码及配置管理", "PY-SEC-006", "口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较", "密码哈希", "口令存储", "token 生成", "secrets 模块", "恒定时间比较", "password hashing", "密码怎么存", "密码明文存储", "bcrypt 哈希", "argon2 哈希", "compare_digest", "随机令牌生成"]
 preflight_zh = ["先分清手里的是口令、令牌还是文件校验：口令要慢哈希加盐，令牌要 secrets，完整性校验才轮得到快哈希。", "存量口令现在是什么格式、登录时能不能顺手升级重哈希，先摸清再定迁移路径。"]
 required_evidence_zh = ["库里存的是带盐的慢哈希串、看不到明文也看不到裸 SHA-256，测试里同一口令两次注册存出的值不一样。", "令牌生成和秘密比较的代码里分别是 secrets 与 compare_digest，搜不到 random 和 == 比秘密。"]
 stop_conditions_zh = ["要动存量口令的哈希格式、或者迭代次数想调低保性能时停下，这类取舍先过安全评审。"]
@@ -65,9 +91,9 @@ human_decision_zh = ["慢哈希选 pbkdf2/scrypt 还是引 argon2、参数定多
 
 ## 规则正文
 
-**【强制】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
+**【强制】** 口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较。
 
-1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。
+1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。盐每个口令单独生成并和摘要一起存（正例 `hash_password_new_salt` 用 `secrets.token_bytes(16)` 生成盐），验证走 `verify_password`；空口令、空盐直接拒绝，别让没设防的输入混进来。
 2. 令牌、验证码、会话 ID 用 `secrets` 模块生成，禁止 `random` 模块（可预测）。
 3. 比较令牌、签名等秘密用 `hmac.compare_digest`，避免 `==` 的时序侧信道。
 
@@ -101,7 +127,28 @@ def hash_password_fast_unsafe(password: str) -> str:
 ```python
 def hash_password(password: str, salt: bytes) -> bytes:
     """Hash a password with PBKDF2-HMAC-SHA256. Ref: PY-SEC-006."""
+    if not password:
+        raise ValueError("password must not be empty")
+    if not salt:
+        raise ValueError("salt must not be empty; generate one per password")
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
+```
+
+盐生成与验证的入口：
+
+<!-- sync-code: examples/patterns/extended_rules.py#hash_password_new_salt -->
+```python
+def hash_password_new_salt(password: str) -> tuple[bytes, bytes]:
+    """Hash with a fresh random salt; store (salt, digest). Ref: PY-SEC-006."""
+    salt = secrets.token_bytes(16)
+    return salt, hash_password(password, salt)
+```
+
+<!-- sync-code: examples/patterns/extended_rules.py#verify_password -->
+```python
+def verify_password(password: str, salt: bytes, expected: bytes) -> bool:
+    """Constant-time digest comparison. Ref: PY-SEC-006."""
+    return hmac.compare_digest(hash_password(password, salt), expected)
 ```
 
 ---

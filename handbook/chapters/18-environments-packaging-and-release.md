@@ -1,6 +1,8 @@
 # 第18章 环境、包管理与构建发布
 
-> **本章关联正式规则**：[PY-PKG-001 工程环境须隔离复现且配置与文档不得硬编码个人本机路径或未验证版本承诺](../rules/PY-PKG-001.md)（【推荐】，已配套可移植配置核验样板与隔离验证测试；下游配置模板见 [`configs/`](../../configs/README.md)）。
+> **本章关联正式规则**：
+> - [PY-PKG-001 应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖](../rules/PY-PKG-001.md)（【推荐】，本章侧重隔离环境复现；下游配置模板见 [`configs/`](../../configs/README.md)）
+> - [PY-PKG-002 依赖应最小化：能用标准库不引第三方，可选功能做可选依赖](../rules/PY-PKG-002.md)（【参考】）
 
 ## 1. 本章解决什么工程问题
 
@@ -28,7 +30,7 @@ Python 项目最常消耗新人和 CI 时间的不是写业务，而是环境漂
 ### 3.1 隔离虚拟环境与受控解释器选择
 
 1. **一项目（及一目标 Python 版本）一隔离虚拟环境**：
-   - 严禁向系统公共 Python 的 `site-packages` 安装项目依赖，严禁修改系统全局 `PATH` 或注册表来迎合单个项目；
+   - 不要向系统公共 Python 的 `site-packages` 安装项目依赖，不要修改系统全局 `PATH` 或注册表来迎合单个项目；
    - 虚拟环境目录（`.venv/`、`target/venvs/py-3.14.11/` 等）与本地工具缓存必须写入 `.gitignore`。
 2. **核验解释器精确身份而非只看次版本号**：正式多版本验收必须核实解释器实现（`CPython`）、精确补丁号（如 `3.14.11`）和 `sys.version_info.releaselevel == "final"`，拒绝 RC / Beta / Alpha 冒充正式版（详见 [Python 版本策略与验证范围](../version-policy.md)）。
 3. **区分 `python-build-standalone` 与 Python.org 官方安装包**：使用 `uv python install` 下载的托管解释器来自 `python-build-standalone`，极适合自动化隔离验收；涉及系统级安装程序或特定平台二进制行为时应明确标明解释器来源。
@@ -48,7 +50,7 @@ Python 项目最常消耗新人和 CI 时间的不是写业务，而是环境漂
 - **`uv`（本仓库锁定 `>=0.13.15`）**：统一承担 Python 托管解释器获取、多平台依赖解析、锁文件校验（`uv lock --check`）与快速严格同步（`uv sync --locked`）。
 - **验证职责分离原则**（本仓库实践）：
   - **外层复现**：由 `uv lock --check --python <ver>` 与 `uv sync --locked --python <ver>` 校验 `pyproject.toml` 与 `uv.lock` 零漂移并构建干净隔离虚拟环境；
-  - **内层验收**：显式调用目标虚拟环境内的 `<venv-python> -m tools.verify --expected-python <ver>` 执行只读检查，绝不在内层验收中静默联网安装依赖或偷偷改写 `uv.lock`。
+  - **内层验收**：显式调用目标虚拟环境内的 `<venv-python> -m tools.verify --expected-python <ver>` 执行只读检查，不要在内层验收中静默联网安装依赖或偷偷改写 `uv.lock`。
 
 ### 3.4 构建产物（sdist / wheel）与安装验收
 
@@ -59,7 +61,7 @@ Python 项目最常消耗新人和 CI 时间的不是写业务，而是环境漂
 
 ### 3.5 多版本测试、升级治理与私有源边界
 
-1. **多版本矩阵诚实报告**：通用源码以最低目标版本为静态检查基线（`ruff target-version = "py311"`、`mypy python_version = "3.11"`），并在覆盖最低基线、主力基线与最新正式版的真实隔离环境中分别运行验收；**任何缺少执行证据的版本均标为未验证，绝不外推**。
+1. **多版本矩阵诚实报告**：通用源码以最低目标版本为静态检查基线（`ruff target-version = "py311"`、`mypy python_version = "3.11"`），并在覆盖最低基线、主力基线与最新正式版的真实隔离环境中分别运行验收；**任何缺少执行证据的版本均标为未验证，不要外推**。
 2. **依赖与工具升级单独评审**：升级 `ruff`、`mypy`、`pytest` 或运行依赖应独立成变更，核查发布说明、Python 兼容范围、许可证与新增诊断影响，禁止在业务功能改动中顺手升级无关依赖。
 3. **私有仓库源与本机路径隔离**：
    - `pyproject.toml`、README 与共享脚本中**禁止写死个人本机绝对路径**（如 `C:\Users\alice\local-tools\...` 或 `/Users/alice/...`）及带明文凭据的私有 PyPI URL；
@@ -97,7 +99,7 @@ uv sync --locked --python 3.14.11
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-PKG-001 工程环境须隔离复现且配置与文档不得硬编码个人本机路径或未验证版本承诺](../rules/PY-PKG-001.md)
+- **正式规则**：[PY-PKG-001](../rules/PY-PKG-001.md) · [PY-PKG-002](../rules/PY-PKG-002.md)
 - **配套模板**：[下游项目工程配置模板目录](../../configs/README.md)
 - [Python 版本策略与验证范围](../version-policy.md)：官方生命周期、凌霄版基线定位与解释器来源说明。
 - [第17章 项目结构与模块边界](./17-project-structure-and-boundaries.md)：`src` layout 与分发包边界。

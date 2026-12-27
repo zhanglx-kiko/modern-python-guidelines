@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "dataclasses 文档：frozen=True 同时生成 eq 与 hash 并冻结字段，是本条推荐的省心写法。"
 [agent]
 priority = 2
-trigger_terms = ["PY-OBJ-003", "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合", "第3章 对象模型、数据类型与引用语义", "__eq__ __hash__", "哈希一致", "frozen dataclass", "对象相等", "unhashable type", "放进 set 去重", "用作字典键", "哈希值变了", "set 里找不到", "eq hash 一致"]
+trigger_terms = ["第3章 对象模型、数据类型与引用语义", "PY-OBJ-003", "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合", "__eq__ __hash__", "哈希一致", "frozen dataclass", "对象相等", "unhashable type", "放进 set 去重", "用作字典键", "哈希值变了", "set 里找不到", "eq hash 一致"]
 preflight_zh = ["先定相等语义：哪些字段算数、这个对象是值还是实体，实体就别重写 __eq__。", "对象会不会进 set 或作 dict 键、字段事后会不会改，先确认再决定 frozen 还是只哈希标识字段。"]
 required_evidence_zh = ["相等对象哈希相等的测试用例在，set 去重和 dict 查找行为都验过。", "__eq__ 遇到不相关类型返回 NotImplemented，而不是直接 False 把对方的比较机会堵死。"]
 stop_conditions_zh = ["业务要求对象可变又必须作键、且没有不可变标识字段时停下，先定标识方案别硬上。"]
@@ -65,11 +65,11 @@ human_decision_zh = ["相等语义包含哪些字段、要不要为兼容旧数�
 
 ## 规则正文
 
-**【推荐】** 定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合。
+**【推荐】** 定义相等语义时 eq 与 hash 必须一致，可变对象应慎入集合。其中 eq/hash 一致是语言不变量，不随本条等级打折；其余是推荐做法。
 
 1. 重写 `__eq__` 必须同步考虑 `__hash__`：相等对象哈希必须相等，否则 dict/set 查找行为错乱。优先用 `@dataclass(frozen=True)` 一并生成。
-2. 可变对象不要作 dict 键/set 元素：字段改了哈希变了，对象在集合里就找不回来了。
-3. `__eq__` 对不相关类型返回 `NotImplemented` 而非直接 False，保留对方类型的比较机会。
+2. 可变对象应避免作 dict 键/set 元素：字段改了哈希变了，对象在集合里就找不回来了。
+3. `__eq__` 对不相关类型应返回 `NotImplemented` 而非直接 False，保留对方类型的比较机会。
 
 ---
 

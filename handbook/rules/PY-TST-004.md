@@ -32,14 +32,20 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "FakeClock"
-description_zh = "FakeClock 是手写的时钟替身，能手动 advance 推进时间，被测的过期判断跑的是真实逻辑。"
+description_zh = "FakeClock 是手写的时钟替身，能手动 advance 推进时间；is_expired 是真实过期判断，只把时钟这个外部边界换掉。"
 description_en = "FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real."
+
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "is_expired"
+description_zh = "is_expired 是被测的真实过期判断，时钟由 FakeClock 注入，临界点前后都能确定性验证。"
+description_en = "is_expired is the real expiry logic under test with FakeClock injected, so both sides of the deadline are deterministic."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
-symbol = "is_expired_unsafe"
-description_zh = "is_expired_unsafe 直接读真实时钟，想测临界点只能等或改系统时间，测试又慢又飘。"
-description_en = "is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky."
+symbol = "CheckoutMockingInternalUnsafe"
+description_zh = "CheckoutMockingInternalUnsafe 在测试里把自家折扣逻辑 mock 掉，断言的只是 mock 的返回值，真逻辑坏了也测不出来。"
+description_en = "CheckoutMockingInternalUnsafe mocks its own discount logic in the test, so assertions only echo the mock and real breakage stays invisible."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -47,14 +53,14 @@ symbol = "test_py_tst_004_fake_clock_boundary"
 description_zh = "把 FakeClock 推过截止点前后各验一次过期判断，结果完全由测试掌控不看墙上时钟。"
 
 [[sources]]
-title = "pytest documentation — monkeypatch"
-url = "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
-kind = "tool-docs"
+title = "凌霄版工程约定"
+ref = "examples/patterns/extended_rules.py"
+kind = "lingxiao-decision"
 verified_date = "2026-12-27"
-note_zh = "pytest 文档的 monkeypatch 一节：替换边界依赖的正当姿势，本条在此基础上再划清别 mock 自家逻辑。"
+note_zh = "凌霄版约定：替身只替换外部边界（时钟、网络、第三方服务），核心逻辑与同层协作者用真实对象验证。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TST-004", "替身只应替换外部边界，核心逻辑用真实对象验证", "第19章 测试与工程质量门禁", "mock 边界", "测试替身", "mock 过度", "fake 对象", "mock 掉数据库", "全都 mock 了", "打桩测试", "mock 外部接口", "过度 mock", "替身对象测试"]
+trigger_terms = ["第19章 测试与工程质量门禁", "PY-TST-004", "替身只应替换外部边界，核心逻辑用真实对象验证", "mock 边界", "测试替身", "mock 过度", "fake 对象", "mock 掉数据库", "全都 mock 了", "打桩测试", "mock 外部接口", "过度 mock", "替身对象测试"]
 preflight_zh = ["先分清哪层是外部边界、哪层是自家逻辑：替身只许出现在前者，后者用真实对象。", "替身的行为依据是什么先确认：真实服务的契约文档、录制样本还是凭印象，凭印象的要补契约测试。"]
 required_evidence_zh = ["断言落在结果和状态上，测试里没有一串对内部调用顺序的 mock 校验（顺序即契约的除外）。", "替身与真实边界有契约测试或定期真实环境验证，漂移能被发现而不是掩盖 bug。"]
 stop_conditions_zh = ["遗留代码没有接缝、不 mock 内部就测不了时停下，先谈解耦步骤，别把层层 mock 当长期方案合入。"]
@@ -82,13 +88,29 @@ human_decision_zh = ["哪些第三方服务值得养长期 fake、契约测试�
 
 ## 违规反例
 
-对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `is_expired_unsafe`）。
+对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（类 `CheckoutMockingInternalUnsafe`）。
 
-<!-- sync-code: fixtures/counterexamples/extended_rules.py#is_expired_unsafe -->
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#CheckoutMockingInternalUnsafe -->
 ```python
-def is_expired_unsafe(deadline: float) -> bool:
-    """Counterexample for PY-TST-004: reads the real clock directly."""
-    return time.time() > deadline
+class CheckoutMockingInternalUnsafe:
+    """Counterexample for PY-TST-004: the test mocks its own collaborator.
+
+    ``discount_cents`` is part of the logic under test, not an external
+    boundary. Mocking it makes the "test" assert whatever the mock was
+    told to return, so a broken real discount still passes.
+    """
+
+    def discount_cents(self, total_cents: int) -> int:
+        return total_cents // 10
+
+    def total_cents(self, subtotal_cents: int) -> int:
+        return subtotal_cents - self.discount_cents(subtotal_cents)
+
+    def total_as_mocked_in_test(self) -> int:
+        with patch.object(self, "discount_cents", return_value=999) as mocked:
+            result = self.total_cents(1000)
+            mocked.assert_called_once_with(1000)
+            return result
 ```
 
 ---
@@ -110,6 +132,15 @@ class FakeClock:
 
     def advance(self, seconds: float) -> None:
         self._now += seconds
+```
+
+被测的过期判断本身是真实逻辑：
+
+<!-- sync-code: examples/patterns/extended_rules.py#is_expired -->
+```python
+def is_expired(clock: FakeClock, deadline: float) -> bool:
+    """Real expiry logic under test; only the clock is faked. Ref: PY-TST-004."""
+    return clock.now() >= deadline
 ```
 
 ---
@@ -135,4 +166,4 @@ class FakeClock:
 
 ## 权威来源
 
-- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)（`tool-docs`，核验日期：`2026-12-27`）
+- [凌霄版工程约定](../../examples/patterns/extended_rules.py)（`lingxiao-decision`，2026-12-27 核验）

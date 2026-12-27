@@ -68,7 +68,7 @@ verified_date = "2026-12-16"
 note_zh = "凌霄版 API 工程约定：请求体业务版本号冲突与同幂等键异参冲突返回 `409 Conflict`（属于应用契约设计，并非 HTTP 协议唯一强制规定）。"
 [agent]
 priority = 2
-trigger_terms = ["PY-WEB-001", "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）", "第21章 Web API 与框架实践", "HTTP API", "If-Match", "412", "409", "ETag", "幂等键冲突", "分页上限", "Web 路由", "请求响应模型分开", "乐观锁冲突", "版本冲突返回", "条件请求更新", "前置条件失败", "request response model"]
+trigger_terms = ["第21章 Web API 与框架实践", "PY-WEB-001", "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）", "HTTP API", "If-Match", "ETag", "幂等键冲突", "Web 路由", "请求响应模型分开", "乐观锁冲突", "版本冲突返回", "条件请求更新", "前置条件失败", "request response model"]
 preflight_zh = ["区分请求、响应、持久化模型和认证授权边界。", "列出 If-Match、业务版本、幂等键同键异参和分页上限的状态码预期。"]
 required_evidence_zh = ["运行隔离验证，验证 If-Match 失败零写入并返回 412，业务版本或同键异参冲突返回 409。", "核对认证、并发、分页、持久化终态和重复请求的独立状态。"]
 stop_conditions_zh = ["认证授权、版本权威或写入结果未知且无对账路径时停止。", "只看 HTTP 响应而未核对持久化状态时不得宣称契约正确。"]

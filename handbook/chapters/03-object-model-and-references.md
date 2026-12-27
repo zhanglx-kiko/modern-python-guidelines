@@ -1,8 +1,9 @@
 # 第3章 对象模型、数据类型与引用语义
 
 > **本章关联正式规则**：
-> - [PY-OBJ-001 复制含嵌套可变状态的业务对象时必须明确保证隔离边界](../rules/PY-OBJ-001.md)（【强制】，已配套可执行正反例与自动化行为测试）
-> - [PY-OBJ-002 判断对象是否为 None 时必须使用 is None 或 is not None](../rules/PY-OBJ-002.md)（【强制】，Ruff `E711` 局部覆盖 + AST 精确诊断验收 + 行为测试）
+> - [PY-OBJ-001 复制含嵌套可变状态的业务对象时必须明确保证隔离边界](../rules/PY-OBJ-001.md)（【强制】）
+> - [PY-OBJ-002 判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器](../rules/PY-OBJ-002.md)（【强制】，Ruff `E711` 局部覆盖）
+> - [PY-OBJ-003 定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合](../rules/PY-OBJ-003.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -20,7 +21,7 @@ Python 中“一切皆对象”，变量名本质上是**指向对象的引用�
 - **适用范围**：Python `3.11–3.15` 全版本通用语言语义（对象身份、引用绑定、浅深拷贝、哈希契约与 `bool`/`None` 语义跨版本保持一致）。
 - **核心区分**：
   - 对象三要素（身份 `id`、类型 `type`、值）与赋值仅绑定引用属于 **Python 语言保证**；
-  - 小整数（如 `-5..256`）缓存或某些字面量字符串驻留属于 **CPython 实现细节**，绝不能作为业务逻辑依赖。
+  - 小整数（如 `-5..256`）缓存或某些字面量字符串驻留属于 **CPython 实现细节**，不能作为业务逻辑依赖。
 
 ---
 
@@ -29,7 +30,7 @@ Python 中“一切皆对象”，变量名本质上是**指向对象的引用�
 ### 3.1 对象身份（`is`）与值相等（`==`）
 
 1. **`is` / `is not` 仅用于身份判断**：只用于比较单例对象（`None`、`True`/`False` 的精确身份在需要区分 `1` 时，或模块级私有哨兵 `_UNSET = object()`），以及测试中显式断言两个变量是否指向同一对象或已经完成隔离（`cloned is not original`）。
-2. **值比较一律使用 `==` / `!=`**：比较整数、字符串、字节串、列表、元组、自定义领域值对象时使用 `==`。在 CPython 中 `x = 256; y = 256; x is y` 可能为 `True`，而跨表达式计算出的 `1000` 往往返回 `False`——依赖这种行为属于严重隐患。
+2. **值比较使用 `==` / `!=`**：比较整数、字符串、字节串、列表、元组、自定义领域值对象时使用 `==`。在 CPython 中 `x = 256; y = 256; x is y` 可能为 `True`，而跨表达式计算出的 `1000` 往往返回 `False`——依赖这种行为属于严重隐患。
 3. **特别注意 `bool` 与 `int` 的相等关系**：在 Python 中 `True == 1`、`False == 0`、`hash(True) == hash(1)` 且 `isinstance(True, int)` 为 `True`。在字典中 `{1: "a", True: "b"}` 只会保留一个键 `1` 且值被覆盖为 `"b"`！因此在涉及外部输入校验（见 [PY-VAL-001](../rules/PY-VAL-001.md)）或混合键空间时必须显式区分 `bool` 与 `int`。
 
 ### 3.2 名称绑定、可变对象与不可变对象
@@ -73,15 +74,15 @@ Python 允许任何对象参与布尔真值测试（`bool(obj)`），空容器�
 
 ### 4.1 案例一：嵌套可变状态隔离与深度不可变快照（`PY-OBJ-001`）
 
-本案例对应正式规则 [PY-OBJ-001](../rules/PY-OBJ-001.md) 的真实可运行代码：
+对应 [PY-OBJ-001](../rules/PY-OBJ-001.md)，正反例对照如下：
 
 - **反例源码**：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `clone_order_draft_shallow` 仅对 `OrderDraft` 执行 `copy.copy()`（浅拷贝）。当业务方基于原始补货草稿复制出一份试算草稿，并将其中一条明细的箱数从 `3` 改为 `9` 或追加新 SKU 时，**原始草稿的明细箱数和条目列表被同步篡改**，最终导致原单和试算单账实不符。
 - **正例源码**：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 提供两种合规建模——（1）需要继续编辑草稿时，`clone_order_draft_isolated` 显式构造新的 `lines` 列表与独立的 `OrderLine` 副本（含隔离 `tags` 列表）；（2）仅用于只读传递、缓存键或集合成员时，使用 `FrozenOrderSnapshot`（`tuple[FrozenOrderLine, ...]` + `tags: tuple[str, ...]`）实现真正不可变对象图。
-- **自动化验证**：[`tests/test_rule_py_obj_001.py`](../../tests/test_rule_py_obj_001.py) 实测验证了浅拷贝污染、显式隔离复制、`FrozenOrderSnapshot` 不可变与可哈希性，以及 `MappingProxyType` 只读参考表有意共享且拒绝写入的契约。
+- **自动化验证**： [`tests/test_rule_py_obj_001.py`](../../tests/test_rule_py_obj_001.py)（浅拷贝污染、隔离复制、冻结快照、`MappingProxyType` 只读共享）
 
 ### 4.2 案例二：自定义 `__eq__` 破坏 `== None` 判断（`PY-OBJ-002`）
 
-本案例对应正式规则 [PY-OBJ-002](../rules/PY-OBJ-002.md) 的真实可运行代码：
+对应 [PY-OBJ-002](../rules/PY-OBJ-002.md)，正反例对照如下：
 
 SKU 反例使用 `== None`，Ruff 报 `E711`。测试传入重载 `__eq__` 的字符串子类，观察到非空 SKU 也被误判为缺失。正例用 `is None` 判断可选上限，另一个测试验证显式的 `0` 不会被默认值覆盖。
 
@@ -103,7 +104,7 @@ SKU 反例使用 `== None`，Ruff 报 `E711`。测试传入重载 `__eq__` 的�
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-OBJ-001](../rules/PY-OBJ-001.md) · [PY-OBJ-002](../rules/PY-OBJ-002.md)
+- **正式规则**：[PY-OBJ-001](../rules/PY-OBJ-001.md) · [PY-OBJ-002](../rules/PY-OBJ-002.md) · [PY-OBJ-003](../rules/PY-OBJ-003.md)
 - **相关规则**：[PY-FUN-001](../rules/PY-FUN-001.md)（可变默认参数共享状态）、[PY-VAL-001](../rules/PY-VAL-001.md)（`bool` 是 `int` 子类的校验陷阱）
 - [第6章 类、数据模型与组合设计](./06-classes-and-data-models.md)：`dataclass(frozen=True)` 的真实不可变边界与哈希设计。
 

@@ -1,6 +1,10 @@
 # 第10章 日志、上下文与资源生命周期
 
-> **本章关联正式规则**：[PY-RES-001 动态或条件打开的自有资源必须经由明确上下文所有权在正常与异常路径确定释放](../rules/PY-RES-001.md)（【强制】，已配套可执行正反例与自动化行为测试）。
+> **本章关联正式规则**：
+> - [PY-LOG-001 日志应带结构化上下文与关联 ID，消息模板与参数分离](../rules/PY-LOG-001.md)（【推荐】）
+> - [PY-LOG-002 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志](../rules/PY-LOG-002.md)（【强制】）
+> - [PY-LOG-003 按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭](../rules/PY-LOG-003.md)（【参考】）
+> - [PY-RES-001 明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源](../rules/PY-RES-001.md)（【强制】）
 
 ## 1. 本章解决什么工程问题
 
@@ -27,7 +31,7 @@
 1. **按模块层次获取日志器**：每个模块顶层统一写 `logger = logging.getLogger(__name__)`。不要直接调用根日志函数 `logging.info(...)`（它会隐式初始化根处理器并抹掉模块来源层次）。
 2. **严格区分“应用入口”与“库模块”的配置职责**：
    - 仅由**最终应用入口**（如 Web 服务启动脚本、CLI `main()`）通过 `logging.config.dictConfig(...)` 统一配置 handler、formatter、级别与输出流；
-   - **公共库与业务模块严禁调用 `logging.basicConfig()` 或私自挂载 `StreamHandler`**（若有必要防止旧调用方无配置时发出 `No handlers` 告警，仅可挂载 `logging.NullHandler()`）。
+   - **公共库与业务模块不要调用 `logging.basicConfig()` 或私自挂载 `StreamHandler`**（若有必要防止旧调用方无配置时发出 `No handlers` 告警，仅可挂载 `logging.NullHandler()`）。
 3. **延迟格式化参数而非无条件 f-string**：调用 `logger.debug("parsed line=%d sku=%s", line_no, sku)`，在级别未开启时跳过字符串拼接开销，且便于结构化日志过滤器或 Sentry 等平台按模板聚合同类日志。
 
 ### 3.2 日志级别与结构化信息
@@ -49,8 +53,8 @@
 
 ### 3.4 敏感字段保护与日志脱敏
 
-- **严禁记录原始秘密**：密码、API Key、Bearer Token、Cookie、Session ID、私钥、带口令的数据库连接串、身份证号/银行卡号等均不得以明文写入日志、异常消息或测试报告。
-- **严禁原样回显不可信外部环境变量或完整宿主机路径**：如本仓库 `tools/_common.py` 的脱敏策略所示，日志仅保留变量名、可信选项名称与拒绝原因，将敏感或不可信值替换为 `<redacted>`，并在输出流编码受限时采用安全转义（而非 `errors="ignore"`）防止控制台崩溃。
+- **不要记录原始秘密**：密码、API Key、Bearer Token、Cookie、Session ID、私钥、带口令的数据库连接串、身份证号/银行卡号等均不得以明文写入日志、异常消息或测试报告。
+- **不要原样回显不可信外部环境变量或完整宿主机路径**：如本仓库 `tools/_common.py` 的脱敏策略所示，日志仅保留变量名、可信选项名称与拒绝原因，将敏感或不可信值替换为 `<redacted>`，并在输出流编码受限时采用安全转义（而非 `errors="ignore"`）防止控制台崩溃。
 
 ### 3.5 上下文传播与 `contextvars`
 
@@ -64,10 +68,10 @@
 
 清晰界定**谁创建，谁负责释放（Ownership）**：
 
-1. **固定资源一律用 `with` / `async with`**：打开文件、锁、临时目录、HTTP 会话时使用上下文管理器，确保正常与异常路径确定释放，不依赖 CPython 引用计数回收（PyPy、循环引用或异常回溯帧都会延迟 `__del__` 触发！）。
+1. **固定资源用 `with` / `async with`**：打开文件、锁、临时目录、HTTP 会话时使用上下文管理器，确保正常与异常路径确定释放，不依赖 CPython 引用计数回收（PyPy、循环引用或异常回溯帧都会延迟 `__del__` 触发！）。
 2. **动态数量或条件性资源使用 `contextlib.ExitStack` / `AsyncExitStack`**：当一个函数需要根据入参数量打开多个文件、或在满足某条件时才额外申请锁/临时资源时，`ExitStack` 按后进先出（LIFO）顺序可靠清理所有已成功进入的资源，哪怕第 3 个资源初始化失败，前 2 个也保证完整关闭。
 3. **区分“自己创建的资源”与“调用方借入的资源”**：
-   - 如果函数支持既接收文件路径（函数自己 `open`）又接收已打开的文件流（调用方借出），**绝不能在结束时无条件关闭调用方传入的流**；
+   - 如果函数支持既接收文件路径（函数自己 `open`）又接收已打开的文件流（调用方借出），**不能在结束时无条件关闭调用方传入的流**；
    - 借助 `ExitStack` 只把自己 `open()` 的句柄登记到 `stack.enter_context(...)`，借入的流直接借用而不入栈，从而在正常与异常路径下严格遵守所有权边界。
 4. **特别注意 `sqlite3.Connection` 的 `with` 语义**：`with sqlite3.connect(...) as conn:` 只管理事务提交/回滚，**不会关闭连接**！必须配合 `contextlib.closing(conn)` 或外层 `try...finally: conn.close()` 确保句柄及时释放（详见 [第16章](./16-databases-transactions-and-cache.md) 与 [PY-DBT-001](../rules/PY-DBT-001.md)）。
 
@@ -80,7 +84,7 @@
 > **实测依据** [PY-RES-001](../rules/PY-RES-001.md) · [`count_non_empty_lines_owned`](../../examples/patterns/resources_and_io.py) · [`count_lines_closes_borrowed_stream`](../../fixtures/counterexamples/stage3_patterns.py) · [`test_py_res_001_exit_stack_preserves_borrowed_stream_and_closes_owned_file`](../../tests/test_stage3_resources_time_money.py)
 
 ```python
-# 教学正例：用 ExitStack 管理条件性自有资源，绝不误关调用方借出的流对象
+# 教学正例：用 ExitStack 管理条件性自有资源，不误关调用方借出的流对象
 
 from contextlib import ExitStack
 from pathlib import Path
@@ -121,7 +125,7 @@ def count_non_empty_lines(source: Path | TextIO) -> int:
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-RES-001 动态或条件打开的自有资源必须经由明确上下文所有权在正常与异常路径确定释放](../rules/PY-RES-001.md)
+- **正式规则**：[PY-LOG-001](../rules/PY-LOG-001.md) · [PY-LOG-002](../rules/PY-LOG-002.md) · [PY-LOG-003](../rules/PY-LOG-003.md) · [PY-RES-001](../rules/PY-RES-001.md)
 - [第9章 异常处理与错误模型](./09-exceptions-and-error-models.md)：异常链传递与单一日志记录边界。
 - [第14章 异步编程与结构化并发](./14-async-and-structured-concurrency.md)：`AsyncExitStack` 与取消清理（[PY-ASY-001](../rules/PY-ASY-001.md)）。
 - [第16章 数据库、事务与缓存一致性](./16-databases-transactions-and-cache.md)：数据库连接关闭与事务边界（[PY-DBT-001](../rules/PY-DBT-001.md)）。
@@ -151,8 +155,8 @@ def count_non_empty_lines(source: Path | TextIO) -> int:
 
 ## 补充：常用写法与取舍
 
-两个毛病最常见。一是拼字符串：`logger.info(f"order {oid} done")` 级别关着也照样拼，聚合检索时想按订单号过滤也无从下手；模板加参数、字段名全项目统一，查问题时才对得上号。二是级别乱用，什么都 ERROR，每分钟刷两百条，值班的人早把告警静音了，真出事时没人爬起来。ERROR 就该是需要人处理的事。异常在处理边界记一次并带堆栈——每层都记一遍，同一故障在日志里出现五次，统计和告警全被放大。
+级别乱用是最常见的毛病：什么都 ERROR，每分钟刷两百条，值班的人早把告警静音了，真出事时没人爬起来。§3.2 的级别表之外，判断标准就一条——这条日志响起来，要不要有人爬起来处理？不要的就别打 ERROR。异常同理，在处理边界记一次并带堆栈，每层都记一遍，同一故障在日志里出现五次，统计和告警全被放大。
 
-结构化字段也有成本：字段名一旦进了检索系统，改名就意味着历史查询失效，得当接口来管；高基数字段（比如把用户 ID 当指标标签）会把监控系统撑爆，放日志里可以、放指标里不行。本地开发时结构化日志读着确实费劲，可以靠格式器在终端渲染成人话，而不是退回拼字符串。秘密和个人数据永远不进日志，要定位就记掩码，这条没得商量。
+结构化字段也有成本：字段名一旦进了检索系统，改名就意味着历史查询失效，得当接口来管；高基数字段（比如把用户 ID 当指标标签）会把监控系统撑爆，放日志里可以、放指标里不行。本地开发时结构化日志读着确实费劲，可以靠格式器在终端渲染成人话，而不是退回拼字符串。
 
 相关正式规则：[PY-LOG-001](../rules/PY-LOG-001.md)、[PY-LOG-002](../rules/PY-LOG-002.md)、[PY-LOG-003](../rules/PY-LOG-003.md)。

@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "typing 规范里 Literal、Final、NewType 的定义：零运行时成本把取值域写进类型。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TYP-003", "用 Literal、Final、NewType 把取值域与标识类型写进类型", "第7章 类型注解与公共接口", "Literal 类型", "NewType", "Final 常量", "类型别名", "字面量类型", "只能取几个值", "强类型 ID", "用户 ID 类型", "Literal 取值", "Final 不可变"]
+trigger_terms = ["第7章 类型注解与公共接口", "PY-TYP-003", "用 Literal、Final、NewType 把取值域与标识类型写进类型", "Literal 类型", "NewType", "Final 常量", "类型别名", "字面量类型", "只能取几个值", "强类型 ID", "用户 ID 类型", "Literal 取值", "Final 不可变"]
 preflight_zh = ["先确认取值集合是不是真封闭：会不会从配置或外部系统动态扩展，会的话改运行时校验别锁死。", "同为 str/int 的标识列一遍（用户 ID、订单 ID），公共接口上优先用 NewType 分开。"]
 required_evidence_zh = ["mypy 运行后对拼错的 Literal 值、传错位的 NewType 参数确实报错，有输出为证。", "模块常量标了 Final，读代码的人一眼知道它不是可配置项。"]
 stop_conditions_zh = ["取值域还在频繁增删、锁 Literal 会让每次加值都改一串签名时停下，先确认稳定程度。"]

@@ -1,6 +1,8 @@
 # 第1章 命名、布局与格式
 
-> **本章关联正式规则**：[PY-NAM-001 公共接口命名须携带清晰语义与关键量纲且避免歧义布尔表达](../rules/PY-NAM-001.md)（【推荐】，已配套可执行正反例与自动化行为测试；基础版式与导入排序已通过根 `pyproject.toml` 启用 Ruff `E4`/`E7`/`E9`/`F`/`I` 与 Ruff Formatter 门禁）。
+> **本章关联正式规则**：
+> - [PY-NAM-001 对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数](../rules/PY-NAM-001.md)（【推荐】，本章侧重单位入名与布尔命名；基础版式与导入排序由根 `pyproject.toml` 的 Ruff `E4`/`E7`/`E9`/`F`/`I` 与 Ruff Formatter 把关）
+> - [PY-NAM-002 布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数](../rules/PY-NAM-002.md)（【参考】）
 
 ## 1. 本章解决什么工程问题
 
@@ -52,7 +54,7 @@ Python 没有编译期 `private` 关键字，封装边界主要通过命名约�
 
 1. **单位显式入名**：涉及时长、容量、金额最小单位、比例或批大小的标识符，若类型系统无法独立表达量纲，建议把单位放进名称中，例如 `timeout_seconds`、`retry_delay_ms`、`max_payload_bytes`、`amount_cents`、`discount_bps`。
 2. **布尔值使用正向陈述**：布尔变量和返回布尔值的查询函数采用 `is_`、`has_`、`can_`、`should_`、`allow_` 等正向谓词（如 `is_active`、`has_pending_items`、`requires_human_review`）。Python 的 `dataclass` 与 JSON 序列化不像 Java Bean 那样对 `is` 前缀产生访问器冲突，使用 `is_valid` 往往比裸名词 `valid` 更清晰；但应避免 `is_not_disabled`、`disable_skip_check` 这类双重否定。
-3. **谨慎使用缩写**：仅使用行业普遍共识缩写（`sku`、`http`、`url`、`json`、`utf8`、`id`、`db`），并在同一项目内保持大小写一致（在 `CapWords` 中推荐 `HttpClient` / `JsonPayload` 或全项目统一的 `HTTPClient`，不要在同一模块混写 `HttpClient` 与 `HTTPResponse`）。严禁自造拼音缩写或晦涩首字母缩写（如 `bh_cnt`、`chk_flg`）。
+3. **谨慎使用缩写**：仅使用行业普遍共识缩写（`sku`、`http`、`url`、`json`、`utf8`、`id`、`db`），并在同一项目内保持大小写一致（在 `CapWords` 中推荐 `HttpClient` / `JsonPayload` 或全项目统一的 `HTTPClient`，不要在同一模块混写 `HttpClient` 与 `HTTPResponse`）。不要自造拼音缩写或晦涩首字母缩写（如 `bh_cnt`、`chk_flg`）。
 4. **集合变量体现业务与映射关系**：使用复数名词表达集合（`valid_records`、`failed_lines`），使用 `value_by_key` 表达字典映射（如 `units_by_sku`、`error_by_line`），避免 `data`、`info`、`res`、`list1`、`map2`。
 
 ### 3.4 换行、缩进、空格与 Ruff Formatter 职责边界
@@ -66,7 +68,7 @@ Python 没有编译期 `private` 关键字，封装边界主要通过命名约�
 
 ## 4. 实战案例：对外 SDK 参数命名改造与调用方兼容（关联 `PY-NAM-001`）
 
-本案例已落地为正式规则 [PY-NAM-001](../rules/PY-NAM-001.md) 的可运行样板（[`examples/patterns/api_and_modules.py`](../../examples/patterns/api_and_modules.py)、[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py) 与 [`tests/test_stage3_foundations.py`](../../tests/test_stage3_foundations.py)），演示接口命名演进与平滑弃用策略。
+一个对外接口参数没带单位、布尔含义不明，调用方迟早传错。先看它怎么误导人，再看怎么改名又不把存量调用方一起打挂（[PY-NAM-001](../rules/PY-NAM-001.md)）。
 
 ### 4.1 含糊命名引发的真实误用
 
@@ -131,7 +133,7 @@ def fetch(u: str, t: int = 30, f: bool = False, retry: int = 3) -> bytes:
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-NAM-001 公共接口命名须携带清晰语义与关键量纲且避免歧义布尔表达](../rules/PY-NAM-001.md)
+- **正式规则**：[PY-NAM-001](../rules/PY-NAM-001.md) · [PY-NAM-002](../rules/PY-NAM-002.md)
 - [第2章 模块、导入与文档字符串](./02-imports-and-docstrings.md)：模块导出 `__all__` 与公共文档契约。
 - [第5章 函数、参数与调用语义](./05-functions-and-call-semantics.md)：仅关键字参数与函数签名设计。
 - [第17章 项目结构与模块边界](./17-project-structure-and-boundaries.md)：SDK 与公共 API 兼容演进。

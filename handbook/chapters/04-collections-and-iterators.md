@@ -1,6 +1,8 @@
 # 第4章 集合、迭代器与生成器
 
-> **本章关联正式规则**：[PY-ITR-001 一次性迭代器不得在未明确物化或重放契约下被重复消费](../rules/PY-ITR-001.md)（【强制】，已配套可执行正反例与自动化行为测试）。
+> **本章关联正式规则**：
+> - [PY-ITR-001 一次性迭代器不得在未明确物化或重放契约下被重复消费](../rules/PY-ITR-001.md)（【强制】）
+> - [PY-ITR-002 生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期](../rules/PY-ITR-002.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -17,8 +19,8 @@
 
 - **适用范围**：Python `3.11–3.15` 全版本。
 - **关键语言事实**：
-  - Python 3.7+ 语言规范正式保证 `dict` 保持键的插入顺序（[Python 3.15 Built-in Types — Mapping Types](https://docs.python.org/3.15/library/stdtypes.html#mapping-types-dict-frozendict)）；
-  - `set` **不保证**稳定的逻辑排序或跨进程一致迭代顺序（受哈希随机化 `PYTHONHASHSEED` 影响）；
+  - Python 3.7+ 语言规范正式保证 `dict` 保持键的插入顺序（[Python 3.15 Built-in Types — Mapping Types](https://docs.python.org/3.15/library/stdtypes.html#mapping-types-dict-frozendict)；链接指向 3.15 文档，锚点里的 `frozendict` 是 3.15 才有的内置类型，3.11–3.14 没有，别照着锚点名就用，`dict` 保序这条与版本无关）；
+  - `set` **不保证**稳定的逻辑排序或跨进程一致迭代顺序。字符串、`bytes` 的哈希受随机化 `PYTHONHASHSEED` 影响，换个进程顺序就可能变；整数哈希不随机化（`hash(n)` 基本就是 `n` 本身），整数集合的顺序看起来次次一样，那也只是哈希表槽位排出来的结果，插入、删除、扩容都会改它，照样不能当契约用；
   - `itertools.batched` 自 Python `3.12` 引入，需兼容 Python `3.11` 的通用源码不应直接调用 `itertools.batched`，可用 `itertools.islice` 组合实现等价分批。
 
 ---
@@ -39,7 +41,7 @@
 ### 3.2 可迭代对象（`Iterable`）与迭代器（`Iterator`）的本质区别（关联 `PY-ITR-001`）
 
 - **`Iterable`**：实现 `__iter__()`（或序列 `__getitem__`），每次调用 `iter(obj)` 理论上可以返回新的迭代器（如 `list`、`tuple`、`range`），但也**包含一次性 `Iterator` 作为其子类型**（因为每个 `Iterator` 的 `__iter__()` 返回 `self`）。
-- **`Iterator`**：同时实现 `__iter__()`（返回 `self`）与 `__next__()`，内部维护消费游标。生成器表达式 `(x for x in ...)`、`yield` 生成器函数、`map`/`filter`/`zip`、文件对象 `TextIO` 以及 `dict.values()` 迭代出的迭代器都是一次性的——**一旦走到 `StopIteration`，再次遍历只会立刻返回空，不会报错！**
+- **`Iterator`**：同时实现 `__iter__()`（返回 `self`）与 `__next__()`，内部维护消费游标。生成器表达式 `(x for x in ...)`、`yield` 生成器函数、`map`/`filter`/`zip`、文件对象 `TextIO` 都是一次性的。`dict.values()` 本身是视图，可以反复迭代、每次 `iter()` 给一个新迭代器；一次性的只是你手里拿到的那个迭代器，别把 `it = iter(d.values())` 遍历两遍还指望第二遍有数据——**一旦走到 `StopIteration`，再次遍历只会立刻返回空，不会报错！**
 
 **工程权衡——切勿机械“一律转 `list`”**：
 1. **优先单次流式归约**：如果业务只需统计数量并收集结果或聚合指标，在一次 `for` 循环中同步完成计数、校验与输出，既避免耗尽，又保持 $O(1)$ 额外输入缓冲开销（见 [PY-ITR-001](../rules/PY-ITR-001.md)）。
@@ -55,7 +57,7 @@
 
 - **适用边界**：单层映射与简单过滤使用列表/字典/集合推导式（或生成器表达式），清晰且通常比手动 `append` 更简洁。
 - **禁止滥用**：
-  - 禁止仅为了执行副作用（例如 `[send_alert(x) for x in items]`）而写列表推导式——它既浪费内存构造全是 `None` 的垃圾列表，又误导读者以为结果有用途；副作用循环一律用显式 `for` 语句；
+  - 禁止仅为了执行副作用（例如 `[send_alert(x) for x in items]`）而写列表推导式——它既浪费内存构造全是 `None` 的垃圾列表，又误导读者以为结果有用途；副作用循环用显式 `for` 语句；
   - 超过两层嵌套或包含复杂多分支条件表达式的推导式应改写为普通 `for` 循环或具名辅助函数。
 
 ### 3.5 惰性生成器的资源生命周期边界
@@ -75,11 +77,11 @@
 
 ## 4. 实战案例：先统计再导入导致补货记录静默丢失
 
-本案例对应正式规则 [PY-ITR-001](../rules/PY-ITR-001.md) 的真实可运行代码：
+对应 [PY-ITR-001](../rules/PY-ITR-001.md)，正反例对照如下：
 
 - **反例源码**：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `count_then_collect_exhausts_iterator` 接收 `Iterable[str]`，先执行 `total = sum(1 for _ in lines)` 统计总行数，再遍历 `lines` 收集合法 SKU。传入列表 `["A001", "B002"]` 时返回 `(2, ["A001", "B002"])`；但传入生成器 `(sku for sku in ["A001", "B002"])` 时，第一次遍历已将生成器耗尽，第二次循环零次执行，**静默返回 `(2, [])`**！
 - **正例源码**：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 中的 `count_and_collect_valid_skus` 在单次遍历内同时完成行数统计与有效 SKU 收集，无论输入是 `list`、`tuple`、文件流还是生成器，都能稳定产出完全一致的结果且无需提前物化整个流。
-- **自动化验证**：[`tests/test_rule_py_itr_001.py`](../../tests/test_rule_py_itr_001.py) 覆盖了空生成器、普通生成器、列表对比以及反例耗尽失败的实测验证。
+- **自动化验证**： [`tests/test_rule_py_itr_001.py`](../../tests/test_rule_py_itr_001.py)（空生成器、普通生成器、列表对照与反例耗尽）
 
 ---
 
@@ -95,7 +97,7 @@
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-ITR-001 一次性迭代器不得在未明确物化或重放契约下被重复消费](../rules/PY-ITR-001.md)
+- **正式规则**：[PY-ITR-001](../rules/PY-ITR-001.md) · [PY-ITR-002](../rules/PY-ITR-002.md)
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：`contextlib.closing`、`ExitStack` 与资源所有权。
 - [第22章 数据工程、性能与内存](./22-data-performance-and-memory.md)：大文件流式分批处理与内存上限控制。
 

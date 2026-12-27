@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "sqlite3 文档的占位符一节：? 绑定把值和语句结构分开，是本条参数化写法的依据。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-002", "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本", "第20章 安全编码及配置管理", "SQL 注入", "参数化查询", "拼接 SQL", "sql injection", "parameterized query", "execute 拼接", "SQL 拼接", "拼 SQL 语句", "f-string 拼 SQL", "字符串拼查询", "占位符查询", "绑定参数查询"]
+trigger_terms = ["第20章 安全编码及配置管理", "PY-SEC-002", "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本", "SQL 注入", "参数化查询", "拼接 SQL", "sql injection", "parameterized query", "execute 拼接", "SQL 拼接", "拼 SQL 语句", "f-string 拼 SQL", "字符串拼查询", "占位符查询", "绑定参数查询"]
 preflight_zh = ["先分清这条 SQL 里哪些是外部进来的值、哪些是表名列名排序方向这类标识符，后者只能查代码里的白名单映射。", "动态条件先列全：哪些 WHERE 片段会出现、IN 列表最长多少，骨架固定后每个值仍逐个绑定。"]
 required_evidence_zh = ["在测试里拿 ' OR '1'='1 之类的注入串跑一遍查询，返回空或无匹配才算过，正常 id 还得查得到。", "贴出改完的 SQL 文本，肉眼能确认里面只有占位符和白名单标识符、没有外部值。"]
 stop_conditions_zh = ["业务非要让用户自选表名或排序列、又给不出可枚举的白名单时停下，先请人定白名单范围再写代码。"]

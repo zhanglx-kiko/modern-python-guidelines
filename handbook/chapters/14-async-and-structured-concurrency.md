@@ -1,8 +1,9 @@
 # 第14章 异步编程与结构化并发
 
 > **本章关联正式规则**：
-> - [PY-ASY-001 异步任务被取消时必须完成必要资源清理并允许取消向上传播](../rules/PY-ASY-001.md)（【强制】，已配套可执行正反例与确定性 `asyncio` 行为测试）
-> - [PY-ASY-002 批量异步并发任务必须施加有界并发与背压限制并确保任务生命周期可控](../rules/PY-ASY-002.md)（【推荐】，已配套有界队列 Worker 正反例与自动化行为测试）
+> - [PY-ASY-001 异步任务被取消时必须完成必要资源清理并允许取消向上传播](../rules/PY-ASY-001.md)（【强制】）
+> - [PY-ASY-002 异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞](../rules/PY-ASY-002.md)（【推荐】）
+> - [PY-ASY-003 异步超时应用 asyncio.timeout 并区分超时与外部取消](../rules/PY-ASY-003.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -34,7 +35,7 @@
 - **`Task` 与 `Future`**：业务代码通常直接创建 `Task`（最好经由 `TaskGroup`），一般不需要手写底层 `Future`；若需要协程间确定性协调，优先使用高层同步原语 `asyncio.Event`、`asyncio.Queue`、`asyncio.Lock`、`asyncio.Semaphore`。
 - **`asyncio.run(main())` 只放在同步顶层入口**：一次进程运行或单次同步测试只应有一个顶层 `asyncio.run(...)` 边界（或长生命周期复用 `asyncio.Runner`）；不要在已被事件循环驱动的协程内部再次调用 `asyncio.run()`（会立即抛出 `RuntimeError: asyncio.run() cannot be called from a running event loop`）。
 
-### 3.2 保护事件循环：严禁阻塞操作
+### 3.2 保护事件循环：不要阻塞操作
 
 - 在 `async def` 中**禁止**直接调用 `time.sleep()`、阻塞型 `socket`/`urllib`/`requests`、同步数据库查询或长耗时 CPU 循环；
 - 若必须从异步路径调用无法立刻替换的同步阻塞函数，使用 `await asyncio.to_thread(blocking_fn, *args)` 将其显式卸载到线程池（CPU 重任务则结合 `loop.run_in_executor(process_pool, ...)`）。取消等待已经运行的线程工作不能撤回它的副作用，写入型任务还需协作停止或事后核对。
@@ -84,7 +85,7 @@
 
 - **合规正例**：[`examples/patterns/async_cancellation.py`](../../examples/patterns/async_cancellation.py) 中的 `run_cancellable_batch_step` 获取 `ResourceTracker` 槽位后，触发 `started_event.set()` 通知外部“已进入预期等待状态”，随后等待 `release_event.wait()`。无论正常放行还是中途收到 `task.cancel()`，都在 `try...finally` 中释放资源槽位并记录事件；取消时 `CancelledError` 完整向上传播，`task.cancelled()` 为 `True` 且无未回收孤儿任务。
 - **反例源码**：[`fixtures/counterexamples/stage2_rule_gaps.py`](../../fixtures/counterexamples/stage2_rule_gaps.py) 中的 `run_swallowing_cancellation` 捕获 `asyncio.CancelledError` 后直接返回 `"swallowed"`，导致调用方 `await task` 以为任务“正常完成”且 `task.cancelled()` 错误为 `False`，破坏了上游取消契约。
-- **自动化验证**：[`tests/test_rule_py_asy_001.py`](../../tests/test_rule_py_asy_001.py) 使用标准库 `asyncio.run` 与有界 `asyncio.timeout` 保护验证了：（1）任务进入等待后取消并释放 `active_slots == 0`；（2）`CancelledError` 传播与 `asyncio.timeout` 超时语义对比（吞掉取消会破坏超时语义并使 `task.cancelled()` 错误为 `False`）；（3）单个子任务被取消时兄弟任务正常完成；（4）兄弟任务失败时吞掉取消的任务虽不阻止 `TaskGroup` 结束并抛 `ExceptionGroup`，但其返回值与取消状态失真。同时，[`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py) 验证了 `PY-ASY-002` 的有界队列 Worker 峰值并发严格不超过上限。
+- **自动化验证**： [`tests/test_rule_py_asy_001.py`](../../tests/test_rule_py_asy_001.py)（取消后槽位归零、`CancelledError` 传播、兄弟任务与 `ExceptionGroup`）；有界队列峰值并发见 [`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py)
 
 ---
 
@@ -99,7 +100,7 @@
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-ASY-001](../rules/PY-ASY-001.md) · [PY-ASY-002](../rules/PY-ASY-002.md)
+- **正式规则**：[PY-ASY-001](../rules/PY-ASY-001.md) · [PY-ASY-002](../rules/PY-ASY-002.md) · [PY-ASY-003](../rules/PY-ASY-003.md)
 - **相关规则**：[PY-EXC-001](../rules/PY-EXC-001.md)（`BaseException` 与 `ExceptionGroup` 边界）
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：`contextvars` 与 `AsyncExitStack`。
 - [第15章 网络请求与外部调用](./15-networking-and-external-calls.md)：异步 HTTP 客户端连接池释放与超时预算。

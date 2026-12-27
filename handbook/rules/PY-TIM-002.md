@@ -37,9 +37,9 @@ description_en = "to_shanghai_date converts at the display boundary with ZoneInf
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
-symbol = "to_local_date_unsafe"
-description_zh = "to_local_date_unsafe 手加固定 8 小时冒充时区，没有夏令时时看似没事，一接海外业务就错。"
-description_en = "to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up."
+symbol = "to_new_york_date_fixed_offset_unsafe"
+description_zh = "to_new_york_date_fixed_offset_unsafe 用固定 -5 冒充纽约时区，冬天对、夏天夏令时一来就差一天。"
+description_en = "to_new_york_date_fixed_offset_unsafe uses a fixed -5 for New York — right in winter, a day off near midnight once DST (EDT, -4) kicks in."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "zoneinfo 文档：按 IANA 名称转换才有夏令时规则，固定偏移不等于时区。"
 [agent]
 priority = 3
-trigger_terms = ["PY-TIM-002", "时区转换只在系统边界做，内部统一 UTC 存储与计算", "第12章 时间、数值与精度", "时区转换", "zoneinfo", "UTC 存储", "转成本地时区", "显示时转时区", "入库存 UTC", "astimezone 转换", "北京时间转换", "内部统一 UTC"]
+trigger_terms = ["第12章 时间、数值与精度", "PY-TIM-002", "时区转换只在系统边界做，内部统一 UTC 存储与计算", "时区转换", "zoneinfo", "UTC 存储", "转成本地时区", "显示时转时区", "入库存 UTC", "astimezone 转换", "北京时间转换", "内部统一 UTC"]
 preflight_zh = ["先分清内部时间和边界时间：存储比较计算统一 UTC，本地时区只出现在输入解析和展示。", "按自然日分组先确认按谁的自然日、时区来源是用户设置还是业务约定，别默认服务器时区。"]
 required_evidence_zh = ["跨夏令时切换点的测试用例换算正确，内部存的全是带时区 UTC。", "naive datetime 进边界会被拒绝或按写明的假设补齐，不会悄悄当成本地时间。"]
 stop_conditions_zh = ["历史数据没时区信息、来源约定也查不到时停下，先定补齐假设并记录，别直接当 UTC 用。"]
@@ -68,7 +68,7 @@ human_decision_zh = ["业务自然日按哪个时区、展示时区听用户还�
 **【参考】** 时区转换只在系统边界做，内部统一 UTC 存储与计算。
 
 1. 内部存储、比较、计算统一带时区 UTC；本地时区只出现在输入解析与展示两个边界。
-2. 用 `zoneinfo.ZoneInfo` 按 IANA 名称转换，不手写固定偏移冒充时区（夏令时必错）。
+2. 用 `zoneinfo.ZoneInfo` 按 IANA 名称转换，不手写固定偏移冒充时区（夏令时必错）。判断时间是否带时区要查 `utcoffset() is not None`，只看 `tzinfo` 不为空不够——有些 tzinfo 的偏移就是 None。
 3. 按自然日分组等本地语义在边界明确转换并写清时区来源，不默认服务器时区。
 
 ---
@@ -82,13 +82,17 @@ human_decision_zh = ["业务自然日按哪个时区、展示时区听用户还�
 
 ## 违规反例
 
-对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `to_local_date_unsafe`）。
+对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `to_new_york_date_fixed_offset_unsafe`）。
 
-<!-- sync-code: fixtures/counterexamples/extended_rules.py#to_local_date_unsafe -->
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#to_new_york_date_fixed_offset_unsafe -->
 ```python
-def to_local_date_unsafe(moment_utc: datetime) -> str:
-    """Counterexample for PY-TIM-002: fixed offset pretends to be a zone."""
-    return (moment_utc + timedelta(hours=8)).date().isoformat()
+def to_new_york_date_fixed_offset_unsafe(moment_utc: datetime) -> str:
+    """Counterexample for PY-TIM-002: fixed -5 pretends to be New York.
+
+    -5 is only EST (winter). In summer New York is EDT (-4), so dates
+    near midnight come out a day early.
+    """
+    return (moment_utc + timedelta(hours=-5)).date().isoformat()
 ```
 
 ---
@@ -101,7 +105,7 @@ def to_local_date_unsafe(moment_utc: datetime) -> str:
 ```python
 def to_shanghai_date(moment_utc: datetime) -> str:
     """Convert at the display boundary with zoneinfo. Ref: PY-TIM-002."""
-    if moment_utc.tzinfo is None:
+    if moment_utc.tzinfo is None or moment_utc.utcoffset() is None:
         raise ValueError("moment_utc must be timezone-aware")
     local = moment_utc.astimezone(ZoneInfo("Asia/Shanghai"))
     return local.date().isoformat()

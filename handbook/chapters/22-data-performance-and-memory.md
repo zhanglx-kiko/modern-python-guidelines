@@ -1,13 +1,16 @@
 # 第22章 数据工程、性能与内存
 
-> **本章关联正式规则**：[PY-MEM-001 大批量数据管道必须显式界定内存复杂度与缓存生命周期边界](../rules/PY-MEM-001.md)（【参考】，已配套有界流式分批与缓存生命周期正反例及自动化测试；本章不编造任何基准性能数字）。
+> **本章关联正式规则**：
+> - [PY-MEM-001 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期](../rules/PY-MEM-001.md)（【参考】）
+> - [PY-PER-001 性能优化应先测量定位热点，再改并复测，禁止凭感觉优化](../rules/PY-PER-001.md)（【推荐】）
+> - [PY-PER-002 批量操作应合并往返：批量写、预取与连接复用优先于逐条调用](../rules/PY-PER-002.md)（【参考】）
 
 ## 1. 本章解决什么工程问题
 
 Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算，但随着数据量从几千行涨到数千万行，四类典型问题会迅速把作业拖垮：
 
 1. **全量读入内存导致 OOM**：对几 GB 的 JSONL / CSV 直接 `read_text().splitlines()` 或把整张表拉进 Python `list[dict]`，进程瞬间吃光内存被操作系统 OOM Killer 终止。
-2. **暗藏 $O(n^2)$ 复杂度与无界缓存泄漏**：循环内用 `in list` 去重、反复字符串 `+` 拼接，或在实例方法上挂无界 `@functools.lru_cache(maxsize=None)` 长期持有 `self` 强引用引发内存滞留。
+2. **暗藏 $O(n^2)$ 复杂度与无界缓存泄漏**：循环内用 `in list` 去重是实打实的 $O(n^2)$；反复字符串 `+` 拼接的复杂度取决于实现、不保证线性（见 §3.4）；在实例方法上挂无界 `@functools.lru_cache(maxsize=None)` 会长期持有 `self` 强引用，内存只涨不落。
 3. **静默污染缺失值与精度**：把字符串 `"NULL"`、空串 `""`、`None`、`float("nan")` 与数值 `0` 混为一谈；在科学计算框架中不注意 `int64` 遇 `NaN` 被静默提升为 `float64` 导致长整型 ID 丢精度（超过 $2^{53}$ 的整数在 IEEE 754 `float64` 中无法保证逐个精确表示，例如 `2**53 + 1` 会丢精度，`2**53 + 2` 仍可精确表示）。
 4. **“凭感觉优化”而非先测量**：未跑剖析器就牺牲可读性手写晦涩微优化，或者在批处理作业中途一条脏数据失败时直接放弃已跑数小时的进度且无法断点恢复。
 
@@ -42,7 +45,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 
 ### 3.3 缓存与生命周期边界
 
-1. **严禁对无界键空间使用无上限缓存**：`@functools.cache`（等价于 `lru_cache(maxsize=None)`）只适用于键集合有限且确定可预估的场景（如编译少量固定模式、读取固定币种表）。对用户 ID、请求参数、动态 URL 等开放键空间，必须设置明确上限 `maxsize` 或带 TTL/容量淘汰的受控缓存。
+1. **不要对无界键空间使用无上限缓存**：`@functools.cache`（等价于 `lru_cache(maxsize=None)`）只适用于键集合有限且确定可预估的场景（如编译少量固定模式、读取固定币种表）。对用户 ID、请求参数、动态 URL 等开放键空间，必须设置明确上限 `maxsize` 或带 TTL/容量淘汰的受控缓存。
 2. **准确理解类实例方法上 `@functools.lru_cache` 与 `@functools.cached_property` 的生命周期边界（关联 [PY-MEM-001](../rules/PY-MEM-001.md)）**：
    - `@functools.lru_cache` 将缓存表挂在函数对象（类级别）上，缓存键会持有 `self` 的强引用：**在条目被 `maxsize` LRU 淘汰、显式调用 `cache_clear()` 或函数对象释放之前**，相关实例不会被垃圾回收；尤其当使用 `maxsize=None`（或 `@functools.cache`）时，若不手动清理，实例会随进程生命周期持续滞留内存！
    - 替代方案的适用条件：优先改为接收不可变参数的模块级纯函数；或对短生命周期实例使用 `@functools.cached_property`（缓存值存入实例自身，随实例一起回收）——但**必须注意 `@functools.cached_property` 依赖实例可写的 `__dict__`**，无法直接用于未包含 `"__dict__"` 的纯 `__slots__` 类（如 `@dataclass(slots=True)` 无 `__dict__` 时会在访问阶段抛出 `TypeError`；见 [`examples/patterns/data_and_ai.py`](../../examples/patterns/data_and_ai.py) 中的 `CachedOrderStats` 与 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py) 实测）。
@@ -50,7 +53,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 
 ### 3.4 算法复杂度与“先测量、再优化”纪律
 
-优化必须遵循**量化测量 → 定位瓶颈 → 改变一处 → 复测验证**的闭环，绝不靠直觉猜测，也绝不编造性能倍率：
+优化必须遵循**量化测量 → 定位瓶颈 → 改变一处 → 复测验证**的闭环，不要靠直觉猜测，也不要编造性能倍率：
 
 | 测量目标 | 标准库工具与方法 | 适用注意 |
 | --- | --- | --- |
@@ -61,7 +64,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 
 **常见高回报算法修正**（通常远胜微观语法技巧）：
 - 对 n 个键做 n 次成员查询时，逐次扫描列表最坏要比较 O(n²) 次。键可哈希、分布合理且空间足够时，先建集合再查，平均总成本可降到 O(n)。若依赖重复次数或顺序，先确认替代方案保持语义。
-- 将循环内反复 `s += chunk` 或大列表头部 `pop(0)` 改为 `"".join(parts)`、`io.StringIO` 与 `collections.deque`；
+- 循环里反复拼字符串别指望它线性。CPython 对 `s += chunk` 有个原地扩容的优化，但只在 `s` 没有其他引用等条件满足时才生效，换个写法（`s = s + chunk`、中间结果被别处引用）或换个解释器实现，每次拼接都可能把已有内容整段拷贝一遍，拼得越长越慢、最坏 $O(n^2)$。语言层面不保证这件事，所以长拼接直接收集片段用 `"".join(parts)`，边生成边写的用 `io.StringIO`；大列表头部 `pop(0)` 同理换 `collections.deque`；
 - 将数据库/网络的循环逐条往返（N+1）改为分批查询与批量写入。
 
 ### 3.5 数据处理任务的错误隔离与可恢复性
@@ -80,7 +83,7 @@ Python 广泛应用于 ETL 管道、日志分析、特征加工与科学计算�
 
 ## 4. 实战案例：流式分批校验、`cached_property` 与 `tracemalloc` 定位思路（关联 `PY-MEM-001`）
 
-本案例已落地为正式规则 [PY-MEM-001](../rules/PY-MEM-001.md) 的真实可运行代码（[`examples/patterns/data_and_ai.py`](../../examples/patterns/data_and_ai.py) 中的 `iter_batches`、`stream_replenishment_bounded`、`CachedOrderStats` 与 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)），兼容 Python 3.11–3.15 且不依赖 3.12+ 的 `itertools.batched`：
+分批逻辑就下面这几行，兼容 Python 3.11–3.15，不依赖 3.12+ 的 `itertools.batched`（[PY-MEM-001](../rules/PY-MEM-001.md)；完整样板与测试见 [`examples/patterns/data_and_ai.py`](../../examples/patterns/data_and_ai.py) 与 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)）：
 
 ```python
 # 教学正例：兼容 Python 3.11+ 的流式定长分批生成器，恒定 O(batch_size) 缓冲
@@ -108,13 +111,14 @@ def iter_batches(items: Iterable[T], batch_size: int) -> Iterator[tuple[T, ...]]
 | 检查项 | 自动化工具能力 | 不能覆盖的盲区（需实测与人工评审） |
 | --- | --- | --- |
 | 静态类型与语法检查 | Ruff + mypy | 算法复杂度退化、OOM 风险、无界 `lru_cache` 泄漏、`float64` 截断长 ID、向量化误用 |
-| 性能与内存结论 | 必须通过代表性数据集上的 `cProfile` / `tracemalloc` / 压测实测得出 | 严禁凭空编造加速倍率或未经测量的大规模优化 |
+| 性能与内存结论 | 必须通过代表性数据集上的 `cProfile` / `tracemalloc` / 压测实测得出 | 不要凭空编造加速倍率或未经测量的大规模优化 |
 
 ---
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-MEM-001](../rules/PY-MEM-001.md) · [PY-ITR-001](../rules/PY-ITR-001.md) · [PY-VAL-001](../rules/PY-VAL-001.md)
+- **正式规则**：[PY-MEM-001](../rules/PY-MEM-001.md) · [PY-PER-001](../rules/PY-PER-001.md) · [PY-PER-002](../rules/PY-PER-002.md)
+- **相关规则**：[PY-ITR-001](../rules/PY-ITR-001.md)、[PY-VAL-001](../rules/PY-VAL-001.md)
 - [第4章 集合、迭代器与生成器](./04-collections-and-iterators.md)：容器复杂度选型与生成器资源生命周期。
 - [第11章 文件、路径、编码与序列化](./11-files-encoding-and-serialization.md)：大文件流式逐行读取与错误隔离。
 
@@ -142,8 +146,8 @@ def iter_batches(items: Iterable[T], batch_size: int) -> Iterator[tuple[T, ...]]
 
 ## 补充：常用写法与取舍
 
-性能优化最容易自欺欺人：凭感觉把一段 JSON 处理改快了，提交说明里写「性能提升」，其实热点根本不在那儿，接口该多慢还多慢。先用 cProfile 或分段计时在代表性数据上定位，记下基线；一次改一个变量，改完同条件复测，数字写进提交说明。顺序上先改算法和 IO 次数——逐条查库改批量、往返次数降下来，通常比任何微优化都管用。没收益的改动就回退，别让代码为想象中的性能变复杂。
+性能优化最容易自欺欺人：凭感觉把一段 JSON 处理改快了，提交说明里写「性能提升」，其实热点根本不在那儿，接口该多慢还多慢。§3.4 的测量闭环之外，再补两条纪律：改完把同条件复测的数字写进提交说明，没收益的改动就回退，别让代码为想象中的性能变复杂；顺序上先改算法和 IO 次数——逐条查库改批量、往返次数降下来，通常比任何微优化都管用。
 
-测量本身也有偏差。剖析器有开销，IO 密集的代码在剖析下长得和真实运行不一样；拿一千行样本测出来的结论，放到一千万行上可能完全反过来，数据规模和分布要贴近线上。缓存能救命也能吃内存，没有淘汰策略的缓存就是慢性的内存泄漏。反过来，真正的热循环跑几千万次时，微优化是正当的——前提是先证明它真的是热点。
+测量本身也有偏差。剖析器有开销，IO 密集的代码在剖析下长得和真实运行不一样；拿一千行样本测出来的结论，放到一千万行上可能完全反过来，数据规模和分布要贴近线上。反过来，真正的热循环跑几千万次时，微优化是正当的——前提是先证明它真的是热点。
 
 相关正式规则：[PY-PER-001](../rules/PY-PER-001.md)、[PY-PER-002](../rules/PY-PER-002.md)。

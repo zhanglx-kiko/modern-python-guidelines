@@ -9,13 +9,16 @@ import pickle
 import random
 import sqlite3
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from examples.patterns.extended_rules import (
     ClientPoolConfig,
+    DeadlineExceededError,
+    DiscountedPricer,
     DomainError,
     FakeClock,
     MoneyKey,
@@ -35,6 +38,7 @@ from examples.patterns.extended_rules import (
     hash_password,
     hash_password_new_salt,
     insert_users_batched,
+    is_expired,
     iter_lines_closing,
     level_for_outcome,
     log_order_done,
@@ -59,7 +63,8 @@ from examples.patterns.extended_rules import (
     write_text_atomic,
 )
 from fixtures.counterexamples.extended_rules import (
-    BasePricerUnsafe,
+    CheckoutMockingInternalUnsafe,
+    DeepPricerHierarchyUnsafe,
     MoneyKeyUnsafe,
     build_echo_command_unsafe,
     checkout_flag_unsafe,
@@ -74,7 +79,6 @@ from fixtures.counterexamples.extended_rules import (
     find_user_name_unsafe,
     hash_password_fast_unsafe,
     insert_users_one_by_one_unsafe,
-    is_expired_unsafe,
     iter_lines_unclosed_unsafe,
     join_under_root_unsafe,
     level_for_outcome_unsafe,
@@ -90,10 +94,10 @@ from fixtures.counterexamples.extended_rules import (
     raise_bare_unsafe,
     serialize_user_unsafe,
     shared_cart_unsafe,
+    status_label_local_import_unsafe,
     status_label_unsafe,
-    status_label_with_local_import_unsafe,
     sum_squares_slow_unsafe,
-    to_local_date_unsafe,
+    to_new_york_date_fixed_offset_unsafe,
     ttl_fixed_unsafe,
     validate_rows_unsafe,
     write_text_direct_unsafe,
@@ -127,13 +131,29 @@ def test_py_sec_003_argv_keeps_input_as_data() -> None:
 
 def test_py_sec_004_json_parsing_rejects_code_payload() -> None:
     assert parse_settings_json(b'{"a": 1}') == {"a": 1}
+    # Strict JSON: non-standard constants, duplicate keys, overflow floats.
+    for raw in (
+        b'{"a": NaN}',
+        b'{"a": Infinity}',
+        b'{"a": -Infinity}',
+        b'{"a": 1, "a": 2}',
+        b'{"a": {"b": 1, "b": 2}}',
+        b'{"a": 1e999}',
+        b"[1, 2]",
+    ):
+        with pytest.raises(ValueError):
+            parse_settings_json(raw)
     _PWNED.clear()
 
     class Exploit:
         def __reduce__(self) -> tuple[object, tuple[str]]:
             return (_mark_pwned, ("pwned",))
 
-    parse_settings_pickle_unsafe(pickle.dumps(Exploit()))
+    payload = pickle.dumps(Exploit())
+    with pytest.raises(ValueError):
+        parse_settings_json(payload)
+    assert _PWNED == []  # feeding pickle to the JSON entry runs nothing
+    parse_settings_pickle_unsafe(payload)
     assert _PWNED == ["pwned"]
 
 
@@ -156,6 +176,14 @@ def test_py_sec_006_password_hash_and_token() -> None:
     assert verify_password("correct horse", salt, digest2)
     assert not verify_password("wrong", salt, digest2)
     assert hash_password_fast_unsafe("x") == hash_password_fast_unsafe("x")
+    with pytest.raises(ValueError):
+        hash_password("", b"salt-1234")
+    with pytest.raises(ValueError):
+        hash_password("correct horse", b"")
+    with pytest.raises(ValueError):
+        hash_password_new_salt("")
+    with pytest.raises(ValueError):
+        verify_password("correct horse", b"", digest)
 
 
 def test_py_log_001_template_keeps_fields(caplog: pytest.LogCaptureFixture) -> None:
@@ -173,6 +201,8 @@ def test_py_log_002_masking_hides_secret() -> None:
     masked = mask_secret("sk-live-1234567890")
     assert "1234567890" not in masked
     assert "sk-live" not in masked
+    assert "sk-l" not in masked  # not even a prefix fragment
+    assert "7890" not in masked
     assert "sk-live" in describe_secret_unsafe("sk-live-1234567890")
 
 
@@ -195,20 +225,33 @@ def test_py_tst_002_independent_state() -> None:
 
 
 @pytest.mark.parametrize(
-    ("given", "expected"), [(0, 1), (-5, 1), (1, 1), (50, 50), (100, 100), (101, 100)]
+    ("given", "expected"), [(1, 1), (50, 50), (100, 100), (101, 100)]
 )
 def test_py_tst_003_boundary_table(given: int, expected: int) -> None:
     assert clamp_page_size(given) == expected
-    if given < 1:
-        assert clamp_page_size_unsafe(given) != expected
+
+
+@pytest.mark.parametrize("given", [0, -5, True, 1.5, float("nan")])
+def test_py_tst_003_invalid_page_size_rejected(given: object) -> None:
+    with pytest.raises(ValueError):
+        clamp_page_size(given)  # type: ignore[arg-type]
+    if isinstance(given, int) and not isinstance(given, bool):
+        assert clamp_page_size_unsafe(given) == given  # unsafe lets it through
 
 
 def test_py_tst_004_fake_clock_boundary() -> None:
     clock = FakeClock(100.0)
-    assert clock.now() == 100.0
-    clock.advance(5.0)
-    assert clock.now() == 105.0
-    assert is_expired_unsafe(0.0) is True  # real clock: uncontrollable in tests
+    assert not is_expired(clock, 105.0)
+    clock.advance(4.0)
+    assert not is_expired(clock, 105.0)
+    clock.advance(1.0)
+    assert is_expired(clock, 105.0)  # exactly at the deadline counts
+    clock.advance(10.0)
+    assert is_expired(clock, 105.0)
+    # Counterexample: mocking the internal discount makes any result pass.
+    checkout = CheckoutMockingInternalUnsafe()
+    assert checkout.total_cents(1000) == 900
+    assert checkout.total_as_mocked_in_test() == 1  # 1000 - mocked 999
 
 
 def test_py_web_002_pagination_cap_and_cursor() -> None:
@@ -219,6 +262,9 @@ def test_py_web_002_pagination_cap_and_cursor() -> None:
     page2, _ = paginate(data, cursor=nxt, limit=10)
     assert page2[0][1] == 100
     assert len(paginate_unsafe([row[1] for row in data], limit=10_000)) == 250
+    for bad_limit in (0, -1, True, 1.5, float("nan")):
+        with pytest.raises(ValueError):
+            paginate(data, cursor=None, limit=bad_limit)  # type: ignore[arg-type]
 
 
 def test_py_web_003_error_envelope_is_safe() -> None:
@@ -254,8 +300,12 @@ def test_py_dbt_004_expand_contract_order() -> None:
 def test_py_dbt_005_ttl_jitter_spreads_expiry() -> None:
     values = {ttl_with_jitter(100, random.Random(seed)) for seed in range(20)}
     assert len(values) > 1
-    assert all(80.0 <= v <= 120.0 for v in values)
+    # Jitter only shortens: never past the 100s freshness bound.
+    assert all(80.0 <= v <= 100.0 for v in values)
     assert ttl_fixed_unsafe(100) == 100.0
+    for bad_base in (0, -10, True):
+        with pytest.raises(ValueError):
+            ttl_with_jitter(bad_base, random.Random(0))
 
 
 def test_py_cli_001_exit_code_classes() -> None:
@@ -276,6 +326,9 @@ def test_py_per_001_measurement_harness() -> None:
     result, seconds = time_call(lambda: sum_squares_slow_unsafe(100))
     assert result == sum(i * i for i in range(100))
     assert seconds >= 0.0
+    for bad_repeat in (0, -1, True):
+        with pytest.raises(ValueError):
+            time_call(lambda: 1, repeat=bad_repeat)
 
 
 def test_py_per_002_batched_insert() -> None:
@@ -298,7 +351,9 @@ def test_py_nam_002_boolean_naming() -> None:
 def test_py_mod_003_shared_helper() -> None:
     assert shared_status_label("open") == "待处理"
     assert shared_status_label("other") == "other"
-    assert status_label_with_local_import_unsafe("open") == '{"status": "open"}'
+    # Same semantics, only the import placement differs.
+    assert status_label_local_import_unsafe("open") == shared_status_label("open")
+    assert status_label_local_import_unsafe("other") == shared_status_label("other")
 
 
 def test_py_obj_003_eq_hash_consistency() -> None:
@@ -343,7 +398,15 @@ def test_py_cls_003_protocol_composition() -> None:
             return 50
 
     assert total_with_pricer(Flat(), ["a", "b"]) == 100
-    assert total_with_pricer(BasePricerUnsafe(), ["ab"]) == 200
+    # Composition: wrap an injected pricer instead of subclassing.
+    assert total_with_pricer(DiscountedPricer(Flat(), percent_off=10), ["a", "b"]) == 90
+    # Counterexample: the deep chain forces unrelated stubs on a pricer.
+    vip = DeepPricerHierarchyUnsafe.VipPricer()
+    assert vip.price_cents("ab") == 180
+    with pytest.raises(NotImplementedError):
+        vip.export_pdf()
+    with pytest.raises(NotImplementedError):
+        vip.audit_log()
 
 
 def test_py_typ_003_literal_status() -> None:
@@ -358,8 +421,18 @@ def test_py_val_002_aggregate_errors() -> None:
     assert len(validate_rows_unsafe(rows)) == 1
     assert validate_rows([{"sku": "a", "qty": True}]) != []
     assert validate_rows([{"sku": "", "qty": 1}]) != []
+    assert validate_rows([{"sku": "   ", "qty": 1}]) != []  # blank is not a sku
     many: list[dict[str, object]] = [{"sku": 1, "qty": 0}] * 100
-    assert validate_rows(many, max_errors=5)[-1].startswith("stopped")
+    truncated = validate_rows(many, max_errors=5)
+    assert len(truncated) == 6
+    assert truncated[-1] == "stopped: showing 5 of 200 errors"
+    # Exactly at the cap is not truncation; no errors is not truncation.
+    exact = validate_rows([{"sku": 1, "qty": 0}], max_errors=2)
+    assert len(exact) == 2 and not exact[-1].startswith("stopped")
+    assert validate_rows([{"sku": "a", "qty": 1}], max_errors=1) == []
+    for bad_cap in (0, -1, True):
+        with pytest.raises(ValueError):
+            validate_rows([], max_errors=bad_cap)
 
 
 def test_py_exc_003_exception_hierarchy() -> None:
@@ -374,8 +447,10 @@ def test_py_exc_003_exception_hierarchy() -> None:
 def test_py_fio_002_atomic_write(tmp_path: Path) -> None:
     target = tmp_path / "state.txt"
     target.write_text("old", encoding="utf-8")
-    write_text_atomic(target, "new")
-    assert target.read_text(encoding="utf-8") == "new"
+    target.chmod(0o640)
+    write_text_atomic(target, "new\r\nline\r")
+    assert target.read_bytes() == b"new\nline\n"  # LF only, like PY-FIO-001
+    assert target.stat().st_mode & 0o777 == 0o640  # not reset to mkstemp 0600
     assert list(tmp_path.iterdir()) == [target]
     direct = tmp_path / "direct.txt"
     write_text_direct_unsafe(direct, "x")
@@ -387,8 +462,25 @@ def test_py_tim_002_zoneinfo_boundary() -> None:
     assert to_shanghai_date(moment) == "2026-12-28"
     with pytest.raises(ValueError):
         to_shanghai_date(datetime(2026, 12, 27, 17, 0))
-    naive = datetime(2026, 12, 27, 17, 0)
-    assert to_local_date_unsafe(naive) == "2026-12-28"  # fixed offset, no zone
+    # Fixed -5 is EST; in July New York is EDT (-4), a day off near midnight.
+    summer = datetime(2026, 7, 1, 4, 30, tzinfo=UTC)
+    assert summer.astimezone(ZoneInfo("America/New_York")).date().isoformat() == (
+        "2026-07-01"
+    )
+    assert to_new_york_date_fixed_offset_unsafe(summer) == "2026-06-30"
+
+    class NoOffset(tzinfo):
+        def utcoffset(self, dt: datetime | None) -> timedelta | None:
+            return None
+
+        def dst(self, dt: datetime | None) -> timedelta | None:
+            return None
+
+        def tzname(self, dt: datetime | None) -> str | None:
+            return None
+
+    with pytest.raises(ValueError):
+        to_shanghai_date(datetime(2026, 12, 27, 17, 0, tzinfo=NoOffset()))
 
 
 def test_py_con_002_bounded_queue() -> None:
@@ -406,15 +498,30 @@ def test_py_asy_003_timeout_distinguished() -> None:
         await asyncio.sleep(10)
         return 1
 
-    async def run() -> None:
-        with pytest.raises(TimeoutError):
-            await fetch_with_deadline(slow(), 0.01)
-
-    asyncio.run(run())
-
     async def quick() -> int:
         return 7
 
+    async def inner_timeout() -> int:
+        raise TimeoutError("downstream read timed out")
+
+    async def run() -> None:
+        # Normal completion passes through.
+        assert await fetch_with_deadline(quick(), 1.0) == 7
+        # Our deadline firing is its own exception type.
+        with pytest.raises(DeadlineExceededError):
+            await fetch_with_deadline(slow(), 0.01)
+        # An inner TimeoutError is not relabeled as our deadline.
+        with pytest.raises(TimeoutError) as caught:
+            await fetch_with_deadline(inner_timeout(), 60.0)
+        assert not isinstance(caught.value, DeadlineExceededError)
+        # External cancellation stays CancelledError.
+        task = asyncio.create_task(fetch_with_deadline(slow(), 60.0))
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
     assert asyncio.run(fetch_no_deadline_unsafe(quick())) == 7
 
 
@@ -423,6 +530,8 @@ def test_py_net_002_pool_limits() -> None:
     assert pool_config_unbounded_unsafe()["max_connections"] is None
     with pytest.raises(ValueError):
         ClientPoolConfig(max_connections=0)
+    with pytest.raises(ValueError):
+        ClientPoolConfig(max_connections=True)
 
 
 def test_py_pkg_002_optional_dependency_hint() -> None:
@@ -439,6 +548,11 @@ def test_py_llm_002_prompt_versioning() -> None:
 
 def test_py_agt_002_diff_scope() -> None:
     assert diff_scope_ok(["src/a.py"], ("src/",))
+    assert diff_scope_ok(["./src//a.py"], ("src",))
     assert not diff_scope_ok(["src/a.py", "docs/b.md"], ("src/",))
     assert not diff_scope_ok(["src_evil/x.py"], ("src",))
+    assert not diff_scope_ok(["src/../secret.py"], ("src/",))
+    assert not diff_scope_ok(["src/sub/../../secret.py"], ("src/",))
+    assert not diff_scope_ok(["/etc/passwd"], ("src/",))
+    assert not diff_scope_ok(["src/a.py"], ("../src/",))
     assert diff_scope_ok_unsafe(["anything.py"])

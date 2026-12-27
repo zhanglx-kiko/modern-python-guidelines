@@ -312,7 +312,7 @@
 - Coverage numbers cannot tell whether the chosen boundaries are the right ones or expected values were copied from the code under test.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#clamp_page_size` — clamp_page_size clamps page size into [1, 100], giving the parameter table ready-made lower, upper, and middle cases.
+- Compliant: `examples/patterns/extended_rules.py#clamp_page_size` — clamp_page_size caps page size at 100 and rejects zero, negatives, bool, float and NaN, giving the parameter table ready-made boundary cases.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#clamp_page_size_unsafe` — clamp_page_size_unsafe caps only the top end, so 0 and negatives slip through while happy-path tests stay green.
 - Test: `tests/test_extended_rules.py#test_py_tst_003_boundary_table`
 
@@ -348,7 +348,8 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#FakeClock` — FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#is_expired_unsafe` — is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky.
+- Compliant: `examples/patterns/extended_rules.py#is_expired` — is_expired is the real expiry logic under test with FakeClock injected, so both sides of the deadline are deterministic.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#CheckoutMockingInternalUnsafe` — CheckoutMockingInternalUnsafe mocks its own discount logic in the test, so assertions only echo the mock and real breakage stays invisible.
 - Test: `tests/test_extended_rules.py#test_py_tst_004_fake_clock_boundary`
 
 ### PY-SEC-001: 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值
@@ -472,7 +473,7 @@
 **【强制】** 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入。
 
 1. `pickle.loads`、`marshal`、`shelve`、PyYAML 非 safe 的 `yaml.load`、`eval`/`exec` 解析外部数据等同执行对方代码，**严禁**处理不可信输入。
-2. 外部数据交换使用 JSON 等纯数据格式，解析后按契约校验类型与范围（见 PY-VAL-001），不信任解析结果的结构。
+2. 外部数据交换使用 JSON 等纯数据格式，解析要严格：`NaN`/`Infinity` 这类非标准常量、重复键、溢出成无穷的数字都拒绝（Python 的 `json` 默认会放行）；解析后还要按契约校验各字段类型与范围（见 PY-VAL-001），不信任解析结果的结构。
 3. 确需 pickle 时只允许本进程自产自销且存储可信的数据，并注明来源；跨信任边界传输须改纯数据格式或加签名校验后再解析。
 
 **适用边界与例外**
@@ -487,7 +488,7 @@
 - Tools can grep for pickle.loads but cannot judge whether the bytes are trusted or signature checks truly run before parsing.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#parse_settings_json` — parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code.
+- Compliant: `examples/patterns/extended_rules.py#parse_settings_json` — parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#parse_settings_pickle_unsafe` — parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing.
 - Test: `tests/test_extended_rules.py#test_py_sec_004_json_parsing_rejects_code_payload`
 
@@ -526,7 +527,7 @@
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#join_under_root_unsafe` — join_under_root_unsafe does a bare root / user_path, so ../../etc/passwd lands outside the root.
 - Test: `tests/test_extended_rules.py#test_py_sec_005_traversal_rejected`
 
-### PY-SEC-006: 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较
+### PY-SEC-006: 口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较
 
 - **English Title**: Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第20章 安全编码及配置管理
@@ -539,9 +540,9 @@
 
 **正式条款** (`handbook/rules/PY-SEC-006.md`)
 
-**【强制】** 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较。
+**【强制】** 口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较。
 
-1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。
+1. 口令存储用专用慢哈希（`hashlib.pbkdf2_hmac`、`hashlib.scrypt` 或 argon2/bcrypt 库）加随机盐，禁止明文、禁止 MD5/SHA-256 等快速哈希直接存口令。盐每个口令单独生成并和摘要一起存（正例 `hash_password_new_salt` 用 `secrets.token_bytes(16)` 生成盐），验证走 `verify_password`；空口令、空盐直接拒绝，别让没设防的输入混进来。
 2. 令牌、验证码、会话 ID 用 `secrets` 模块生成，禁止 `random` 模块（可预测）。
 3. 比较令牌、签名等秘密用 `hmac.compare_digest`，避免 `==` 的时序侧信道。
 
@@ -558,6 +559,8 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#hash_password` — hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets.
+- Compliant: `examples/patterns/extended_rules.py#hash_password_new_salt` — hash_password_new_salt generates a per-password salt with secrets.token_bytes(16); store salt and digest together.
+- Compliant: `examples/patterns/extended_rules.py#verify_password` — verify_password compares digests in constant time via hmac.compare_digest and rejects empty password or salt.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#hash_password_fast_unsafe` — hash_password_fast_unsafe stores passwords as unsalted SHA-256 — fast and precomputable, so a leaked DB cracks easily.
 - Test: `tests/test_extended_rules.py#test_py_sec_006_password_hash_and_token`
 
@@ -612,7 +615,7 @@
 
 **【推荐】** 列表接口应分页并设上限，游标分页优于深偏移。
 
-1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。
+1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。`limit <= 0` 或非整数是调用方传错了，直接报错，别静默改成 1 假装没事（与 PY-VAL-001 的入口校验一致）；只有超过上限才截断。
 2. 数据量大或边写边读时用游标（keyset）分页，排序键须唯一稳定（如 `(created_at, id)`）；偏移分页只适合小数据与需要跳页的后台。
 3. 响应带下一页游标/是否有更多，不必为每页算全表总数；确需总数时单独评估成本。
 
@@ -684,7 +687,7 @@
 
 1. 同版本内只做兼容新增：加可选字段、加新端点；删字段、改名、改类型、改语义都是破坏性变更，走新版本或双写过渡。
 2. 废弃先标记并公告下线窗口，监控旧字段/旧版本调用量归零后再移除。
-3. 客户端忽略未知字段、服务端默认忽略未知请求字段以便客户端先行升级，但写入类接口须用白名单字段绑定，禁止把请求体整体塞进模型（防批量赋值）；选择拒绝未知字段的须文档化并返回 422，为演进留空间。
+3. 未知字段默认忽略：客户端忽略响应里的未知字段，服务端默认忽略请求里的未知字段，这样新旧版本能先后升级。写入类接口同时用白名单字段绑定，只取认识的字段赋值、其余忽略，禁止把请求体整体塞进模型（防批量赋值）。拒绝未知字段是例外选择：须显式决策、写进文档并返回 422，同时想清演进代价——客户端加字段前必须等服务端先上线，灰度和回滚的顺序都被绑死。
 
 **适用边界与例外**
 
@@ -826,7 +829,7 @@
 1. **独立确定性结构校验**：不盲信模型 JSON Mode 或提示词约束，必须经过独立的严格类型与范围校验（遵守 PY-VAL-001）；
 2. **候选数量守恒**：对模型返回的每一条候选（含空白/空串候选）必须有明确去向——校验通过计为有效，未通过计为拒绝，允许跳过时显式计数，保证 `输入候选总数 == 有效数 + 拒绝数 + 明确跳过数`，绝不静默丢弃；
 3. **权威主数据与权限复核**：通过 JSON 结构校验**不等于**业务合法——必须另行核对目标实体是否真实存在（如 SKU 主数据白名单）及服务端真实认证租户权限；
-4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经有权限的用户显式确认后再执行。确认应绑定作用域、操作和具体内容。写入前复核当前权限与主数据，审批后变更的内容须重新确认。
+4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经有权限的用户显式确认后再执行。确认应绑定作用域、操作和具体内容。写入前复核当前权限与主数据，审批后变更的内容须重新确认。数量阈值按一批有效候选的**总量**判断，不能按单条算——拆成多条小候选绕过确认门槛是同一个风险。白名单参数必须是集合，传字符串会被子串匹配蒙混，入口直接拒绝。
 
 **适用边界与例外**
 
@@ -935,7 +938,7 @@
 
 1. AI 代理只改任务必需的文件与行；发现的无关问题（格式、命名、疑似 bug）列出来报告，不顺手改。
 2. 确需重构才能完成任务时，先说明范围与理由，单独提交并单独验证。
-3. 提交前自查 diff：每一处改动都能对应到任务要求，对应不上的撤掉。
+3. 提交前自查 diff：每一处改动都能对应到任务要求，对应不上的撤掉。范围核对要先规范化路径再比前缀，`src/../secret.py` 这种带 `..` 的路径不能靠前缀蒙混过关。
 
 **适用边界与例外**
 
@@ -949,6 +952,6 @@
 - Tools can measure diff size, but which hunks are task-essential versus drive-by refactoring needs checking against the task.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#diff_scope_ok` — diff_scope_ok checks every changed file against allowed prefixes and even rejects same-prefix impostors like src_evil.
+- Compliant: `examples/patterns/extended_rules.py#diff_scope_ok` — diff_scope_ok normalizes paths before checking scope, rejecting same-prefix impostors like src_evil and traversals like src/../secret.py.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#diff_scope_ok_unsafe` — diff_scope_ok_unsafe accepts any scope, so drive-by changes flood the diff beyond what reviewers can check.
 - Test: `tests/test_extended_rules.py#test_py_agt_002_diff_scope`

@@ -95,6 +95,11 @@ def parse_decimal_amount(raw: object) -> Decimal:
 
 
 def _validate_tax_parameters(rate: Decimal, quantum: Decimal, rounding: str) -> None:
+    if not isinstance(rate, Decimal) or not isinstance(quantum, Decimal):
+        raise TypeError(
+            "tax rate and quantum must be Decimal; parse amounts with "
+            "parse_decimal_amount instead of passing float"
+        )
     if not rate.is_finite():
         raise ValueError("tax rate must be finite")
     if not quantum.is_finite() or quantum <= 0:
@@ -115,11 +120,18 @@ def calculate_tax_per_line(
     Ref: PY-NUM-001. With three lines of ``Decimal("10.08")`` at ``Decimal("0.07")``
     using ``ROUND_HALF_UP``, each line rounds ``0.7056 -> 0.71`` for a total of
     ``Decimal("2.13")``. The choice between per-line and aggregate rounding is a
-    financial contract decision, not a technical default.
+    financial contract decision, not a technical default. Negative line
+    amounts are rejected: refunds and reversals go through their own
+    documents, not a negative tax base.
     """
     _validate_tax_parameters(tax_rate, quantum, rounding)
     total = Decimal("0.00")
     for amount in line_amounts:
+        if not isinstance(amount, Decimal):
+            raise TypeError(
+                "line amount must be Decimal; parse it with "
+                "parse_decimal_amount instead of passing float"
+            )
         if not amount.is_finite() or amount < 0:
             raise ValueError("line amount must be a finite non-negative Decimal")
         line_tax = (amount * tax_rate).quantize(quantum, rounding=rounding)
@@ -143,6 +155,11 @@ def calculate_tax_aggregate(
     _validate_tax_parameters(tax_rate, quantum, rounding)
     base_total = Decimal("0.00")
     for amount in line_amounts:
+        if not isinstance(amount, Decimal):
+            raise TypeError(
+                "line amount must be Decimal; parse it with "
+                "parse_decimal_amount instead of passing float"
+            )
         if not amount.is_finite() or amount < 0:
             raise ValueError("line amount must be a finite non-negative Decimal")
         base_total += amount

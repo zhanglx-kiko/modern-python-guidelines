@@ -1,6 +1,8 @@
 # 第13章 线程、进程与共享状态
 
-> **本章关联正式规则**：[PY-CON-001 多线程共享可变业务状态必须显式同步且不得把 GIL 视为业务线程安全保证](../rules/PY-CON-001.md)（【强制】，已配套确定性 `threading.Barrier` 并发交错正反例与自动化行为测试）。
+> **本章关联正式规则**：
+> - [PY-CON-001 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证](../rules/PY-CON-001.md)（【强制】）
+> - [PY-CON-002 生产者消费者队列应有界，满时背压而非无限堆积](../rules/PY-CON-002.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -18,8 +20,8 @@ Python 并发代码中最危险的误解是“Python 有 GIL，所以多线程�
 - **适用范围**：Python `3.11–3.15` 多线程、多进程与并发工作池场景。
 - **必须明确区分三个技术层次（2026-12-16 核验）**：
   1. **Python 语言保证**：Python 语言本身**从不保证**复合业务操作在多线程下原子执行；同步共享状态必须显式依赖 `threading.Lock`/`RLock`、`queue.Queue` 或进程隔离。
-  2. **常规 CPython 构建（带 GIL）**：持有同一把 GIL 的线程中，同一时刻只有一个能执行 Python 字节码，主要用于保护 CPython 内部对象内存管理，**绝不等同于业务操作线程安全**；阻塞 I/O 与部分释放 GIL 的 C 扩展（如压缩、哈希、部分 NumPy 运算）仍会并发执行。
-  3. **自由线程 CPython 构建（Free-Threaded，[PEP 703](https://peps.python.org/pep-0703/) & [PEP 779](https://peps.python.org/pep-0779/)）**：在 Python `3.13` 作为实验特性引入，在 **Python `3.14` 达到官方支持状态**（需显式选用自由线程构建，如 `3.14t`，当前仍非默认构建；运行时仍可重新启用 GIL）。本仓库已在 Windows 的 `CPython 3.14.11t` 上关闭 GIL 并通过第 4 节的八线程库存竞争测试。其他解释器和平台的验证范围见[版本策略](../version-policy.md)。
+  2. **常规 CPython 构建（带 GIL）**：持有同一把 GIL 的线程中，同一时刻只有一个能执行 Python 字节码，主要用于保护 CPython 内部对象内存管理，**不等同于业务操作线程安全**；阻塞 I/O 与部分释放 GIL 的 C 扩展（如压缩、哈希、部分 NumPy 运算）仍会并发执行。
+  3. **自由线程 CPython 构建（Free-Threaded，[PEP 703](https://peps.python.org/pep-0703/) & [PEP 779](https://peps.python.org/pep-0779/)）**：在 Python `3.13` 作为实验特性引入，在 **Python `3.14` 达到官方支持状态**（需显式选用自由线程构建，如 `3.14t`，当前仍非默认构建；运行时仍可重新启用 GIL）。（实测依据：Windows `CPython 3.14.11t` 关闭 GIL 跑过第 4 节的八线程库存竞争测试；其他解释器和平台见[版本策略](../version-policy.md)。）
 - **`multiprocessing` 默认启动方式版本差异（2026-12-16 核验）**：
   - Windows 与 macOS：默认为 **`spawn`**；
   - Linux 等 POSIX 平台：Python `3.11–3.13` 默认为 `fork`，**自 Python `3.14` 起正式切换为 `forkserver`**，以消除多线程父进程直接 `fork` 引发的死锁风险（[Python 3.14 What's New](https://docs.python.org/3.14/whatsnew/3.14.html)）。
@@ -50,21 +52,21 @@ Python 并发代码中最危险的误解是“Python 有 GIL，所以多线程�
 
 ### 3.3 线程池与进程池的生命周期治理
 
-1. **始终使用 `with ThreadPoolExecutor(max_workers=...) as pool:` 管理生命周期**（或在应用关闭钩子中显式 `shutdown(wait=True)`），避免进程退出时遗留僵尸线程或截断在途任务。
+1. **始终使用 `with ThreadPoolExecutor(max_workers=...) as pool:` 管理生命周期**（或在应用关闭钩子中显式 `shutdown(wait=True)`）。线程池的工作线程不是 daemon 线程，解释器退出时会等它们跑完手头的任务——忘了关池子，进程可能迟迟退不出去，看起来像挂死；反过来，任务还没写完就强杀进程，写一半的数据就留下了。两种都不好，关停顺序要自己定好。
 2. **明确收集并处理 `Future` 异常**：提交给 `pool.submit(...)` 的任务如果抛出异常，**不会自动打印到主线程**，直到调用 `future.result()` 或 `future.exception()` 才会暴露！必须对所有提交的 `Future` 集中收集结果并检查异常。
 3. **有界并发与队列上限**：不要无限调用 `pool.submit()` 把百万条任务一次性塞进执行器内部无界队列导致 OOM；结合 `as_completed` 与滑动窗口控制同时在途的任务数量。
 
 ### 3.4 `multiprocessing` 启动方式、跨平台与 IPC 约束
 
 1. **显式指定上下文，不依赖平台隐式默认**：需要跨版本（3.11 与 3.14+）和跨平台（Windows/Linux/macOS）一致行为时，使用 `ctx = multiprocessing.get_context("spawn")`（或 Linux 上显式 `forkserver`），并在模块入口用 `if __name__ == "__main__":` 严密保护启动代码。
-2. **严禁把大型对象或活跃连接传入子进程**：`spawn` 和 `forkserver` 需要将目标函数与参数通过 `pickle` 序列化传给子进程，且子进程会重新导入目标模块——数据库连接、打开的文件句柄、锁对象不应跨进程传递，应在子进程初始化函数（`initializer`）中各自建立独立资源。
+2. **分清什么能传、什么不能传**：`spawn` 和 `forkserver` 要把目标函数与参数 `pickle` 后送进子进程，子进程还会重新导入目标模块。`threading` 的锁、事件这类同步原语和活跃的数据库连接、打开的文件句柄都 pickle 不了，也传不过去——每个子进程在初始化函数（`initializer`）里各自建自己的连接和句柄。真需要跨进程同步，用 `multiprocessing` 自己的原语：先由上下文创建（`ctx = multiprocessing.get_context("spawn")`，再 `ctx.Lock()` / `ctx.Event()` / `ctx.Queue()`），然后在启动子进程时作为参数传入；进程跑起来之后再想塞进去就不行了。大型对象能传但要付序列化与拷贝的账，能拆小或走共享内存就别整包塞。
 3. **注意子进程共享内存与管道死锁**：使用 `multiprocessing.Queue` 时，如果子进程向已满的管道写入大量数据而父进程先调用 `process.join()` 不读取队列，双方会互相等待造成永久死锁——应先排空队列再 `join()`，且确保关闭并清理 `SharedMemory`。
 
 ---
 
 ## 4. 实战案例：有界库存预占的并发超卖与显式锁保护（关联 `PY-CON-001`）
 
-本案例已落地为正式规则 [PY-CON-001](../rules/PY-CON-001.md) 的真实可运行代码（[`examples/patterns/concurrency_and_net.py`](../../examples/patterns/concurrency_and_net.py)、[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py) 与 [`tests/test_stage3_concurrency_and_net.py`](../../tests/test_stage3_concurrency_and_net.py)）：
+库存只剩 5 箱，两笔预占各要 4 箱——都放行就超卖了。下面是 [PY-CON-001](../rules/PY-CON-001.md) 的正反例对照：
 
 - **无锁反例**。`try_reserve_interleaved` 在检查与写回之间等待屏障。两个线程都从 0 开始，各自同意预占 4 箱，合计承诺 8 箱，超过 5 箱上限。计数器却只留下 4。只看计数器没有超限就会漏掉这次丢失更新。
 - **正例源码**：`BoundedInventoryCounter` 用 `with self._lock:` 将“检查上限 + 累加更新”封装为完整临界区，即便在并发交错下也保证总预占严格 `<= max_boxes`、成功与失败返回准确；
@@ -83,7 +85,7 @@ Python 并发代码中最危险的误解是“Python 有 GIL，所以多线程�
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-CON-001 多线程共享可变业务状态必须显式同步且不得把 GIL 视为业务线程安全保证](../rules/PY-CON-001.md)
+- **正式规则**：[PY-CON-001](../rules/PY-CON-001.md) · [PY-CON-002](../rules/PY-CON-002.md)
 - [第2章 模块、导入与文档字符串](./02-imports-and-docstrings.md)：模块顶层无副作用是 `spawn`/`forkserver` 安全运行的前提。
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：线程池上下文传递与锁资源释放。
 - [第14章 异步编程与结构化并发](./14-async-and-structured-concurrency.md)：I/O 密集高并发场景的 `asyncio` 替代方案与 `asyncio.to_thread`。

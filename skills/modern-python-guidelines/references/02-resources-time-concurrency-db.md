@@ -25,7 +25,7 @@
 | `PY-CON-002` | P2 | Recommended (`【推荐】`) | Ch. 13 | `Python 3.11–3.15` | `manual` | Bound queue size, block or shed load explicitly when full, and monitor depth as a health signal. |
 | `PY-ASY-001` | P1 | Mandatory (`【强制】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
 | `PY-ASY-002` | P2 | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
-| `PY-ASY-003` | P2 | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently. |
+| `PY-ASY-003` | P2 | Recommended (`【推荐】`) | Ch. 14 | `Python 3.11–3.15` | `manual` | Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate. |
 | `PY-NET-001` | P1 | Mandatory (`【强制】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Bound attempts and jittered backoff by a monotonic deadline. After any uncertain order write, retry only if the server guarantees replay for the same scope, key and payload throughout the retry window. Keep it pending until authoritative reconciliation or confirmed success. |
 | `PY-NET-002` | P2 | Recommended (`【推荐】`) | Ch. 15 | `Python 3.11–3.15` | `manual` | Create one client/session per service with pool limits and timeouts; do not create a client per request. |
 | `PY-DBT-001` | P1 | Mandatory (`【强制】`) | Ch. 16 | `Python 3.11–3.15` | `manual` | Execute dependent multi-step database writes inside a single explicit atomic transaction that rolls back completely on any failure, always close connections deterministically (note that `with sqlite3.connect(...)` does NOT close the connection), and verify final persisted state via an independent connection. |
@@ -71,7 +71,7 @@
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#log_order_done_unsafe` — log_order_done_unsafe pre-formats the order id into the string — wasted work when disabled, and only full-text search afterwards.
 - Test: `tests/test_extended_rules.py#test_py_log_001_template_keeps_fields`
 
-### PY-LOG-002: 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志
+### PY-LOG-002: 异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志
 
 - **English Title**: Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
 - **Level**: Mandatory (`【强制】`) | **Chapter**: 第10章 日志、上下文与资源生命周期
@@ -84,10 +84,10 @@
 
 **正式条款** (`handbook/rules/PY-LOG-002.md`)
 
-**【强制】** 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志。
+**【强制】** 异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志。
 
 1. 在真正处理/吞掉异常的边界用 `logger.exception(...)` 或 `exc_info=True` 保留堆栈，只记 `str(exc)` 会丢掉定位信息。
-2. 口令、令牌、完整证件号、支付信息等不得进入日志；确需定位时记掩码或哈希指纹（如前 4 位 + 长度）。
+2. 口令、令牌、完整证件号、支付信息等不得进入日志；确需定位时只记固定占位和长度，不留原值任何一段——前几位、后几位都不留，留了就能拼、能猜。
 3. 同一异常只在处理边界记一次，逐层重复记录会淹没信号；上抛层不记、处理层记。
 
 **适用边界与例外**
@@ -224,7 +224,7 @@
 
 1. 覆盖写文件先写同目录临时文件，写完 `os.replace` 原子替换目标；进程中途崩溃不会留下写一半的文件。
 2. 需要断电不丢时，替换前对临时文件 `fsync`，替换后对目录 `fsync`（平台支持范围内）。
-3. 临时文件命名带随机后缀并在失败时清理，不覆盖他人正在写的文件。
+3. 临时文件命名带随机后缀并在失败时清理，不覆盖他人正在写的文件。文本写入同时写明 `encoding="utf-8"` 与 `newline="\n"`（与 PY-FIO-001 对齐）；`mkstemp` 建出的临时文件是 0600，替换已有文件时把原权限位带过去，别悄悄把文件改成只有属主能读。
 
 **适用边界与例外**
 
@@ -236,6 +236,7 @@
 
 **Blind Spots (Must Check Manually / In Tests)**:
 - Tools cannot tell how bad losing this file is or whether fsync-level durability is required.
+- Atomic replace swaps the inode: the example preserves permission bits only, not owner, ACLs, xattrs, or hard links.
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#write_text_atomic` — write_text_atomic writes a same-directory temp file then os.replace, so readers see old or new, never half; failures clean up.
@@ -255,7 +256,7 @@
 
 **正式条款** (`handbook/rules/PY-NUM-001.md`)
 
-**【强制】** 金额、税额、费率与清结算运算**严禁**使用 IEEE 754 二进制 `float`（也禁止通过 `Decimal(float_val)` 间接带入浮点误差）。必须使用十进制 `decimal.Decimal`（仅从字符串、整数或已有 `Decimal` 构造，并校验 `.is_finite()`）或整数最小币种单位（如“分”），并在代码中按**业务/财务合同**显式声明量化标度、舍入模式（如 `ROUND_HALF_UP` / `ROUND_HALF_EVEN`）以及逐行舍入与汇总舍入的口径选择。
+**【强制】** 金额、税额、费率与清结算运算**严禁**使用 IEEE 754 二进制 `float`（也禁止通过 `Decimal(float_val)` 间接带入浮点误差）。必须使用十进制 `decimal.Decimal`（仅从字符串、整数或已有 `Decimal` 构造，并校验 `.is_finite()`）或整数最小币种单位（如“分”），并在代码中按**业务/财务合同**显式声明量化标度、舍入模式（如 `ROUND_HALF_UP` / `ROUND_HALF_EVEN`）以及逐行舍入与汇总舍入的口径选择。金额入口收到 `float` 要抛清晰的 `TypeError` 并指路解析函数，别让它在内部炸成 `AttributeError`。正例的计税金额拒绝负数：退款、冲正走各自的单据和流程，不用负金额硬塞进计税入口；通用解析函数可以返回负数，但符号合不合法由具体场景校验。
 
 **适用边界与例外**
 
@@ -323,7 +324,7 @@
 **【参考】** 时区转换只在系统边界做，内部统一 UTC 存储与计算。
 
 1. 内部存储、比较、计算统一带时区 UTC；本地时区只出现在输入解析与展示两个边界。
-2. 用 `zoneinfo.ZoneInfo` 按 IANA 名称转换，不手写固定偏移冒充时区（夏令时必错）。
+2. 用 `zoneinfo.ZoneInfo` 按 IANA 名称转换，不手写固定偏移冒充时区（夏令时必错）。判断时间是否带时区要查 `utcoffset() is not None`，只看 `tzinfo` 不为空不够——有些 tzinfo 的偏移就是 None。
 3. 按自然日分组等本地语义在边界明确转换并写清时区来源，不默认服务器时区。
 
 **适用边界与例外**
@@ -339,7 +340,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#to_shanghai_date` — to_shanghai_date converts at the display boundary with ZoneInfo(Asia/Shanghai) and rejects naive datetimes instead of guessing.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#to_local_date_unsafe` — to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#to_new_york_date_fixed_offset_unsafe` — to_new_york_date_fixed_offset_unsafe uses a fixed -5 for New York — right in winter, a day off near midnight once DST (EDT, -4) kicks in.
 - Test: `tests/test_extended_rules.py#test_py_tim_002_zoneinfo_boundary`
 
 ### PY-CON-001: 跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证
@@ -496,7 +497,7 @@
 - **Coverage**: `manual` | **Human Review Required**: `True`
 - **AI Priority**: `P2` | **Routing card**: [05-agent-routing.md](./05-agent-routing.md)
 
-**Rule Summary**: Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently.
+**Rule Summary**: Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate.
 
 
 **正式条款** (`handbook/rules/PY-ASY-003.md`)
@@ -504,7 +505,7 @@
 **【推荐】** 异步超时应用 asyncio.timeout 并区分超时与外部取消。
 
 1. 异步操作设期限用 `async with asyncio.timeout(...)`（3.11+），不用手写竞速任务拼超时。
-2. 捕获时区分：`TimeoutError` 是自己设的期限到了；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
+2. 捕获时别只看异常类型：被等待的代码自己也可能抛 `TimeoutError`，光凭类型分不清是不是自家期限到了。用 `timeout.expired()` 核对，或像正例那样把自家期限转成专用异常（如 `DeadlineExceededError`）；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
 3. 超时预算逐层递减：外层期限要留足内层预算：串行内层按耗时求和，并行子任务按最慢的一个算留余量，不让内层先把外层耗光。
 
 **适用边界与例外**
@@ -519,7 +520,7 @@
 - Tools cannot tell whether a caught CancelledError is your own timeout or external cancellation, nor how budgets nest.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#fetch_with_deadline` — fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched.
+- Compliant: `examples/patterns/extended_rules.py#fetch_with_deadline` — fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#fetch_no_deadline_unsafe` — fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it.
 - Test: `tests/test_extended_rules.py#test_py_asy_003_timeout_distinguished`
 
@@ -578,7 +579,7 @@
 **【推荐】** HTTP 客户端应复用会话与连接池并显式配置池上限。
 
 1. HTTP 客户端/会话按服务单例复用，连接池与 TLS 会话靠复用摊薄成本，复用也避免反复做 DNS 解析（主流客户端本身不缓存 DNS）；禁止每请求新建客户端。
-2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。
+2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。上限须是正整数，`True` 这类 bool 冒充的 1 直接拒绝。
 3. 客户端生命周期与应用一致，关停时显式关闭释放连接。
 
 **适用边界与例外**
@@ -793,7 +794,7 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 **【推荐】** 缓存应有失效策略与容量上限，防穿透、击穿与雪崩。
 
 1. 每份缓存写明失效方式：TTL、主动失效或版本键；不应使用无过期时间的进程内无界缓存。
-2. TTL 加随机抖动防同批过期雪崩；空结果短缓存防穿透；热点键并发回源用锁/单飞合并防击穿。
+2. TTL 加随机抖动防同批过期雪崩，抖动只向下（或以基准值为上限），别抖过新鲜度承诺；空结果短缓存防穿透；热点键并发回源用锁/单飞合并防击穿。基准 TTL 须为正数，负数和 0 直接拒绝。
 3. 缓存键包含租户与版本维度，容量有上限并监控命中率；缓存不可用时降级回源而非报错（除强一致场景）。
 
 **适用边界与例外**
@@ -808,6 +809,6 @@ SQLite 可能把整数订单号 `19` 存成文本 `"19"`。单凭已存文本无
 - Tools cannot see stampede pressure on hot keys or whether the invalidation policy matches freshness requirements.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#ttl_with_jitter` — ttl_with_jitter spreads TTL by ±20% so keys written together do not expire in the same second.
+- Compliant: `examples/patterns/extended_rules.py#ttl_with_jitter` — ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#ttl_fixed_unsafe` — ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database.
 - Test: `tests/test_extended_rules.py#test_py_dbt_005_ttl_jitter_spreads_expiry`

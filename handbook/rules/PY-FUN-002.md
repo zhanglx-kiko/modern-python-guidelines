@@ -83,7 +83,7 @@ description_zh = "验证 `functools.partial` 替代方案及空输入边界。"
 [[sources]]
 title = "Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?"
 url = "https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result"
-kind = "python-stdlib-docs"
+kind = "python-language-reference"
 verified_date = "2026-12-16"
 note_zh = "Python 官方编程 FAQ 解释循环闭包按名称延迟查表机制以及捕获绑定方式。"
 
@@ -109,7 +109,7 @@ verified_date = "2026-12-16"
 note_zh = "凌霄版工程决策：对外或带严格静态签名的延迟回调优先采用工厂函数或 functools.partial，避免默认参数绑定污染公开函数签名。"
 [agent]
 priority = 1
-trigger_terms = ["PY-FUN-002", "循环内构建延迟执行的闭包时必须显式捕获当次迭代值", "第5章 函数、参数与调用语义", "闭包捕获", "循环闭包", "延迟回调", "lambda 循环", "late binding", "for 循环回调", "回调全是最后一个", "循环里 lambda 都一样", "捕获变量不是值", "循环变量没绑住", "callbacks share variable", "lambda 全指向最后"]
+trigger_terms = ["第5章 函数、参数与调用语义", "PY-FUN-002", "循环内构建延迟执行的闭包时必须显式捕获当次迭代值", "闭包捕获", "循环闭包", "延迟回调", "lambda 循环", "late binding", "for 循环回调", "回调全是最后一个", "循环里 lambda 都一样", "捕获变量不是值", "循环变量没绑住", "callbacks share variable", "lambda 全指向最后"]
 preflight_zh = ["确认闭包何时调用、是否逃逸以及应该捕获哪一轮值。", "区分立即同步消费与回调、异步任务或注册表延迟消费。"]
 required_evidence_zh = ["运行隔离验证，延迟执行循环内创建的全部闭包并核对每轮输入值。", "覆盖空循环、单项和多项结果以及重复调用。"]
 stop_conditions_zh = ["闭包生命周期或预期捕获值不清时停止。", "只测立即调用而未测延迟执行时不得宣称捕获正确。"]
@@ -218,7 +218,7 @@ def build_sku_dispatchers(skus: Iterable[str]) -> list[Callable[[int], str]]:
 
 ## 权威来源
 
-- [Python 3.15 FAQ — Late binding closures in loops](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result)（`python-stdlib-docs`，核验日期：`2026-12-16`）
+- [Python 3.15 FAQ — Late binding closures in loops](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result)（`python-language-reference`，核验日期：`2026-12-16`）
 - [Python 3.15 Standard Library — functools.partial](https://docs.python.org/3.15/library/functools.html#functools.partial)（`python-stdlib-docs`，核验日期：`2026-12-16`）
 - [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/)（`tool-docs`，核验日期：`2026-12-26`）
 - 凌霄版工厂函数与偏函数优先决策：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py)（`lingxiao-decision`，核验日期：`2026-12-16`）

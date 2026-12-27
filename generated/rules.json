@@ -44,9 +44,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第24章 AI Coding Agent 协同规约",
           "PY-AGT-001",
           "AI Coding Agent 修改代码前应核查目标版本与工作区现状，交付时必须区分已实测证据与未验证边界",
-          "第24章 AI Coding Agent 协同规约",
           "修改前核查",
           "工作区现状",
           "目标 Python 版本",
@@ -170,9 +170,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第24章 AI Coding Agent 协同规约",
           "PY-AGT-002",
           "AI 修改代码应最小范围：只改任务相关文件，顺手重构单独提出",
-          "第24章 AI Coding Agent 协同规约",
           "最小修改",
           "改动范围",
           "ai 改代码范围",
@@ -207,8 +207,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "diff_scope_ok",
-            "description_zh": "diff_scope_ok 逐个文件核对是否落在允许前缀内，src_evil 这类同前缀冒充也拦得住。",
-            "description_en": "diff_scope_ok checks every changed file against allowed prefixes and even rejects same-prefix impostors like src_evil.",
+            "description_zh": "diff_scope_ok 先规范化路径再逐个核对范围，src_evil 同前缀冒充和 src/../secret.py 这种绕法都拦得住。",
+            "description_en": "diff_scope_ok normalizes paths before checking scope, rejecting same-prefix impostors like src_evil and traversals like src/../secret.py.",
             "sync_in_doc": true
           }
         ],
@@ -226,7 +226,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_agt_002_diff_scope",
-          "description_zh": "范围内文件放行、范围外文件拒绝、同前缀冒充目录也拒绝，反例则什么都放行。"
+          "description_zh": "范围内文件放行，范围外、同前缀冒充、含 .. 的绕行路径都拒绝，反例则什么都放行。"
         }
       ],
       "sources": [
@@ -275,9 +275,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第17章 项目结构与模块边界",
           "PY-ARC-001",
           "核心业务逻辑应与 CLI/Web 适配层及具体基础设施解耦，通过结构化返回值或 `Protocol` 保持单向依赖",
-          "第17章 项目结构与模块边界",
           "架构分层",
           "核心业务逻辑",
           "CLI 适配层",
@@ -391,9 +391,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第14章 异步编程与结构化并发",
           "PY-ASY-001",
           "异步任务被取消时必须完成必要资源清理并允许取消向上传播",
-          "第14章 异步编程与结构化并发",
           "任务取消",
           "取消传播",
           "CancelledError",
@@ -550,9 +550,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第14章 异步编程与结构化并发",
           "PY-ASY-002",
           "异步批量并发应同时限制并发执行槽位与任务创建规模，禁止无界扇出或在事件循环中直接阻塞",
-          "第14章 异步编程与结构化并发",
           "并发上限",
           "有界并发",
           "无界扇出",
@@ -669,7 +669,7 @@
         "applicability_zh": "Python 3.11+ 的异步调用设期限时；无期限长连接靠心跳和空闲超时，不套总期限。",
         "applicability_en": "Setting deadlines on async calls on Python 3.11+; indefinite long connections use heartbeats and idle timeouts, not a total deadline."
       },
-      "summary_en": "Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently.",
+      "summary_en": "Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate.",
       "verified_date": "2026-12-27",
       "automation": {
         "coverage": "manual",
@@ -685,9 +685,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第14章 异步编程与结构化并发",
           "PY-ASY-003",
           "异步超时应用 asyncio.timeout 并区分超时与外部取消",
-          "第14章 异步编程与结构化并发",
           "asyncio.timeout",
           "异步超时",
           "wait_for",
@@ -719,8 +719,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "fetch_with_deadline",
-            "description_zh": "fetch_with_deadline 用 asyncio.timeout 包住等待，期限到抛 TimeoutError，外部取消仍原样向上传播。",
-            "description_en": "fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched.",
+            "description_zh": "fetch_with_deadline 用 asyncio.timeout 包住等待，自家期限到抛 DeadlineExceededError，内部的 TimeoutError 和外部取消都原样传播。",
+            "description_en": "fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched.",
             "sync_in_doc": true
           }
         ],
@@ -738,7 +738,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_asy_003_timeout_distinguished",
-          "description_zh": "快任务正常返回、慢任务触发 TimeoutError、外部取消仍是 CancelledError，三种结局分得清。"
+          "description_zh": "快任务正常返回、慢任务触发 DeadlineExceededError、内部 TimeoutError 不被冒名、外部取消仍是 CancelledError。"
         }
       ],
       "sources": [
@@ -746,7 +746,7 @@
           "title": "Python Standard Library — asyncio.timeout",
           "kind": "python-stdlib-docs",
           "verified_date": "2026-12-27",
-          "note_zh": "asyncio.timeout 文档（3.11+）：与结构化并发配合，比 wait_for 包任务少一层竞态。",
+          "note_zh": "asyncio.timeout 文档（3.11+）：期限到时把 CancelledError 转成 TimeoutError，Timeout 对象提供 expired() 判断是否已过期。",
           "url": "https://docs.python.org/3/library/asyncio-task.html"
         }
       ]
@@ -787,9 +787,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第17章 项目结构与模块边界",
           "PY-CLI-001",
           "CLI 应分离 stdout 与 stderr 并用退出码表达结果类别",
-          "第17章 项目结构与模块边界",
           "退出码",
           "stdout stderr",
           "CLI 输出",
@@ -890,9 +890,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第17章 项目结构与模块边界",
           "PY-CLI-002",
           "CLI 参数应在入口快速校验并给出可行动的用法提示",
-          "第17章 项目结构与模块边界",
           "argparse 校验",
           "命令行参数",
           "用法提示",
@@ -995,9 +995,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第6章 类、数据模型与组合设计",
           "PY-CLS-001",
           "禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`",
-          "第6章 类、数据模型与组合设计",
           "类属性共享",
           "可变类属性",
           "default_factory",
@@ -1064,7 +1064,7 @@
       "sources": [
         {
           "title": "Python 3.15 Tutorial — Class and Instance Variables",
-          "kind": "python-language-reference",
+          "kind": "python-stdlib-docs",
           "verified_date": "2026-12-16",
           "note_zh": "官方明确指出将可变列表定义为类变量会导致所有实例共享同一个列表对象。",
           "url": "https://docs.python.org/3.15/tutorial/classes.html#class-and-instance-variables"
@@ -1114,9 +1114,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第6章 类、数据模型与组合设计",
           "PY-CLS-002",
           "按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`",
-          "第6章 类、数据模型与组合设计",
           "dataclass",
           "NamedTuple",
           "TypedDict",
@@ -1234,9 +1234,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第6章 类、数据模型与组合设计",
           "PY-CLS-003",
           "优先组合与 Protocol 接口，深继承层级须有明确理由",
-          "第6章 类、数据模型与组合设计",
           "组合优于继承",
           "Protocol 接口",
           "继承层级",
@@ -1272,14 +1272,21 @@
             "description_zh": "total_with_pricer 只依赖 Pricer 这个 Protocol 形状，任何带 price_cents 的对象都能注入，替身也自然。",
             "description_en": "total_with_pricer depends only on the Pricer Protocol shape; anything with price_cents injects cleanly, fakes included.",
             "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "DiscountedPricer",
+            "description_zh": "DiscountedPricer 组合包装任意 Pricer 实现折扣，不继承任何基类。",
+            "description_en": "DiscountedPricer wraps any Pricer by composition to apply a discount, inheriting nothing.",
+            "sync_in_doc": true
           }
         ],
         "violations": [
           {
             "path": "fixtures/counterexamples/extended_rules.py",
-            "symbol": "BasePricerUnsafe",
-            "description_zh": "BasePricerUnsafe 是为复用一个方法而立的大基类，继承它就把全部细节都绑了进来。",
-            "description_en": "BasePricerUnsafe is a base class created to reuse one method; inheriting it binds in all its details.",
+            "symbol": "DeepPricerHierarchyUnsafe",
+            "description_zh": "DeepPricerHierarchyUnsafe 三层继承只为复用定价，子类还被迫背上导出 PDF、审计日志这些无关方法。",
+            "description_en": "DeepPricerHierarchyUnsafe stacks three inheritance layers to reuse pricing, forcing unrelated export/audit methods on the subclass.",
             "sync_in_doc": true
           }
         ]
@@ -1288,7 +1295,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_cls_003_protocol_composition",
-          "description_zh": "注入一个手写的小替身就能算总价，证明调用方没绑死具体类。"
+          "description_zh": "注入手写替身或组合包装的 DiscountedPricer 都能算总价，证明调用方没绑死具体类；反例三层继承被迫实现无关方法。"
         }
       ],
       "sources": [
@@ -1339,9 +1346,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第13章 线程、进程与共享状态",
           "PY-CON-001",
           "跨线程共享可变状态必须使用显式同步保护完整业务不变量，不得依赖 GIL 作为业务线程安全保证",
-          "第13章 线程、进程与共享状态",
           "线程安全",
           "共享可变状态",
           "竞态",
@@ -1457,9 +1464,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第13章 线程、进程与共享状态",
           "PY-CON-002",
           "生产者消费者队列应有界，满时背压而非无限堆积",
-          "第13章 线程、进程与共享状态",
           "有界队列",
           "背压",
           "queue maxsize",
@@ -1562,9 +1569,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第16章 数据库、事务与缓存一致性",
           "PY-DBT-001",
           "多步数据库写入在事务中途失败时必须完整回滚并经独立连接核验持久化状态",
-          "第16章 数据库、事务与缓存一致性",
           "事务回滚",
           "部分写入",
           "数据库事务",
@@ -1766,9 +1773,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第16章 数据库、事务与缓存一致性",
           "PY-DBT-002",
           "关系型数据库约束与重复提交幂等必须由数据库唯一与外键约束兜底，SQLite 外键须在无活动事务时开启并读回确认",
-          "第16章 数据库、事务与缓存一致性",
           "幂等键",
           "重复提交",
           "唯一约束",
@@ -2016,9 +2023,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第16章 数据库、事务与缓存一致性",
           "PY-DBT-003",
           "查询应走索引并避免 N+1：批量取数、只查所需列、分页带稳定排序",
-          "第16章 数据库、事务与缓存一致性",
           "N+1",
           "查询优化",
           "慢查询",
@@ -2119,9 +2126,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第16章 数据库、事务与缓存一致性",
           "PY-DBT-004",
           "数据库迁移应可回滚或向前修复，结构变更走 expand-contract",
-          "第16章 数据库、事务与缓存一致性",
           "数据库迁移",
           "migration",
           "expand contract",
@@ -2224,9 +2231,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第16章 数据库、事务与缓存一致性",
           "PY-DBT-005",
           "缓存应有失效策略与容量上限，防穿透、击穿与雪崩",
-          "第16章 数据库、事务与缓存一致性",
           "缓存失效",
           "缓存穿透",
           "缓存雪崩",
@@ -2260,8 +2267,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "ttl_with_jitter",
-            "description_zh": "ttl_with_jitter 给 TTL 加 ±20% 随机抖动，同批写入的键不会在同一秒一起过期。",
-            "description_en": "ttl_with_jitter spreads TTL by ±20% so keys written together do not expire in the same second.",
+            "description_zh": "ttl_with_jitter 把 TTL 向下抖动最多 20%，同批键错开过期，又不会活过新鲜度上限。",
+            "description_en": "ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound.",
             "sync_in_doc": true
           }
         ],
@@ -2279,7 +2286,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_dbt_005_ttl_jitter_spreads_expiry",
-          "description_zh": "多次取 TTL 得到多个不同值且都落在抖动区间内，反例永远返回同一个数。"
+          "description_zh": "多次取 TTL 得到多个不同值且都不超过基准值，反例永远返回同一个数，负基准被拒绝。"
         }
       ],
       "sources": [
@@ -2342,9 +2349,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第9章 异常处理与错误模型",
           "PY-EXC-001",
           "在异常边界转换为领域异常时必须显式保留或裁决原始原因链",
-          "第9章 异常处理与错误模型",
           "异常链",
           "raise from",
           "__cause__",
@@ -2514,9 +2521,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第9章 异常处理与错误模型",
           "PY-EXC-002",
           "禁止裸 `except:` 与静默吞掉业务异常或系统控制信号",
-          "第9章 异常处理与错误模型",
           "裸 except",
           "吞掉异常",
           "KeyboardInterrupt",
@@ -2641,9 +2648,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第9章 异常处理与错误模型",
           "PY-EXC-003",
           "领域异常应成层次：基类统一捕获，子类区分可重试与不可重试",
-          "第9章 异常处理与错误模型",
           "异常层次",
           "领域异常",
           "可重试异常",
@@ -2756,12 +2763,10 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第11章 文件、路径、编码与序列化",
           "PY-FIO-001",
           "文本文件与子进程管道读写必须显式声明 UTF-8 编码协议并禁止用 `errors=\"ignore\"` 掩盖解码错误",
-          "第11章 文件、路径、编码与序列化",
           "文件编码",
-          "UTF-8",
-          "open(",
           "subprocess 管道",
           "解码错误",
           "errors=\"ignore\"",
@@ -2874,18 +2879,20 @@
         "requires_human_review": true,
         "tools": [],
         "not_covered_zh": [
-          "工具看不出这份文件丢了有多严重、要不要 fsync 到断电不丢的级别。"
+          "工具看不出这份文件丢了有多严重、要不要 fsync 到断电不丢的级别。",
+          "原子替换会换掉 inode：示例只保留原文件权限位，属主、ACL、扩展属性和硬链接关系不保证保留，需要时另行处理。"
         ],
         "not_covered_en": [
-          "Tools cannot tell how bad losing this file is or whether fsync-level durability is required."
+          "Tools cannot tell how bad losing this file is or whether fsync-level durability is required.",
+          "Atomic replace swaps the inode: the example preserves permission bits only, not owner, ACLs, xattrs, or hard links."
         ]
       },
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第11章 文件、路径、编码与序列化",
           "PY-FIO-002",
           "文件写入应原子化：写临时文件后 os.replace，防半成品",
-          "第11章 文件、路径、编码与序列化",
           "原子写",
           "os.replace",
           "临时文件写入",
@@ -2937,7 +2944,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_fio_002_atomic_write",
-          "description_zh": "原子写后内容是新版且目录里不留临时文件，反例直写也能写对、差别在崩溃时。"
+          "description_zh": "原子写后内容是 LF 换行的新版、原权限位保留、目录里不留临时文件，反例直写也能写对、差别在崩溃时。"
         }
       ],
       "sources": [
@@ -3006,9 +3013,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第5章 函数、参数与调用语义",
           "PY-FUN-001",
           "避免默认参数导致意外共享可变状态",
-          "第5章 函数、参数与调用语义",
           "默认参数",
           "可变默认值",
           "默认列表共享",
@@ -3183,9 +3190,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第5章 函数、参数与调用语义",
           "PY-FUN-002",
           "循环内构建延迟执行的闭包时必须显式捕获当次迭代值",
-          "第5章 函数、参数与调用语义",
           "闭包捕获",
           "循环闭包",
           "延迟回调",
@@ -3269,7 +3276,7 @@
       "sources": [
         {
           "title": "Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?",
-          "kind": "python-stdlib-docs",
+          "kind": "python-language-reference",
           "verified_date": "2026-12-16",
           "note_zh": "Python 官方编程 FAQ 解释循环闭包按名称延迟查表机制以及捕获绑定方式。",
           "url": "https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result"
@@ -3333,9 +3340,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第5章 函数、参数与调用语义",
           "PY-FUN-003",
           "纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘",
-          "第5章 函数、参数与调用语义",
           "纯函数",
           "副作用分离",
           "functional core",
@@ -3437,9 +3444,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第4章 集合、迭代器与生成器",
           "PY-ITR-001",
           "一次性迭代器不得在未明确物化或重放契约下被重复消费",
-          "第4章 集合、迭代器与生成器",
           "迭代器重复消费",
           "一次性迭代器",
           "Iterator",
@@ -3566,9 +3573,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第4章 集合、迭代器与生成器",
           "PY-ITR-002",
           "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期",
-          "第4章 集合、迭代器与生成器",
           "生成器关闭",
           "closing",
           "迭代器资源",
@@ -3670,9 +3677,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第23章 AI 应用工程实践",
           "PY-LLM-001",
           "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认",
-          "第23章 AI 应用工程实践",
           "模型输出",
           "大语言模型",
           "LLM",
@@ -3797,9 +3804,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第23章 AI 应用工程实践",
           "PY-LLM-002",
           "提示词与模型配置应版本化管理，变更须跑固定评测集",
-          "第23章 AI 应用工程实践",
           "提示词版本",
           "prompt 版本管理",
           "模型评测集",
@@ -3899,9 +3906,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第10章 日志、上下文与资源生命周期",
           "PY-LOG-001",
           "日志应带结构化上下文与关联 ID，消息模板与参数分离",
-          "第10章 日志、上下文与资源生命周期",
           "结构化日志",
           "日志上下文",
           "关联 ID",
@@ -3969,7 +3976,7 @@
     {
       "id": "PY-LOG-002",
       "source_path": "handbook/rules/PY-LOG-002.md",
-      "title_zh": "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
+      "title_zh": "异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志",
       "title_en": "Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data",
       "level": "mandatory",
       "level_zh": "强制",
@@ -4002,9 +4009,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
-          "PY-LOG-002",
-          "异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志",
           "第10章 日志、上下文与资源生命周期",
+          "PY-LOG-002",
+          "异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志",
           "异常日志",
           "logger.exception",
           "日志脱敏",
@@ -4030,7 +4037,7 @@
           "排障方要求日志里必须带完整证件号或令牌才能定位时停下，先谈掩码或指纹方案，别直接放行明文。"
         ],
         "human_decision_zh": [
-          "掩码留几位、指纹怎么算、日志留存多久谁能看，由负责人结合合规要求拍板。"
+          "掩码留不留长度、日志留存多久谁能看，由负责人结合合规要求拍板；原值片段一律不留。"
         ]
       },
       "examples": {
@@ -4106,9 +4113,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第10章 日志、上下文与资源生命周期",
           "PY-LOG-003",
           "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭",
-          "第10章 日志、上下文与资源生命周期",
           "日志级别",
           "ERROR 级别",
           "日志分级",
@@ -4210,9 +4217,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第22章 数据工程、性能与内存",
           "PY-MEM-001",
           "大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期",
-          "第22章 数据工程、性能与内存",
           "内存上限",
           "内存增长",
           "大文件处理",
@@ -4331,14 +4338,13 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第2章 模块、导入与文档字符串",
           "PY-MOD-001",
           "公共与可复用模块在导入阶段不得产生不可控的外部副作用",
-          "第2章 模块、导入与文档字符串",
           "导入副作用",
           "import side effect",
           "模块导入执行 I/O",
           "导入时注册",
-          "import time",
           "import 就执行",
           "导入就发请求",
           "导入时写文件",
@@ -4462,9 +4468,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第2章 模块、导入与文档字符串",
           "PY-MOD-002",
           "生产代码禁止通配符导入并应通过 `__all__` 明确公共导出边界",
-          "第2章 模块、导入与文档字符串",
           "通配符导入",
           "import *",
           "__all__",
@@ -4588,9 +4594,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第2章 模块、导入与文档字符串",
           "PY-MOD-003",
           "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖",
-          "第2章 模块、导入与文档字符串",
           "循环导入",
           "circular import",
           "import 循环",
@@ -4630,9 +4636,9 @@
         "violations": [
           {
             "path": "fixtures/counterexamples/extended_rules.py",
-            "symbol": "status_label_with_local_import_unsafe",
-            "description_zh": "status_label_with_local_import_unsafe 把 import 藏进函数里躲循环，结构问题还在，还每次调用都付导入开销。",
-            "description_en": "status_label_with_local_import_unsafe hides the import inside the function; the cycle remains and every call pays import cost.",
+            "symbol": "status_label_local_import_unsafe",
+            "description_zh": "status_label_local_import_unsafe 结果和正例一模一样，只是把 import 藏进函数里躲循环，依赖关系从模块图上消失了。",
+            "description_en": "status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph.",
             "sync_in_doc": true
           }
         ]
@@ -4646,8 +4652,8 @@
       ],
       "sources": [
         {
-          "title": "Python Standard Library — import system",
-          "kind": "python-stdlib-docs",
+          "title": "Python Language Reference — The import system",
+          "kind": "python-language-reference",
           "verified_date": "2026-12-27",
           "note_zh": "import 系统文档对循环导入的说明：部分初始化的模块正是报错来源，拆叶子模块是根治办法。",
           "url": "https://docs.python.org/3/reference/import.html"
@@ -4692,9 +4698,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第1章 命名、布局与格式",
           "PY-NAM-001",
           "对外与跨模块参数涉及单位或多项可选开关时应显式标明单位并使用仅关键字参数",
-          "第1章 命名、布局与格式",
           "参数单位",
           "秒和毫秒",
           "金额单位",
@@ -4812,9 +4818,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第1章 命名、布局与格式",
           "PY-NAM-002",
           "布尔与集合命名应自明：布尔用 is/has/can 前缀，集合用复数",
-          "第1章 命名、布局与格式",
           "布尔命名",
           "is_ 前缀",
           "布尔值命名",
@@ -4914,24 +4920,24 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第15章 网络请求与外部调用",
           "PY-NET-001",
           "外部网络调用必须设置单次超时与单调时钟整体预算，非幂等写入在结果未知时严禁盲目自动重试",
-          "第15章 网络请求与外部调用",
           "网络重试",
           "结果未知",
           "请求超时",
           "幂等重放",
           "重试预算",
           "HTTP 写入",
-          "timeout",
-          "timeouts",
-          "retry",
           "接口调用超时",
           "请求挂住不动",
           "超时要不要重试",
           "失败自动重试",
           "重试会不会重复",
-          "request timed out"
+          "request timed out",
+          "HTTP 请求 timeout",
+          "网络调用 retry",
+          "timeout 重试预算"
         ],
         "preflight_zh": [
           "确认单次超时、整体预算、重试次数和下游幂等协议。",
@@ -5056,9 +5062,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第15章 网络请求与外部调用",
           "PY-NET-002",
           "HTTP 客户端应复用会话与连接池并显式配置池上限",
-          "第15章 网络请求与外部调用",
           "连接池",
           "httpx Client 复用",
           "session 复用",
@@ -5158,9 +5164,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第12章 时间、数值与精度",
           "PY-NUM-001",
           "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略",
-          "第12章 时间、数值与精度",
           "金额计算",
           "四舍五入",
           "金额舍入",
@@ -5293,9 +5299,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第3章 对象模型、数据类型与引用语义",
           "PY-OBJ-001",
           "复制含嵌套可变状态的业务对象时必须明确保证隔离边界",
-          "第3章 对象模型、数据类型与引用语义",
           "深拷贝",
           "浅拷贝",
           "嵌套可变状态",
@@ -5450,9 +5456,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第3章 对象模型、数据类型与引用语义",
           "PY-OBJ-002",
           "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器",
-          "第3章 对象模型、数据类型与引用语义",
           "判空",
           "is None",
           "truthiness",
@@ -5500,6 +5506,13 @@
             "symbol": "resolve_optional_limit",
             "description_zh": "使用显式 `if limit is None:` 判断缺省，完整保留合法边界值 `0`。",
             "description_en": "Uses explicit `if limit is None:` so a valid `0` limit is preserved.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/api_and_modules.py",
+            "symbol": "resolve_patch_value",
+            "description_zh": "resolve_patch_value 用私有哨兵区分 PATCH 字段没传与显式 null：没传保持原值，null 清空。",
+            "description_en": "resolve_patch_value uses a private sentinel to distinguish an omitted PATCH field from explicit null: omitted keeps, null clears.",
             "sync_in_doc": true
           }
         ],
@@ -5592,9 +5605,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第3章 对象模型、数据类型与引用语义",
           "PY-OBJ-003",
           "定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合",
-          "第3章 对象模型、数据类型与引用语义",
           "__eq__ __hash__",
           "哈希一致",
           "frozen dataclass",
@@ -5694,9 +5707,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第22章 数据工程、性能与内存",
           "PY-PER-001",
           "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化",
-          "第22章 数据工程、性能与内存",
           "性能优化",
           "热点",
           "cProfile",
@@ -5746,7 +5759,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_per_001_measurement_harness",
-          "description_zh": "计时工具能跑出结果和非负耗时，证明测量架子本身可用（优化结论仍靠真实数据）。"
+          "description_zh": "计时工具能跑出结果和非负耗时，repeat 传 0 或负数直接报错，不会拿 (0, inf) 这种假数字糊弄人。"
         }
       ],
       "sources": [
@@ -5795,9 +5808,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第22章 数据工程、性能与内存",
           "PY-PER-002",
           "批量操作应合并往返：批量写、预取与连接复用优先于逐条调用",
-          "第22章 数据工程、性能与内存",
           "批量操作",
           "executemany",
           "连接复用",
@@ -5899,9 +5912,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第18章 环境、包管理与构建发布",
           "PY-PKG-001",
           "应用与验证工程应通过锁文件固定隔离环境，公共库不应无依据设置 `requires-python` 上限或硬锁消费者依赖",
-          "第18章 环境、包管理与构建发布",
           "依赖锁定",
           "uv.lock",
           "requires-python",
@@ -5979,11 +5992,18 @@
           "url": "https://packaging.python.org/en/latest/guides/writing-pyproject-toml/"
         },
         {
-          "title": "PEP 639 — Improving License Clarity with Better Package Metadata & PEP 735 — Dependency Groups",
+          "title": "PEP 639 — Improving License Clarity with Better Package Metadata",
           "kind": "pep",
           "verified_date": "2026-12-16",
-          "note_zh": "PEP 639（Final）确立 SPDX 许可证表达式，PEP 735（Final）确立开发依赖组 `[dependency-groups]`。",
+          "note_zh": "PEP 639（Final）确立 SPDX 许可证表达式。",
           "url": "https://peps.python.org/pep-0639/"
+        },
+        {
+          "title": "PEP 735 — Dependency Groups in pyproject.toml",
+          "kind": "pep",
+          "verified_date": "2026-12-27",
+          "note_zh": "PEP 735（Final）确立开发依赖组 `[dependency-groups]`，与运行依赖分开声明。",
+          "url": "https://peps.python.org/pep-0735/"
         },
         {
           "title": "uv Documentation — Locking and Syncing",
@@ -6030,9 +6050,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第18章 环境、包管理与构建发布",
           "PY-PKG-002",
           "依赖应最小化：能用标准库不引第三方，可选功能做可选依赖",
-          "第18章 环境、包管理与构建发布",
           "依赖最小化",
           "可选依赖",
           "extras",
@@ -6132,9 +6152,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第10章 日志、上下文与资源生命周期",
           "PY-RES-001",
           "明确资源所有权并在正常与异常路径下确定释放自有资源，不得误关调用方借入资源",
-          "第10章 日志、上下文与资源生命周期",
           "资源释放",
           "with open",
           "连接池",
@@ -6239,9 +6259,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第20章 安全编码及配置管理",
           "PY-SEC-001",
           "启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值",
-          "第20章 安全编码及配置管理",
           "敏感配置",
           "环境变量密钥",
           "秘密泄露",
@@ -6359,9 +6379,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第20章 安全编码及配置管理",
           "PY-SEC-002",
           "SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本",
-          "第20章 安全编码及配置管理",
           "SQL 注入",
           "参数化查询",
           "拼接 SQL",
@@ -6463,9 +6483,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第20章 安全编码及配置管理",
           "PY-SEC-003",
           "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串",
-          "第20章 安全编码及配置管理",
           "命令注入",
           "shell=True",
           "subprocess 安全",
@@ -6566,9 +6586,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第20章 安全编码及配置管理",
           "PY-SEC-004",
           "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入",
-          "第20章 安全编码及配置管理",
           "反序列化",
           "pickle 安全",
           "yaml.load",
@@ -6601,8 +6621,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "parse_settings_json",
-            "description_zh": "parse_settings_json 用 json.loads 解析后再校验是 dict，外部数据只会变成纯数据、执行不了代码。",
-            "description_en": "parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code.",
+            "description_zh": "parse_settings_json 严格解析 JSON：拒 NaN/Infinity、重复键和溢出成无穷的数，结果只是纯数据、执行不了代码。",
+            "description_en": "parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code.",
             "sync_in_doc": true
           }
         ],
@@ -6620,7 +6640,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_sec_004_json_parsing_rejects_code_payload",
-          "description_zh": "正常 JSON 能解析成 dict；恶意 pickle 载荷经反例确实触发了副作用，证明危险不是理论上的。"
+          "description_zh": "正常 JSON 能解析成 dict，NaN、重复键等严格性用例被拒；同一份恶意 pickle 载荷喂正例入口只报错不执行，喂反例则确实触发副作用。"
         }
       ],
       "sources": [
@@ -6669,9 +6689,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第20章 安全编码及配置管理",
           "PY-SEC-005",
           "外部路径必须规范化后校验仍在允许根目录内，防路径穿越",
-          "第20章 安全编码及配置管理",
           "路径穿越",
           "path traversal",
           "目录穿越",
@@ -6739,7 +6759,7 @@
     {
       "id": "PY-SEC-006",
       "source_path": "handbook/rules/PY-SEC-006.md",
-      "title_zh": "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
+      "title_zh": "口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较",
       "title_en": "Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time",
       "level": "mandatory",
       "level_zh": "强制",
@@ -6772,9 +6792,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
-          "PY-SEC-006",
-          "口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较",
           "第20章 安全编码及配置管理",
+          "PY-SEC-006",
+          "口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较",
           "密码哈希",
           "口令存储",
           "token 生成",
@@ -6811,6 +6831,20 @@
             "description_zh": "hash_password 用 pbkdf2_hmac 跑 60 万轮加盐存口令，verify_password 用 compare_digest 比对，令牌走 secrets。",
             "description_en": "hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets.",
             "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "hash_password_new_salt",
+            "description_zh": "hash_password_new_salt 用 secrets.token_bytes(16) 给每个口令生成独立盐，盐和摘要一起存。",
+            "description_en": "hash_password_new_salt generates a per-password salt with secrets.token_bytes(16); store salt and digest together.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "verify_password",
+            "description_zh": "verify_password 用 hmac.compare_digest 做恒定时间比对，空口令或空盐直接拒绝。",
+            "description_en": "verify_password compares digests in constant time via hmac.compare_digest and rejects empty password or salt.",
+            "sync_in_doc": true
           }
         ],
         "violations": [
@@ -6832,11 +6866,25 @@
       ],
       "sources": [
         {
-          "title": "Python Standard Library — hashlib / secrets",
+          "title": "Python Standard Library — hashlib",
           "kind": "python-stdlib-docs",
           "verified_date": "2026-12-27",
-          "note_zh": "hashlib 与 secrets 文档：pbkdf2_hmac/scrypt 是口令专用慢哈希，secrets 才是令牌该用的随机源。",
+          "note_zh": "hashlib 文档：pbkdf2_hmac/scrypt 是口令专用慢哈希，快速哈希不适合存口令。",
           "url": "https://docs.python.org/3/library/hashlib.html"
+        },
+        {
+          "title": "Python Standard Library — secrets",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "secrets 文档：令牌、盐这类不可预测随机值该用它生成，不用 random。",
+          "url": "https://docs.python.org/3/library/secrets.html"
+        },
+        {
+          "title": "Python Standard Library — hmac.compare_digest",
+          "kind": "python-stdlib-docs",
+          "verified_date": "2026-12-27",
+          "note_zh": "hmac 文档：compare_digest 做恒定时间比较，避免秘密比对的时序侧信道。",
+          "url": "https://docs.python.org/3/library/hmac.html"
         }
       ]
     },
@@ -6890,9 +6938,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第12章 时间、数值与精度",
           "PY-TIM-001",
           "跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟",
-          "第12章 时间、数值与精度",
           "UTC 时间",
           "UTC datetime",
           "time zone",
@@ -7034,9 +7082,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第12章 时间、数值与精度",
           "PY-TIM-002",
           "时区转换只在系统边界做，内部统一 UTC 存储与计算",
-          "第12章 时间、数值与精度",
           "时区转换",
           "zoneinfo",
           "UTC 存储",
@@ -7075,9 +7123,9 @@
         "violations": [
           {
             "path": "fixtures/counterexamples/extended_rules.py",
-            "symbol": "to_local_date_unsafe",
-            "description_zh": "to_local_date_unsafe 手加固定 8 小时冒充时区，没有夏令时时看似没事，一接海外业务就错。",
-            "description_en": "to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up.",
+            "symbol": "to_new_york_date_fixed_offset_unsafe",
+            "description_zh": "to_new_york_date_fixed_offset_unsafe 用固定 -5 冒充纽约时区，冬天对、夏天夏令时一来就差一天。",
+            "description_en": "to_new_york_date_fixed_offset_unsafe uses a fixed -5 for New York — right in winter, a day off near midnight once DST (EDT, -4) kicks in.",
             "sync_in_doc": true
           }
         ]
@@ -7135,9 +7183,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第19章 测试与工程质量门禁",
           "PY-TST-001",
           "自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过",
-          "第19章 测试与工程质量门禁",
           "测试门禁",
           "collect-only",
           "测试收集",
@@ -7258,9 +7306,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第19章 测试与工程质量门禁",
           "PY-TST-002",
           "测试应彼此独立：不共享可变状态、不依赖执行顺序与外部环境",
-          "第19章 测试与工程质量门禁",
           "测试隔离",
           "测试独立",
           "fixture scope",
@@ -7361,9 +7409,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第19章 测试与工程质量门禁",
           "PY-TST-003",
           "边界与异常路径应参数化覆盖：空、零、极值、非法输入各有其例",
-          "第19章 测试与工程质量门禁",
           "参数化测试",
           "边界测试",
           "parametrize",
@@ -7395,8 +7443,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "clamp_page_size",
-            "description_zh": "clamp_page_size 把页大小夹进 [1, 100]，正好给参数化表提供下界、上界和中间值几个现成例子。",
-            "description_en": "clamp_page_size clamps page size into [1, 100], giving the parameter table ready-made lower, upper, and middle cases.",
+            "description_zh": "clamp_page_size 只把页大小压到 100 上限以内，0、负数、bool、float、NaN 直接报错，正好给参数化表提供边界例子。",
+            "description_en": "clamp_page_size caps page size at 100 and rejects zero, negatives, bool, float and NaN, giving the parameter table ready-made boundary cases.",
             "sync_in_doc": true
           }
         ],
@@ -7414,7 +7462,7 @@
         {
           "path": "tests/test_extended_rules.py",
           "symbol": "test_py_tst_003_boundary_table",
-          "description_zh": "参数化表逐行核对 0、负数、1、100、超大值各落到哪，期望值独立写死不由被测函数生成。"
+          "description_zh": "参数化表逐行核对 1、50、100、超大值的落点，0、负数、bool、float、NaN 则断言报错。"
         }
       ],
       "sources": [
@@ -7463,9 +7511,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第19章 测试与工程质量门禁",
           "PY-TST-004",
           "替身只应替换外部边界，核心逻辑用真实对象验证",
-          "第19章 测试与工程质量门禁",
           "mock 边界",
           "测试替身",
           "mock 过度",
@@ -7497,17 +7545,24 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "FakeClock",
-            "description_zh": "FakeClock 是手写的时钟替身，能手动 advance 推进时间，被测的过期判断跑的是真实逻辑。",
+            "description_zh": "FakeClock 是手写的时钟替身，能手动 advance 推进时间；is_expired 是真实过期判断，只把时钟这个外部边界换掉。",
             "description_en": "FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real.",
+            "sync_in_doc": true
+          },
+          {
+            "path": "examples/patterns/extended_rules.py",
+            "symbol": "is_expired",
+            "description_zh": "is_expired 是被测的真实过期判断，时钟由 FakeClock 注入，临界点前后都能确定性验证。",
+            "description_en": "is_expired is the real expiry logic under test with FakeClock injected, so both sides of the deadline are deterministic.",
             "sync_in_doc": true
           }
         ],
         "violations": [
           {
             "path": "fixtures/counterexamples/extended_rules.py",
-            "symbol": "is_expired_unsafe",
-            "description_zh": "is_expired_unsafe 直接读真实时钟，想测临界点只能等或改系统时间，测试又慢又飘。",
-            "description_en": "is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky.",
+            "symbol": "CheckoutMockingInternalUnsafe",
+            "description_zh": "CheckoutMockingInternalUnsafe 在测试里把自家折扣逻辑 mock 掉，断言的只是 mock 的返回值，真逻辑坏了也测不出来。",
+            "description_en": "CheckoutMockingInternalUnsafe mocks its own discount logic in the test, so assertions only echo the mock and real breakage stays invisible.",
             "sync_in_doc": true
           }
         ]
@@ -7521,11 +7576,11 @@
       ],
       "sources": [
         {
-          "title": "pytest documentation — monkeypatch",
-          "kind": "tool-docs",
+          "title": "凌霄版工程约定",
+          "kind": "lingxiao-decision",
           "verified_date": "2026-12-27",
-          "note_zh": "pytest 文档的 monkeypatch 一节：替换边界依赖的正当姿势，本条在此基础上再划清别 mock 自家逻辑。",
-          "url": "https://docs.pytest.org/en/stable/how-to/monkeypatch.html"
+          "note_zh": "凌霄版约定：替身只替换外部边界（时钟、网络、第三方服务），核心逻辑与同层协作者用真实对象验证。",
+          "ref": "examples/patterns/extended_rules.py"
         }
       ]
     },
@@ -7586,9 +7641,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第7章 类型注解与公共接口",
           "PY-TYP-001",
           "已知类型的调用应满足声明的参数契约",
-          "第7章 类型注解与公共接口",
           "类型错误",
           "参数类型",
           "mypy",
@@ -7745,9 +7800,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第7章 类型注解与公共接口",
           "PY-TYP-002",
           "未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散",
-          "第7章 类型注解与公共接口",
           "外部载荷类型",
           "object 收窄",
           "Any 扩散",
@@ -7857,9 +7912,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第7章 类型注解与公共接口",
           "PY-TYP-003",
           "用 Literal、Final、NewType 把取值域与标识类型写进类型",
-          "第7章 类型注解与公共接口",
           "Literal 类型",
           "NewType",
           "Final 常量",
@@ -7963,9 +8018,9 @@
       "agent": {
         "priority": 1,
         "trigger_terms": [
+          "第8章 类型收窄与输入校验",
           "PY-VAL-001",
           "外部输入进入业务逻辑前必须按契约校验",
-          "第8章 类型收窄与输入校验",
           "输入校验",
           "非法输入",
           "JSON 校验",
@@ -8148,9 +8203,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第8章 类型收窄与输入校验",
           "PY-VAL-002",
           "批量输入校验应聚合报告全部错误，单条命令快速失败",
-          "第8章 类型收窄与输入校验",
           "校验聚合",
           "错误聚合",
           "批量校验",
@@ -8182,8 +8237,8 @@
           {
             "path": "examples/patterns/extended_rules.py",
             "symbol": "validate_rows",
-            "description_zh": "validate_rows 把每行的 sku 和 qty 问题都收齐再返回，还带行号，错误太多时截断并注明。",
-            "description_en": "validate_rows collects every row's sku and qty problems with row numbers, capping the list with a note when it grows too long.",
+            "description_zh": "validate_rows 把每行的 sku 和 qty 问题都收齐再返回，还带行号；超限截断时注明一共多少条，恰好到上限不算截断。",
+            "description_en": "validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation.",
             "sync_in_doc": true
           }
         ],
@@ -8252,16 +8307,13 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第21章 Web API 与框架实践",
           "PY-WEB-001",
           "Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）",
-          "第21章 Web API 与框架实践",
           "HTTP API",
           "If-Match",
-          "412",
-          "409",
           "ETag",
           "幂等键冲突",
-          "分页上限",
           "Web 路由",
           "请求响应模型分开",
           "乐观锁冲突",
@@ -8371,9 +8423,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第21章 Web API 与框架实践",
           "PY-WEB-002",
           "列表接口应分页并设上限，游标分页优于深偏移",
-          "第21章 Web API 与框架实践",
           "分页",
           "游标分页",
           "page size",
@@ -8474,9 +8526,9 @@
       "agent": {
         "priority": 2,
         "trigger_terms": [
+          "第21章 Web API 与框架实践",
           "PY-WEB-003",
           "错误响应应结构化且不泄露内部细节，状态码与错误码分工明确",
-          "第21章 Web API 与框架实践",
           "错误响应",
           "错误码",
           "error response",
@@ -8577,9 +8629,9 @@
       "agent": {
         "priority": 3,
         "trigger_terms": [
+          "第21章 Web API 与框架实践",
           "PY-WEB-004",
           "接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本",
-          "第21章 Web API 与框架实践",
           "接口版本",
           "API 兼容",
           "字段废弃",

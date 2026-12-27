@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "contextlib 文档的 closing：把生成器交给 with 管理，是本条最省事的确定关闭路径。"
 [agent]
 priority = 2
-trigger_terms = ["PY-ITR-002", "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期", "第4章 集合、迭代器与生成器", "生成器关闭", "closing", "迭代器资源", "generator close", "生成器没关闭", "GeneratorExit", "yield 后清理", "关闭迭代器", "generator cleanup", "关闭生成器"]
+trigger_terms = ["第4章 集合、迭代器与生成器", "PY-ITR-002", "生成器与迭代器资源应显式关闭，优先用上下文管理器管理生命周期", "生成器关闭", "closing", "迭代器资源", "generator close", "生成器没关闭", "GeneratorExit", "yield 后清理", "关闭迭代器", "generator cleanup", "关闭生成器"]
 preflight_zh = ["先确认这个生成器握着什么资源、谁负责关：生产方 finally、消费方 with，还是框架托管。", "消费方有没有提前 break、异常跳出的路径，这些路径上关闭还走不走得到。"]
 required_evidence_zh = ["提前 break 和抛异常两种情况下资源都被释放，测试里有标志或句柄状态能证明，不靠等 GC。", "生成器内部 try/finally 释放自有资源，GeneratorExit 时不再 yield。"]
 stop_conditions_zh = ["资源所有权在框架和自家代码之间说不清、关早了怕断流关晚了怕泄漏时停下，先确认托管约定。"]

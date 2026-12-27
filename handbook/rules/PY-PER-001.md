@@ -44,7 +44,7 @@ description_en = "sum_squares_slow_unsafe is an unmeasured quadratic loop — op
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_per_001_measurement_harness"
-description_zh = "计时工具能跑出结果和非负耗时，证明测量架子本身可用（优化结论仍靠真实数据）。"
+description_zh = "计时工具能跑出结果和非负耗时，repeat 传 0 或负数直接报错，不会拿 (0, inf) 这种假数字糊弄人。"
 
 [[sources]]
 title = "Python Standard Library — profile / cProfile"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "profile/cProfile 文档：先定位热点再动手，本条把测量、基线、复测串成闭环。"
 [agent]
 priority = 2
-trigger_terms = ["PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "第22章 数据工程、性能与内存", "性能优化", "热点", "cProfile", "先测量", "哪里最耗时", "性能瓶颈", "先测再优化", "profiling", "耗时分析"]
+trigger_terms = ["第22章 数据工程、性能与内存", "PY-PER-001", "性能优化应先测量定位热点，再改并复测，禁止凭感觉优化", "性能优化", "热点", "cProfile", "先测量", "哪里最耗时", "性能瓶颈", "先测再优化", "profiling", "耗时分析"]
 preflight_zh = ["先拿代表性数据测基线：cProfile 或分段计时定位热点，数字记下来再谈改哪。", "分清慢在算法复杂度、IO 次数还是微观开销，前两类没排掉之前不碰微优化。"]
 required_evidence_zh = ["提交说明里有同条件运行的前后数字和数据规模，无收益或伤可读性的改动已经回退。", "一次只改了一个变量，收益能归因到具体改动而不是一锅烩。"]
 stop_conditions_zh = ["拿不到代表性数据、只能凭直觉猜热点时停下，先补观测手段，别把猜测当优化合入。"]
@@ -105,6 +105,8 @@ def sum_squares_slow_unsafe(n: int) -> int:
 ```python
 def time_call(fn: Callable[[], int], *, repeat: int = 3) -> tuple[int, float]:
     """Run fn and return (result, best seconds). Ref: PY-PER-001."""
+    if type(repeat) is not int or repeat < 1:
+        raise ValueError("repeat must be a positive int")
     best = float("inf")
     result = 0
     for _ in range(repeat):
@@ -131,7 +133,7 @@ def time_call(fn: Callable[[], int], *, repeat: int = 3) -> tuple[int, float]:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_per_001_measurement_harness`：计时工具能跑出结果和非负耗时，证明测量架子本身可用（优化结论仍靠真实数据）。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_per_001_measurement_harness`：计时工具能跑出结果和非负耗时，repeat 传 0 或负数直接报错，不会拿 (0, inf) 这种假数字糊弄人。
 
 ---
 

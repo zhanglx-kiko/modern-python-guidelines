@@ -23,6 +23,7 @@ __all__ = [
     "fetch_order_payload",
     "list_explicit_public_exports",
     "resolve_optional_limit",
+    "resolve_patch_value",
     "summarize_order_value",
 ]
 
@@ -117,9 +118,26 @@ def resolve_optional_limit(limit: int | None, *, default_limit: int = 100) -> in
     """
     if limit is None:
         return default_limit
-    if limit < 0:
-        raise ValueError("limit must be >= 0")
+    if type(limit) is not int or limit < 0:
+        raise ValueError("limit must be a non-negative int")
     return limit
+
+
+_MISSING = object()
+
+
+def resolve_patch_value(
+    payload: Mapping[str, object], field: str, current: object
+) -> object:
+    """PATCH semantics: omitted keeps current, explicit None clears. Ref: PY-OBJ-002.
+
+    A private sentinel distinguishes "field not sent" from "field sent as
+    null"; using None as the default would merge the two.
+    """
+    value = payload.get(field, _MISSING)
+    if value is _MISSING:
+        return current
+    return value
 
 
 @dataclass(frozen=True, slots=True)

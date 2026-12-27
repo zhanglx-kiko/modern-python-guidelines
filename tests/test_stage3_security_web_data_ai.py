@@ -302,6 +302,28 @@ def test_py_llm_001_b6_candidate_conservation_sku_allowlist_and_approval_gate() 
     )
     assert rep_skip.requires_human_confirmation is False
 
+    # Splitting one large write into small candidates cannot dodge the gate:
+    # the threshold applies to the total across valid candidates.
+    split = process_ai_extraction_candidates(
+        ['{"sku":"A001","boxes":60}', '{"sku":"A001","boxes":40}'],
+        allowed_skus=allowed,
+        high_risk_write_threshold_boxes=100,
+    )
+    assert split.requires_human_confirmation is True
+    under = process_ai_extraction_candidates(
+        ['{"sku":"A001","boxes":60}', '{"sku":"A001","boxes":39}'],
+        allowed_skus=allowed,
+        high_risk_write_threshold_boxes=100,
+    )
+    assert under.requires_human_confirmation is False
+    # A bare string is not an allowlist (substring membership would pass).
+    for bad_allowed in ("A001", b"A001"):
+        with pytest.raises(TypeError):
+            process_ai_extraction_candidates(
+                ['{"sku":"A001","boxes":1}'],
+                allowed_skus=bad_allowed,  # type: ignore[arg-type]
+            )
+
     # Counterexample silently drops the 2 blanks AND accepts UNLISTED-999!
     bad_valid, bad_rejected = process_ai_candidates_drops_blanks_bug(candidates)
     assert len(bad_valid) + len(bad_rejected) == 4  # Lost 2 blank candidates!

@@ -48,6 +48,12 @@ symbol = "resolve_optional_limit"
 description_zh = "使用显式 `if limit is None:` 判断缺省，完整保留合法边界值 `0`。"
 description_en = "Uses explicit `if limit is None:` so a valid `0` limit is preserved."
 
+[[examples.compliant]]
+path = "examples/patterns/api_and_modules.py"
+symbol = "resolve_patch_value"
+description_zh = "resolve_patch_value 用私有哨兵区分 PATCH 字段没传与显式 null：没传保持原值，null 清空。"
+description_en = "resolve_patch_value uses a private sentinel to distinguish an omitted PATCH field from explicit null: omitted keeps, null clears."
+
 [[examples.violations]]
 path = "fixtures/violations/none_comparison.py"
 symbol = "is_missing_sku_violation"
@@ -92,7 +98,7 @@ verified_date = "2026-12-16"
 note_zh = "结合 Ruff 0.17.7 核实 `E711` 已由根配置 `E7` 组启用及精确诊断跨度。"
 [agent]
 priority = 1
-trigger_terms = ["PY-OBJ-002", "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器", "第3章 对象模型、数据类型与引用语义", "判空", "is None", "truthiness", "空列表与 None", "零值", "显式空值", "缺失值", "missing key", "explicit None", "set to None", "null", "显式 null", "省略与显式空值", "omitted vs null", "missing vs null", "PATCH null", "清空字段", "真值判断", "falsy 值", "None 还是 0", "传 0 被忽略", "空字符串算空", "or 默认值"]
+trigger_terms = ["第3章 对象模型、数据类型与引用语义", "PY-OBJ-002", "判空必须使用 `is None` / `is not None` 且避免以真值测试混淆 `None`、`0` 与空容器", "判空", "is None", "truthiness", "空列表与 None", "零值", "显式空值", "缺失值", "missing key", "explicit None", "set to None", "null", "显式 null", "省略与显式空值", "omitted vs null", "missing vs null", "PATCH null", "清空字段", "真值判断", "falsy 值", "None 还是 0", "传 0 被忽略", "空字符串算空", "or 默认值"]
 preflight_zh = ["区分 None、0、False、空字符串和空容器在业务中的不同含义。", "确认接口允许的缺省值和显式空值契约。"]
 required_evidence_zh = ["用 None、0、False、空字符串、空列表和非空值运行真值表对照。", "核对数据库、JSON 和 HTTP 边界的缺省与显式空值。"]
 stop_conditions_zh = ["缺省、空值和零值语义无法确认时停止。", "只用 truthiness 测试而未覆盖边界值时不得宣称判空正确。"]
@@ -103,7 +109,7 @@ human_decision_zh = ["需要改变公共参数或数据格式的空值语义时�
 
 ## 规则正文
 
-**【强制】** 与单例 `None` 进行比较时，**必须**使用身份运算符 `is None` 或 `is not None`，禁止使用 `== None` / `!= None`；当业务语义需要区分“缺省 `None`”与“合法的 `0`、空字符串 `""` 或空容器 `[]`”时，**必须**使用显式 `is None` 判断，禁止使用 `value or default` 或裸 `if not value:` 合并处理。
+**【强制】** 与单例 `None` 进行比较时，**必须**使用身份运算符 `is None` 或 `is not None`，禁止使用 `== None` / `!= None`；当业务语义需要区分“缺省 `None`”与“合法的 `0`、空字符串 `""` 或空容器 `[]`”时，**必须**使用显式 `is None` 判断，禁止使用 `value or default` 或裸 `if not value:` 合并处理。PATCH 这类要区分“字段没传”和“字段传了显式 null”的场景，用私有哨兵对象（如 `_MISSING = object()`）作缺省标记：没传保持原值，显式 null 表示清空，两者不能合并成一个 `None` 默认值。
 
 ---
 
@@ -150,9 +156,27 @@ def resolve_optional_limit(limit: int | None, *, default_limit: int = 100) -> in
     """
     if limit is None:
         return default_limit
-    if limit < 0:
-        raise ValueError("limit must be >= 0")
+    if type(limit) is not int or limit < 0:
+        raise ValueError("limit must be a non-negative int")
     return limit
+```
+
+PATCH 场景区分省略与显式 null 的写法：
+
+<!-- sync-code: examples/patterns/api_and_modules.py#resolve_patch_value -->
+```python
+def resolve_patch_value(
+    payload: Mapping[str, object], field: str, current: object
+) -> object:
+    """PATCH semantics: omitted keeps current, explicit None clears. Ref: PY-OBJ-002.
+
+    A private sentinel distinguishes "field not sent" from "field sent as
+    null"; using None as the default would merge the two.
+    """
+    value = payload.get(field, _MISSING)
+    if value is _MISSING:
+        return current
+    return value
 ```
 
 ---

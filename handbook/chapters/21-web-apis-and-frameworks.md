@@ -1,6 +1,10 @@
 # 第21章 Web API 与框架实践
 
-> **本章关联正式规则**：[PY-WEB-001 写接口须分离请求响应契约并严格区分前置条件失败与业务冲突状态码](../rules/PY-WEB-001.md)（【推荐】，通用 HTTP 契约已配套离线可运行样板与单元测试）。
+> **本章关联正式规则**：
+> - [PY-WEB-001 Web API 应分离请求与响应契约，并区分 HTTP `If-Match` 前置条件失败（`412`）与普通业务冲突（`409`）](../rules/PY-WEB-001.md)（【推荐】）
+> - [PY-WEB-002 列表接口应分页并设上限，游标分页优于深偏移](../rules/PY-WEB-002.md)（【推荐】）
+> - [PY-WEB-003 错误响应应结构化且不泄露内部细节，状态码与错误码分工明确](../rules/PY-WEB-003.md)（【推荐】）
+> - [PY-WEB-004 接口演进优先兼容新增：加字段不删字段，破坏性变更走新版本](../rules/PY-WEB-004.md)（【参考】）
 > 根环境用标准库验证 HTTP 决策。[独立集成套件](../../integrations/README.md)通过真实框架请求核对 Pydantic 严格输入、FastAPI 响应裁剪、Django 异步 ORM 与事务，并用 SQLAlchemy 在 MySQL 和 PostgreSQL 上验证并发写入、约束和回滚。传输层、生产鉴权与异步 SQLAlchemy 会话需另验。
 
 ## 1. 本章解决什么工程问题
@@ -34,13 +38,13 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
    - `400 Bad Request` / `422 Unprocessable Content` 表达请求语法或参数校验失败；
    - `401` 表示缺少有效认证凭据，响应须提供 `WWW-Authenticate` 挑战。`403` 表示服务器理解请求但拒绝执行，原因可以与凭据无关。
    - `404 Not Found`（资源不存在或按隐私策略隐藏无权资源）、`409 Conflict`（业务版本号冲突、资源状态不允许变更或幂等键同键异参冲突）、`412 Precondition Failed`（RFC 9110 条件请求头 `If-Match` 等前置条件不满足）、`429 Too Many Requests`（限流，尽量附 `Retry-After`）；
-   - `500` / `502` / `503` / `504` 保留给服务端或上游故障，绝不把客户端非法参数包装成 `500`。
-2. **全服务统一脱敏错误响应结构**：包含稳定机器可读 `code`（如 `invalid_boxes`、`order_version_conflict`）、人类可读 `message`、可选字段级 `details` 以及用于排障关联的 `request_id`；生产响应**严禁**返回 Python Traceback、SQL 语句或内部宿主机路径。
+   - `500` / `502` / `503` / `504` 保留给服务端或上游故障，不要把客户端非法参数包装成 `500`。
+2. **全服务统一脱敏错误响应结构**：包含稳定机器可读 `code`（如 `invalid_boxes`、`order_version_conflict`）、人类可读 `message`、可选字段级 `details` 以及用于排障关联的 `request_id`；生产响应**不要**返回 Python Traceback、SQL 语句或内部宿主机路径。
 
 ### 3.2 输入模型、输出模型与向后兼容演进
 
 - **输入模型（Request Schema）与输出模型（Response Schema）分离，并与 ORM 持久化模型解耦**：
-  - 入口显式定义允许接收的字段（防御 Mass Assignment 批量赋值越权，例如绝不允许用户直接传入 `is_admin` 或 `paid_amount`）；
+  - 入口显式定义允许接收的字段（防御 Mass Assignment 批量赋值越权，例如不允许用户直接传入 `is_admin` 或 `paid_amount`）；
   - 出口显式定义白名单输出字段，防止 ORM 表新增内部列时自动对外泄露。
 - **演进原则**：对外 API 优先采用**向后兼容增量演进**（新增可选响应字段、新增带默认值的可选请求字段）；重命名或删除字段、改变字段类型或收紧必填约束属于破坏性变更，需通过版本路径或废弃过渡期治理。
 
@@ -59,7 +63,9 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 | 已确认成功的重放 | 服务端留有该键和相同请求参数的成功记录，当前仍符合目标状态 | 允许 `200 OK` | `0` 次 | 仅箱数相同不足以证明已成功 |
 | 请求体携带业务 `expected_version` 不匹配（未走 `If-Match`）或幂等键同键异参 | `{"expected_version": 1, ...}` 当前已是 `2` | **`409 Conflict`** | `0` 次 | 属于资源当前业务状态冲突而非 HTTP 条件头失败 |
 
-先完成常规业务检查，再判断前置条件。本节的单元测试使用离线决策函数和写入计数桩。另在[集成测试](../../integrations/README.md)中，通过 ASGI 内存客户端调用真实路由，并从独立数据库连接核对写入结果。参见 [RFC 9110 强比较](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3.2) 和 [前置条件求值](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2)（2026-12-17 核验）。
+**求值顺序是本地取舍，先说清。** 上表的样例先做业务检查（认幂等重放、同键异参报 `409`、业务 `expected_version` 不匹配报 `409`），再判断 `If-Match` 前置条件；条件头语法本身畸形时仍先报 `400`。这与 RFC 9110 的默认预期不同：[§13.2 前置条件求值](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2) 要求在执行方法之前先求值前置条件，不满足就回 `412`，通用 HTTP 客户端和中间件也是按这个顺序理解的。
+
+为什么本地反着来？因为重放请求带着的是旧 ETag。若先判 `If-Match`，一笔其实已经成功、只是回执丢了的请求会被误报 `412`，客户端以为没成功、换个键再提交，就成了两单。先认重放，才能把原结果还给它。代价也要认：这不是标准条件请求语义，对外文档必须写明顺序；没有幂等键的普通条件更新不受影响，ETag 过期照样 `412`。如果你的接口不做幂等重放，就别学这个顺序，按 RFC 先判前置条件。强比较规则见 [RFC 9110 §8.8.3.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3.2)（2026-12-17 核验）。
 
 > **实测依据** [PY-WEB-001](../rules/PY-WEB-001.md) · [`evaluate_order_update_request`](../../examples/patterns/security_and_web.py) · [`evaluate_if_match_returns_409_bug`](../../fixtures/counterexamples/stage3_patterns.py) · [`test_py_web_001_strong_lists_and_zero_write_decisions`](../../tests/test_stage3_security_web_data_ai.py)
 
@@ -72,7 +78,7 @@ Python Web 服务在线上最常见的系统性事故，通常出在“接口契
 ### 4.1 FastAPI 专项：`async def` vs `def` 与阻塞隔离
 
 根据 [FastAPI 官方异步文档](https://fastapi.tiangolo.com/async/)（2026-12-17 核验），线程池调度适用于框架调用的同步路由和依赖。业务代码直接调用的普通函数仍在当前线程运行。
-- **原生非阻塞 I/O 或轻量纯内存逻辑 → `async def` 路由**：直接运行在主事件循环线程上，适合调用原生异步驱动（如 `httpx.AsyncClient`、`asyncpg`、`SQLAlchemy AsyncSession`）或微秒级内存逻辑；**严禁**在 `async def` 路由中直接调用 `time.sleep()`、同步 `requests` 或同步数据库会话，否则会阻塞该事件循环。
+- **原生非阻塞 I/O 或轻量纯内存逻辑 → `async def` 路由**：直接运行在主事件循环线程上，适合调用原生异步驱动（如 `httpx.AsyncClient`、`asyncpg`、`SQLAlchemy AsyncSession`）或微秒级内存逻辑；**不要**在 `async def` 路由中直接调用 `time.sleep()`、同步 `requests` 或同步数据库会话，否则会阻塞该事件循环。
 - **阻塞型同步 I/O（同步 DB / 同步 HTTP SDK / 文件读取） → 普通 `def` 路由**：由底层 Starlette/AnyIO 自动放入外部线程池运行，避免阻塞事件循环；若 `async def` 中偶发需要调用少量同步 I/O，必须通过 `await run_in_threadpool(fn, ...)` 或 `await asyncio.to_thread(fn, ...)` 显式卸载。
 - **重 CPU 计算（图像处理、大批量加密/压缩/解析）**：既不应放进 `async def` 冻结事件循环，也不应在带 GIL 的常规 CPython 中盲目塞进 Web 线程池互相争抢 GIL——应卸载到独立进程池（`ProcessPoolExecutor`）或异步任务队列 Worker 中执行。
 
@@ -125,7 +131,8 @@ Web 服务测试不应只写单测绕过路由，也不应只靠端到端线上�
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-WEB-001](../rules/PY-WEB-001.md) · [PY-VAL-001](../rules/PY-VAL-001.md) · [PY-DBT-001](../rules/PY-DBT-001.md) · [PY-DBT-002](../rules/PY-DBT-002.md)
+- **正式规则**：[PY-WEB-001](../rules/PY-WEB-001.md) · [PY-WEB-002](../rules/PY-WEB-002.md) · [PY-WEB-003](../rules/PY-WEB-003.md) · [PY-WEB-004](../rules/PY-WEB-004.md)
+- **相关规则**：[PY-VAL-001](../rules/PY-VAL-001.md)、[PY-DBT-001](../rules/PY-DBT-001.md)、[PY-DBT-002](../rules/PY-DBT-002.md)
 - [第14章 异步编程与结构化并发](./14-async-and-structured-concurrency.md)：保护事件循环与结构化取消。
 - [第16章 数据库、事务与缓存一致性](./16-databases-transactions-and-cache.md)：SQLAlchemy 与关系型数据库事务原则。
 - [第17章 项目结构与模块边界](./17-project-structure-and-boundaries.md)：Web 路由层与领域核心解耦。
@@ -156,8 +163,8 @@ Web 服务测试不应只写单测绕过路由，也不应只靠端到端线上�
 
 ## 补充：常用写法与取舍
 
-列表接口不分页，平时数据少没人察觉；某天一张表涨到几十万行，一次请求把全表拉回来，数据库和服务一起被拖垮。服务端强制上限，数据量大就用游标分页——深偏移分页翻到一万页时，数据库要先扫过前面二十万行再扔掉，越翻越慢。排序键要唯一稳定，否则翻页时同一条记录出现两次、另一条永远看不到。错误响应统一结构：机器可读的 code、安全文案、关联 ID，堆栈和内部地址只进服务端日志。
+列表接口不分页，平时数据少没人察觉；某天一张表涨到几十万行，一次请求把全表拉回来，数据库和服务一起被拖垮。§3.3 已经要求服务端强制上限，这里补两个选型时容易漏的：排序键要唯一稳定，否则翻页时同一条记录出现两次、另一条永远看不到；游标分页的代价是没法跳页、总数也贵，前端要页码和总条数时得提前说清、别硬凑。
 
-游标分页的代价是没法跳页、总数也贵，前端要页码和总条数时得提前说清、别硬凑。接口演进只做兼容新增，删字段改语义走新版本并给下线窗口；但「加字段」也不是绝对安全——响应模型被多处复用时，新字段可能把不该给这个消费方的数据带出去。消费者不受你控制，破坏性变更的成本最终都算在自己头上。
+接口演进同理，「加字段」也不是绝对安全——响应模型被多处复用时，新字段可能把不该给这个消费方的数据带出去。消费者不受你控制，破坏性变更的成本最终都算在自己头上，删字段改语义就走新版本并给下线窗口。
 
 相关正式规则：[PY-WEB-002](../rules/PY-WEB-002.md)、[PY-WEB-003](../rules/PY-WEB-003.md)、[PY-WEB-004](../rules/PY-WEB-004.md)。

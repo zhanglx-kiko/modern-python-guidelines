@@ -35,16 +35,22 @@ symbol = "total_with_pricer"
 description_zh = "total_with_pricer 只依赖 Pricer 这个 Protocol 形状，任何带 price_cents 的对象都能注入，替身也自然。"
 description_en = "total_with_pricer depends only on the Pricer Protocol shape; anything with price_cents injects cleanly, fakes included."
 
+[[examples.compliant]]
+path = "examples/patterns/extended_rules.py"
+symbol = "DiscountedPricer"
+description_zh = "DiscountedPricer 组合包装任意 Pricer 实现折扣，不继承任何基类。"
+description_en = "DiscountedPricer wraps any Pricer by composition to apply a discount, inheriting nothing."
+
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
-symbol = "BasePricerUnsafe"
-description_zh = "BasePricerUnsafe 是为复用一个方法而立的大基类，继承它就把全部细节都绑了进来。"
-description_en = "BasePricerUnsafe is a base class created to reuse one method; inheriting it binds in all its details."
+symbol = "DeepPricerHierarchyUnsafe"
+description_zh = "DeepPricerHierarchyUnsafe 三层继承只为复用定价，子类还被迫背上导出 PDF、审计日志这些无关方法。"
+description_en = "DeepPricerHierarchyUnsafe stacks three inheritance layers to reuse pricing, forcing unrelated export/audit methods on the subclass."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_cls_003_protocol_composition"
-description_zh = "注入一个手写的小替身就能算总价，证明调用方没绑死具体类。"
+description_zh = "注入手写替身或组合包装的 DiscountedPricer 都能算总价，证明调用方没绑死具体类；反例三层继承被迫实现无关方法。"
 
 [[sources]]
 title = "Python Typing Specification — Protocols"
@@ -54,7 +60,7 @@ verified_date = "2026-12-27"
 note_zh = "typing 规范的 Protocol 一节：结构化接口让现有类不用改就能满足形状，是本条组合优先的底座。"
 [agent]
 priority = 2
-trigger_terms = ["PY-CLS-003", "优先组合与 Protocol 接口，深继承层级须有明确理由", "第6章 类、数据模型与组合设计", "组合优于继承", "Protocol 接口", "继承层级", "composition", "继承太深", "继承链太长", "别用继承用组合", "子类越来越多", "deep inheritance", "组合代替继承", "mixin 滥用"]
+trigger_terms = ["第6章 类、数据模型与组合设计", "PY-CLS-003", "优先组合与 Protocol 接口，深继承层级须有明确理由", "组合优于继承", "Protocol 接口", "继承层级", "composition", "继承太深", "继承链太长", "别用继承用组合", "子类越来越多", "deep inheritance", "组合代替继承", "mixin 滥用"]
 preflight_zh = ["先问这是不是真 is-a：只是想借几行行为就组合注入，层级超过两层左右先警觉。", "跨模块依赖先列清实际用到的能力面，Protocol 只写用到的那几个方法。"]
 required_evidence_zh = ["调用方依赖的是 Protocol 或注入的小对象，测试替身不用继承生产类就能顶上。", "保留下来的继承能说清 is-a 理由和扩展点，层级浅且文档化。"]
 stop_conditions_zh = ["框架或存量设计强绑深继承、拆组合要动一大片调用方时停下，先列迁移步骤请人定节奏。"]
@@ -82,15 +88,31 @@ human_decision_zh = ["接口形状由哪方定义、模板方法这类继承设�
 
 ## 违规反例
 
-对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `BasePricerUnsafe`）。
+对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（类 `DeepPricerHierarchyUnsafe`）。
 
-<!-- sync-code: fixtures/counterexamples/extended_rules.py#BasePricerUnsafe -->
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#DeepPricerHierarchyUnsafe -->
 ```python
-class BasePricerUnsafe:
-    """Counterexample for PY-CLS-003: inherit just to reuse one method."""
+class DeepPricerHierarchyUnsafe:
+    """Counterexample for PY-CLS-003: three layers to reuse one method.
 
-    def price_cents(self, sku: str) -> int:
-        return len(sku) * 100
+    The VIP pricer only wants pricing, but inheriting the chain drags in
+    report export and audit hooks it must stub out or inherit broken.
+    """
+
+    class ReportExporter:
+        def export_pdf(self) -> bytes:
+            raise NotImplementedError
+
+    class BasePricer(ReportExporter):
+        def price_cents(self, sku: str) -> int:
+            return len(sku) * 100
+
+        def audit_log(self) -> str:
+            raise NotImplementedError
+
+    class VipPricer(BasePricer):
+        def price_cents(self, sku: str) -> int:
+            return len(sku) * 90
 ```
 
 ---
@@ -104,6 +126,21 @@ class BasePricerUnsafe:
 def total_with_pricer(pricer: Pricer, skus: list[str]) -> int:
     """Depend on the Protocol shape, not a concrete class. Ref: PY-CLS-003."""
     return sum(pricer.price_cents(sku) for sku in skus)
+```
+
+组合注入的写法，折扣靠包装而不是继承：
+
+<!-- sync-code: examples/patterns/extended_rules.py#DiscountedPricer -->
+```python
+class DiscountedPricer:
+    """Composition: wrap any Pricer instead of subclassing one. Ref: PY-CLS-003."""
+
+    def __init__(self, inner: Pricer, *, percent_off: int) -> None:
+        self._inner = inner
+        self._percent_off = percent_off
+
+    def price_cents(self, sku: str) -> int:
+        return self._inner.price_cents(sku) * (100 - self._percent_off) // 100
 ```
 
 ---
@@ -123,7 +160,7 @@ def total_with_pricer(pricer: Pricer, skus: list[str]) -> int:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cls_003_protocol_composition`：注入一个手写的小替身就能算总价，证明调用方没绑死具体类。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_cls_003_protocol_composition`：注入手写替身或组合包装的 DiscountedPricer 都能算总价，证明调用方没绑死具体类；反例三层继承被迫实现无关方法。
 
 ---
 

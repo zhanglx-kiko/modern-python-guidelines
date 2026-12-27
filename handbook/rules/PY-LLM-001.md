@@ -74,7 +74,7 @@ verified_date = "2026-12-16"
 note_zh = "凌霄版 AI 应用工程决策：离线可测的模型输出边界、候选计数守恒与高危副作用人工确认门禁。"
 [agent]
 priority = 1
-trigger_terms = ["PY-LLM-001", "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认", "第23章 AI 应用工程实践", "模型输出", "大语言模型", "LLM", "提示词", "prompt", "工具调用", "人工确认", "模型驱动写入", "模型返回不可信", "模型说啥就执行", "返回格式没校验", "结构化输出校验", "model output validation", "候选数量对不上", "高风险先让人确认"]
+trigger_terms = ["第23章 AI 应用工程实践", "PY-LLM-001", "模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认", "模型输出", "大语言模型", "LLM", "提示词", "prompt", "工具调用", "人工确认", "模型驱动写入", "模型返回不可信", "模型说啥就执行", "返回格式没校验", "结构化输出校验", "model output validation", "候选数量对不上", "高风险先让人确认"]
 preflight_zh = ["把模型输出视为不可信外部输入，明确 schema、主数据、权限和副作用边界。", "写出每条候选的有效、拒绝或显式跳过去向以及审批绑定字段。"]
 required_evidence_zh = ["运行隔离验证，用非法结构、未知主数据、空候选和重复候选核对守恒计数。", "在写入前重新核对权限、主数据、人工确认内容和最终载荷。"]
 stop_conditions_zh = ["模型输出会直接触发高风险副作用或无法重核权限时停止。", "用模型结果自身作为预期或校验依据时不得宣称通过。"]
@@ -90,7 +90,7 @@ human_decision_zh = ["高风险写入、审批身份或主数据归属不清时�
 1. **独立确定性结构校验**：不盲信模型 JSON Mode 或提示词约束，必须经过独立的严格类型与范围校验（遵守 [PY-VAL-001](./PY-VAL-001.md)）；
 2. **候选数量守恒**：对模型返回的每一条候选（含空白/空串候选）必须有明确去向——校验通过计为有效，未通过计为拒绝，允许跳过时显式计数，保证 `输入候选总数 == 有效数 + 拒绝数 + 明确跳过数`，绝不静默丢弃；
 3. **权威主数据与权限复核**：通过 JSON 结构校验**不等于**业务合法——必须另行核对目标实体是否真实存在（如 SKU 主数据白名单）及服务端真实认证租户权限；
-4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经有权限的用户显式确认后再执行。确认应绑定作用域、操作和具体内容。写入前复核当前权限与主数据，审批后变更的内容须重新确认。
+4. **不可逆或高风险副作用强制人工确认**：涉及大额写入、删除、资金变动或外部不可逆通知时，必须经有权限的用户显式确认后再执行。确认应绑定作用域、操作和具体内容。写入前复核当前权限与主数据，审批后变更的内容须重新确认。数量阈值按一批有效候选的**总量**判断，不能按单条算——拆成多条小候选绕过确认门槛是同一个风险。白名单参数必须是集合，传字符串会被子串匹配蒙混，入口直接拒绝。
 
 ---
 
@@ -145,9 +145,14 @@ def process_ai_extraction_candidates(
       dropping candidates: ``total_candidates == len(valid) + len(rejected) + explicitly_skipped``).
     - Verifies SKU membership against authoritative ``allowed_skus`` because
       structural JSON validity alone does not prove a SKU exists or is authorized.
-    - Flags ``requires_human_confirmation`` when any accepted candidate meets or
-      exceeds ``high_risk_write_threshold_boxes``.
+    - Flags ``requires_human_confirmation`` when the total boxes across all
+      accepted candidates meets or exceeds
+      ``high_risk_write_threshold_boxes``, so splitting one large write
+      into many small candidates cannot dodge the gate.
     """
+    allowed_obj: object = allowed_skus
+    if isinstance(allowed_obj, (str, bytes, bytearray)):
+        raise TypeError("allowed_skus must be a set of SKUs, not a string")
     if blank_policy not in ("reject", "skip"):
         raise ValueError("invalid blank policy")
     if (
@@ -192,7 +197,7 @@ def process_ai_extraction_candidates(
 
         valid.append(outcome)
 
-    needs_human = any(rec.boxes >= high_risk_write_threshold_boxes for rec in valid)
+    needs_human = sum(rec.boxes for rec in valid) >= high_risk_write_threshold_boxes
     return AiExtractionReport(
         total_candidates=total,
         valid=tuple(valid),
@@ -224,6 +229,12 @@ def submit_reviewed_extraction(
     and human decision. Never populate these from the model or request body.
     Only complete, validated batches are eligible. Revalidate before insertion.
     """
+    allowed_obj: object = allowed_skus
+    reviewers_obj: object = reviewers
+    if isinstance(allowed_obj, (str, bytes, bytearray)) or isinstance(
+        reviewers_obj, (str, bytes, bytearray)
+    ):
+        raise TypeError("allowed_skus and reviewers must be sets, not strings")
     report = request.report
     if (
         not actor.strip()

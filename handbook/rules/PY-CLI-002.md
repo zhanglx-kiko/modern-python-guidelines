@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "argparse 文档的 type/choices 与互斥分组：校验声明在入口，是本条快速失败的落点。"
 [agent]
 priority = 3
-trigger_terms = ["PY-CLI-002", "CLI 参数应在入口快速校验并给出可行动的用法提示", "第17章 项目结构与模块边界", "argparse 校验", "命令行参数", "用法提示", "cli validation", "参数错了早点报", "入口先校验参数", "怎么用没提示", "参数传错早报错", "invalid CLI argument", "argparse 报错", "usage message"]
+trigger_terms = ["第17章 项目结构与模块边界", "PY-CLI-002", "CLI 参数应在入口快速校验并给出可行动的用法提示", "argparse 校验", "命令行参数", "用法提示", "cli validation", "参数错了早点报", "入口先校验参数", "怎么用没提示", "参数传错早报错", "invalid CLI argument", "argparse 报错", "usage message"]
 preflight_zh = ["先列参数的类型、范围、互斥关系，哪些非法组合要在产生任何副作用之前就拦下。", "危险操作（删、覆盖、批量改）先想好 --dry-run 预览和确认开关长什么样，默认不静默执行。"]
 required_evidence_zh = ["测试里传非法参数时在动任何文件和数据之前就失败，提示里有错在哪、期望什么和示例用法。", "危险命令带 --dry-run 跑一遍只打印将要做什么、不真执行，输出能核对范围。"]
 stop_conditions_zh = ["参数合法性依赖运行时状态、入口处判不了时停下，先定分层校验的边界，别把堆栈甩给用户兜底。"]

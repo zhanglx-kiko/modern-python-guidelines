@@ -123,7 +123,7 @@ verified_date = "2026-12-15"
 note_zh = "说明 no-untyped-def 属于可选严格检查项（由 disallow_untyped_defs 或 strict 启用）。"
 [agent]
 priority = 1
-trigger_terms = ["PY-TYP-001", "已知类型的调用应满足声明的参数契约", "第7章 类型注解与公共接口", "类型错误", "参数类型", "mypy", "类型契约", "arg-type", "调用签名", "类型对不上", "传参类型不对", "pyright 报错", "类型检查不过", "type error", "参数传错类型"]
+trigger_terms = ["第7章 类型注解与公共接口", "PY-TYP-001", "已知类型的调用应满足声明的参数契约", "类型错误", "参数类型", "mypy", "类型契约", "arg-type", "调用签名", "类型对不上", "传参类型不对", "pyright 报错", "类型检查不过", "type error", "参数传错类型"]
 preflight_zh = ["确认声明类型、调用方实际值和项目静态目标版本。", "识别 Any、运行时输入和类型收窄可能隐藏的边界。"]
 required_evidence_zh = ["运行类型检查并以正常、非法和边界调用核对运行时结果。", "搜索所有调用方，确认参数契约和返回类型没有单侧漂移。"]
 stop_conditions_zh = ["期望类型、调用方契约或版本语义不清时停止。", "只看 mypy 通过而未核对真实调用时不得宣称契约满足。"]

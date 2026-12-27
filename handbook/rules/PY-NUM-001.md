@@ -72,7 +72,7 @@ verified_date = "2026-12-16"
 note_zh = "官方说明二进制浮点无法精确表示多数十进制小数（如 `0.1 + 0.2 != 0.3`）。"
 [agent]
 priority = 1
-trigger_terms = ["PY-NUM-001", "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略", "第12章 时间、数值与精度", "金额计算", "四舍五入", "金额舍入", "Decimal", "税率", "舍入", "货币精度", "最小整数单位", "currency rounding", "金额汇总", "汇总金额", "精确到分", "金额相加", "sum of amounts", "money total", "浮点算钱", "float 算金额", "金额对不上", "账算不平", "一分钱误差", "money rounding"]
+trigger_terms = ["第12章 时间、数值与精度", "PY-NUM-001", "金额、税率与清结算计算必须使用 `Decimal` 或最小整数单位并显式声明业务合同舍入策略", "金额计算", "四舍五入", "金额舍入", "Decimal", "税率", "舍入", "货币精度", "最小整数单位", "currency rounding", "金额汇总", "汇总金额", "精确到分", "金额相加", "sum of amounts", "money total", "浮点算钱", "float 算金额", "金额对不上", "账算不平", "一分钱误差", "money rounding"]
 preflight_zh = ["确认金额单位、精度、舍入模式、税率范围和溢出边界。", "区分展示值、计算值、持久化值和对账值。"]
 required_evidence_zh = ["运行隔离验证，覆盖小数边界、舍入半入、负数、税率和总额对照。", "核对 Decimal 或最小整数单位贯穿计算、持久化和对账。"]
 stop_conditions_zh = ["会计舍入、币种单位或溢出策略不清时停止。", "只看格式化结果而未核对中间和持久化值时不得宣称准确。"]
@@ -83,7 +83,7 @@ human_decision_zh = ["需要改变金额、税率、舍入或对账规则时由�
 
 ## 规则正文
 
-**【强制】** 金额、税额、费率与清结算运算**严禁**使用 IEEE 754 二进制 `float`（也禁止通过 `Decimal(float_val)` 间接带入浮点误差）。必须使用十进制 `decimal.Decimal`（仅从字符串、整数或已有 `Decimal` 构造，并校验 `.is_finite()`）或整数最小币种单位（如“分”），并在代码中按**业务/财务合同**显式声明量化标度、舍入模式（如 `ROUND_HALF_UP` / `ROUND_HALF_EVEN`）以及逐行舍入与汇总舍入的口径选择。
+**【强制】** 金额、税额、费率与清结算运算**严禁**使用 IEEE 754 二进制 `float`（也禁止通过 `Decimal(float_val)` 间接带入浮点误差）。必须使用十进制 `decimal.Decimal`（仅从字符串、整数或已有 `Decimal` 构造，并校验 `.is_finite()`）或整数最小币种单位（如“分”），并在代码中按**业务/财务合同**显式声明量化标度、舍入模式（如 `ROUND_HALF_UP` / `ROUND_HALF_EVEN`）以及逐行舍入与汇总舍入的口径选择。金额入口收到 `float` 要抛清晰的 `TypeError` 并指路解析函数，别让它在内部炸成 `AttributeError`。正例的计税金额拒绝负数：退款、冲正走各自的单据和流程，不用负金额硬塞进计税入口；通用解析函数可以返回负数，但符号合不合法由具体场景校验。
 
 ---
 
@@ -130,11 +130,18 @@ def calculate_tax_per_line(
     Ref: PY-NUM-001. With three lines of ``Decimal("10.08")`` at ``Decimal("0.07")``
     using ``ROUND_HALF_UP``, each line rounds ``0.7056 -> 0.71`` for a total of
     ``Decimal("2.13")``. The choice between per-line and aggregate rounding is a
-    financial contract decision, not a technical default.
+    financial contract decision, not a technical default. Negative line
+    amounts are rejected: refunds and reversals go through their own
+    documents, not a negative tax base.
     """
     _validate_tax_parameters(tax_rate, quantum, rounding)
     total = Decimal("0.00")
     for amount in line_amounts:
+        if not isinstance(amount, Decimal):
+            raise TypeError(
+                "line amount must be Decimal; parse it with "
+                "parse_decimal_amount instead of passing float"
+            )
         if not amount.is_finite() or amount < 0:
             raise ValueError("line amount must be a finite non-negative Decimal")
         line_tax = (amount * tax_rate).quantize(quantum, rounding=rounding)
@@ -160,6 +167,11 @@ def calculate_tax_aggregate(
     _validate_tax_parameters(tax_rate, quantum, rounding)
     base_total = Decimal("0.00")
     for amount in line_amounts:
+        if not isinstance(amount, Decimal):
+            raise TypeError(
+                "line amount must be Decimal; parse it with "
+                "parse_decimal_amount instead of passing float"
+            )
         if not amount.is_finite() or amount < 0:
             raise ValueError("line amount must be a finite non-negative Decimal")
         base_total += amount

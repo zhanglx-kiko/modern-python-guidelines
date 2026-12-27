@@ -1,8 +1,9 @@
 # 第5章 函数、参数与调用语义
 
 > **本章关联正式规则**：
-> - [PY-FUN-001 避免默认参数导致意外共享可变状态](../rules/PY-FUN-001.md)（【强制】，Ruff `B006` 局部覆盖 + 行为测试）
-> - [PY-FUN-002 循环内构建延迟执行的闭包时必须显式捕获当次迭代值](../rules/PY-FUN-002.md)（【强制】，行为测试 + 人工评审；Ruff `B023` 已启用并核对诊断位置）
+> - [PY-FUN-001 避免默认参数导致意外共享可变状态](../rules/PY-FUN-001.md)（【强制】，Ruff `B006` 局部覆盖）
+> - [PY-FUN-002 循环内构建延迟执行的闭包时必须显式捕获当次迭代值](../rules/PY-FUN-002.md)（【强制】，Ruff `B023` 已启用并核对诊断位置）
+> - [PY-FUN-003 纯计算与副作用应分离：核心逻辑可单测，IO 放在边缘](../rules/PY-FUN-003.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -28,8 +29,8 @@ Python 函数是一等公民，支持灵活的默认参数、关键字参数、�
 
 ### 3.1 默认值求值时机与可变默认参数（关联 `PY-FUN-001`）
 
-1. **严禁使用可变容器作独立默认状态**：使用 `items: list[int] | None = None` 并在函数体内用显式 `if items is None: items = []` 初始化，**严禁写成 `items or []`**（否则调用方显式传入的空列表 `[]` 会因假值被替换而丢失对象身份）。对原地追加接口，测试要对空列表和非空列表都断言 `result is supplied`。有意共享时将状态交给具名对象管理，写明并发和清理策略。完整条款与 `B006` 工具盲区见 **[PY-FUN-001](../rules/PY-FUN-001.md)**。
-2. **严禁使用动态计算结果作默认参数**：`def record_event(at: datetime = datetime.now(timezone.utc)):` 会在模块导入时固定时间戳。正确做法同样是 `at: datetime | None = None`，在函数体内部按需调用时钟（或注入时钟回调）。
+1. **不要使用可变容器作独立默认状态**：使用 `items: list[int] | None = None` 并在函数体内用显式 `if items is None: items = []` 初始化，**不要写成 `items or []`**（否则调用方显式传入的空列表 `[]` 会因假值被替换而丢失对象身份）。对原地追加接口，测试要对空列表和非空列表都断言 `result is supplied`。有意共享时将状态交给具名对象管理，写明并发和清理策略。完整条款与 `B006` 工具盲区见 **[PY-FUN-001](../rules/PY-FUN-001.md)**。
+2. **不要使用动态计算结果作默认参数**：`def record_event(at: datetime = datetime.now(timezone.utc)):` 会在模块导入时固定时间戳。正确做法同样是 `at: datetime | None = None`，在函数体内部按需调用时钟（或注入时钟回调）。
 3. **不可变默认对象安全可用**：`None`、`()`、`frozenset()`、`0`、`""` 或只读哨兵 `_UNSET = object()` 不会因跨调用共享产生写污染。
 
 ### 3.2 位置参数、仅关键字参数（`*`）与仅位置参数（`/`）
@@ -56,7 +57,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 ### 3.4 装饰器与元数据保留
 
 编写函数装饰器时，必须遵守三条底线：
-1. 内层包装函数一律加上 `@functools.wraps(func)`，保留原函数的 `__name__`、`__qualname__`、`__doc__`、`__annotations__` 与 `__wrapped__`；
+1. 内层包装函数加上 `@functools.wraps(func)`，保留原函数的 `__name__`、`__qualname__`、`__doc__`、`__annotations__` 与 `__wrapped__`；
 2. 保持原函数静态类型签名（使用 `typing.ParamSpec` 与 `TypeVar`，避免把装饰器返回值退化为 `Callable[..., Any]`）；
 3. 装饰器本身应避免隐蔽改变返回值语义或吞掉被装饰函数的异常。
 
@@ -96,7 +97,7 @@ Python 中循环体（`for` / `while`）**不会**为每次迭代创建新的词
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-FUN-001](../rules/PY-FUN-001.md) · [PY-FUN-002](../rules/PY-FUN-002.md)
+- **正式规则**：[PY-FUN-001](../rules/PY-FUN-001.md) · [PY-FUN-002](../rules/PY-FUN-002.md) · [PY-FUN-003](../rules/PY-FUN-003.md)
 - [第6章 类、数据模型与组合设计](./06-classes-and-data-models.md)：`dataclass` 中用 `field(default_factory=list)` 解决类默认可变状态。
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：上下文管理器与资源释放。
 

@@ -1,8 +1,9 @@
 # 第6章 类、数据模型与组合设计
 
 > **本章关联正式规则**：
-> - [PY-CLS-001 禁止在普通类体中将可变容器声明为跨实例共享的类属性](../rules/PY-CLS-001.md)（【强制】，已配套可执行正反例与自动化行为测试）
-> - [PY-CLS-002 优先使用组合与窄 Protocol 协议解耦协作者而非机械套用深层继承](../rules/PY-CLS-002.md)（【参考】，已配套可执行正反例与自动化行为测试）
+> - [PY-CLS-001 禁止以可变对象作普通类属性在实例间共享，数据类可变默认值必须使用 `default_factory`](../rules/PY-CLS-001.md)（【强制】）
+> - [PY-CLS-002 按值语义、不可变性与解耦需求选择 `dataclass`、`NamedTuple`、`TypedDict` 或 `Protocol`](../rules/PY-CLS-002.md)（【参考】）
+> - [PY-CLS-003 优先组合与 Protocol 接口，深继承层级须有明确理由](../rules/PY-CLS-003.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -34,7 +35,7 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
   - 普通类：在 `__init__` 中初始化 `self.tags: list[str] = []`；
   - `dataclass` 为每个实例创建独立列表时使用 `field(default_factory=list)`。从 3.11 起，数据类用不可哈希近似识别可变默认值。可哈希的可变对象仍可能通过。工厂若返回同一列表，或调用者显式传入同一列表，两个实例仍会共享状态。
 
-### 3.2 数据模型选型：`dataclass`、`NamedTuple`、`TypedDict` 与普通类
+### 3.2 数据模型选型：`dataclass`、`NamedTuple`、`TypedDict` 与普通类（关联 `PY-CLS-002`）
 
 | 模型载体 | 核心特征 | 典型适用场景 | 不适用场景 |
 | --- | --- | --- | --- |
@@ -57,13 +58,13 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
 - **Python 不需要无意义的 Java 式 getter/setter**：先直接暴露普通属性；未来需要校验或衍生计算时，再无破坏地演进为 `@property`——这是 Python 统一属性访问协议的核心优势。
 - **`@property` 必须保持轻量、无意外副作用**：调用方读取 `order.total_units` 时预期它是 $O(1)$ 或轻量的纯内存计算。**禁止**在 `@property` 中隐藏数据库查询、HTTP 调用、文件写入或修改对象核心状态——这类重操作应写成明确动词方法（如 `load_items()`、`fetch_remote_status()`）。
 
-### 3.5 `Protocol`、`ABC` 与鸭子类型的分工
+### 3.5 `Protocol`、`ABC` 与鸭子类型的分工（关联 `PY-CLS-003`）
 
 1. **优先 `typing.Protocol`（结构化子类型）解耦协作者**：当某个函数或服务只需要调用对象上的 `read()`、`send(payload)` 或 `calculate(boxes)` 方法时，定义一个聚焦的小 `Protocol`（如 `OrderRepository`）即可让任意实现该签名的类与测试替身自然满足契约，无需强迫所有实现类继承公共基类。
 2. **何时使用 `abc.ABC`（名义子类型）**：当确实需要在基类中共享受控模板方法、公共不变量或需要在运行时通过 `isinstance()` 按显式继承层次分派插件家族时，使用 `ABC` + `@abstractmethod`。
 3. **拒绝为单一实现硬造接口**：不要机械仿照 Java 为仓库里唯一一个 `ReplenishmentImporter` 先写 `IReplenishmentImporter` 接口再写 `ReplenishmentImporterImpl` 实现类。只有当存在多个真实实现或需要清晰的外部边界隔离（如测试替身、不同存储后端）时，才抽取 `Protocol` 或 `ABC`。
 
-### 3.6 组合优先于继承与依赖注入
+### 3.6 组合优先于继承与依赖注入（关联 `PY-CLS-003`）
 
 - **组合优先于继承**：除非子类在语义上严格满足“是一个（is-a）”且完全遵守里氏替换原则（不收紧前置条件、不破坏父类不变量），否则应把复用逻辑抽成独立函数或作为构造参数组合进来。
 - **显式构造注入，不依赖全局单例或魔法容器**：Python 的依赖注入最简洁的方式就是把协作者（如数据库连接工厂、时钟函数、HTTP 客户端）直接作为函数参数或类 `__init__` 参数传入，测试时直接传入轻量假实现或临时 SQLite 实例，无需沉重的反射 DI 框架。
@@ -78,7 +79,7 @@ Python 既支持面向对象，也支持函数式、模块级过程式与结构�
 
 ## 4. 实战案例：两笔订单错误共享同一份标签列表（关联 `PY-CLS-001` / `PY-CLS-002`）
 
-本案例已落地为正式规则 [PY-CLS-001](../rules/PY-CLS-001.md) 与 [PY-CLS-002](../rules/PY-CLS-002.md) 的可运行源码（[`examples/patterns/api_and_modules.py`](../../examples/patterns/api_and_modules.py)、[`fixtures/counterexamples/stage3_patterns.py`](../../fixtures/counterexamples/stage3_patterns.py) 与 [`tests/test_stage3_foundations.py`](../../tests/test_stage3_foundations.py)），演示可变类属性跨实例污染、不可变快照与组合式 `Protocol` 注入的对比：
+两笔订单各打各的标签，结果标签串到了一起——问题不在打标签的代码，在类定义那一行。下面先看串污怎么发生的，再按值语义选载体：只读快照用 frozen `dataclass`，还要改的草稿用 `default_factory`（[PY-CLS-001](../rules/PY-CLS-001.md)、[PY-CLS-002](../rules/PY-CLS-002.md)；组合与 `Protocol` 解耦是 [PY-CLS-003](../rules/PY-CLS-003.md) 的事，见 §3.5、§3.6）。
 
 ### 4.1 违规反例：可变类属性导致跨实例状态串污
 
@@ -138,7 +139,7 @@ class MutableOrderDraft:
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-CLS-001](../rules/PY-CLS-001.md) · [PY-CLS-002](../rules/PY-CLS-002.md)
+- **正式规则**：[PY-CLS-001](../rules/PY-CLS-001.md) · [PY-CLS-002](../rules/PY-CLS-002.md) · [PY-CLS-003](../rules/PY-CLS-003.md)
 - **关联规则**：[PY-OBJ-001 复制含嵌套可变状态的业务对象时必须明确保证隔离边界](../rules/PY-OBJ-001.md)
 - [第3章 对象模型、数据类型与引用语义](./03-object-model-and-references.md)：哈希契约与浅深拷贝底层机制。
 - [第7章 类型注解与公共接口](./07-type-annotations-and-interfaces.md)：`Protocol`、`TypedDict` 与公共类型契约。
@@ -168,8 +169,8 @@ class MutableOrderDraft:
 
 ## 补充：常用写法与取舍
 
-为了复用两个重试方法，继承了一个带连接池、配置加载和一堆钩子的 `BaseService`。从此父类改个初始化顺序，子类就跟着抖；想单独测这个类，还得先把父类那一整套依赖喂饱。组合通常更划算：需要什么能力就注入什么小对象，各自独立演进。跨模块依赖用 Protocol 描述形状，现有类不用改就能满足接口，测试时塞个假实现也自然。
+为了复用两个重试方法，继承了一个带连接池、配置加载和一堆钩子的 `BaseService`。从此父类改个初始化顺序，子类就跟着抖；想单独测这个类，还得先把父类那一整套依赖喂饱。这是 §3.6 说的组合优先在实际项目里的样子，账单也要认：转发方法写多了，又开始想念继承的省事，转发层薄到只剩透传时，就该想想是不是拆错了边界。
 
-组合的账单是样板代码：转发方法写多了，又开始想念继承的省事。Protocol 也是静态契约，运行时不校验，传错对象要等调用到缺失方法时才报错。继承并非禁用——异常类必须继承 `Exception`，框架的扩展点（比如测试基类、视图基类）本来就要求子类化，这时候硬用组合反而绕。留给真正的 is-a，层级压在两层左右；再深，多半是组合的活儿。
+还有两个容易忘的点。Protocol 是静态契约，运行时不校验，传错对象要等调用到缺失方法时才报错，边界上的输入该验还得验（第 8 章）。继承也不是禁用——异常类必须继承 `Exception`，框架的扩展点（测试基类、视图基类）本来就要求子类化，这时候硬用组合反而绕。
 
 相关正式规则：[PY-CLS-003](../rules/PY-CLS-003.md)。

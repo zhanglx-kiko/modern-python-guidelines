@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "subprocess 文档的安全注意事项：shell=True 时参数会被 shell 解析，这正是本条禁用拼接的出处。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-003", "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串", "第20章 安全编码及配置管理", "命令注入", "shell=True", "subprocess 安全", "command injection", "拼命令", "shell 注入", "os.system 调用", "命令行注入", "参数列表调用", "shell injection", "拼接 shell 命令"]
+trigger_terms = ["第20章 安全编码及配置管理", "PY-SEC-003", "子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串", "命令注入", "shell=True", "subprocess 安全", "command injection", "拼命令", "shell 注入", "os.system 调用", "命令行注入", "参数列表调用", "shell injection", "拼接 shell 命令"]
 preflight_zh = ["先确认可执行文件路径是写死的还是白名单选的，外部参数里有没有以 - 开头、可能被当成选项的值。", "想清楚超时设多久、stdout/stderr 怎么收、环境变量只传哪几项，秘密一律不进命令行参数。"]
 required_evidence_zh = ["用带 ; 和 $(...) 的输入实际运行一次，输出里它只是普通文本、没有多执行任何命令。", "给出实际调用代码，能看到参数列表、shell=False（或默认）和明确的 timeout。"]
 stop_conditions_zh = ["需求确实离不开管道、重定向等 shell 特性、又拼不出等价的参数列表组合时停下，走安全评审再决定。"]

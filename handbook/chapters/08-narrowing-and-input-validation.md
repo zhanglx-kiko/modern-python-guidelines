@@ -1,6 +1,8 @@
 # 第8章 类型收窄与输入校验
 
-> **本章关联正式规则**：[PY-VAL-001 外部输入进入业务逻辑前必须按契约校验](../rules/PY-VAL-001.md)（【强制】，自动化边界测试 + 人工评审；静态工具无法完整判定）。
+> **本章关联正式规则**：
+> - [PY-VAL-001 外部输入进入业务逻辑前必须按契约校验](../rules/PY-VAL-001.md)（【强制】）
+> - [PY-VAL-002 批量输入校验应聚合报告全部错误，单条命令快速失败](../rules/PY-VAL-002.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -31,7 +33,7 @@
 2. **整数契约必须显式排除 `bool`**：
    - 在 JSON 等严格内置整数契约边界（不允许任何 `int` 子类），使用 `type(value) is int`（如本仓库 [`validate_boxes`](../../examples/replenishment/importer.py)）；
    - 在需要兼容合法整数子类（如 `enum.IntEnum`）但仍拒绝布尔值的场景，使用 `isinstance(value, int) and not isinstance(value, bool)`；
-   - **严禁**只写 `isinstance(value, int) and value > 0` 去校验外部数量、页码或金额分。
+   - **不要**只写 `isinstance(value, int) and value > 0` 去校验外部数量、页码或金额分。
 
 ### 3.2 区分缺失、`None`、空值与零值
 
@@ -58,7 +60,7 @@
 
 1. **非标准数值常量**：Python `json.loads` 默认把 `NaN`、`Infinity`、`-Infinity` 解析为特殊 `float`；在严格 JSON（RFC 8259）契约下，应传入 `parse_constant` 回调显式拒绝，并在输出端设置 `json.dumps(..., allow_nan=False)`。
 2. **同一对象内重复键**：默认 `json.loads` 会静默保留后出现的键值，可能导致前后系统解析不一致甚至校验绕过；通过 `object_pairs_hook` 显式检测并拒绝重复键。
-3. **整数十进制位数限制与孤立 Unicode 代理项**：CPython 默认限制超过 4300 位的整数与十进制字符串互转（抛出 `ValueError`）；JSON 转义序列 `\ud800` 可能通过 `json.loads` 生成含孤立代理项的 `str`，在后续 UTF-8 编码输出时触发 `UnicodeEncodeError`。入口校验须同时把关业务数值上下界与无代理项合法 Unicode 字符串，且严禁通过放宽全局 `sys.set_int_max_str_digits` 或 `sys.setrecursionlimit` 来“回避”恶意或异常输入。
+3. **整数十进制位数限制与孤立 Unicode 代理项**：CPython 默认限制超过 4300 位的整数与十进制字符串互转（抛出 `ValueError`）；JSON 转义序列 `\ud800` 可能通过 `json.loads` 生成含孤立代理项的 `str`，在后续 UTF-8 编码输出时触发 `UnicodeEncodeError`。入口校验须同时把关业务数值上下界与无代理项合法 Unicode 字符串，且不要通过放宽全局 `sys.set_int_max_str_digits` 或 `sys.setrecursionlimit` 来“回避”恶意或异常输入。
 4. **超深嵌套的解释器差异隔离**：不同 CPython 版本（如 3.11 与 3.14/3.15）对极端深度 JSON 是否触发 `RecursionError` 存在实现差异；批量逐行解析入口应按单条记录捕获并隔离 `RecursionError`，确保单条畸形记录不拖垮整批合法记录。
 
 ### 3.5 Pydantic 等校验框架的职责边界
@@ -93,7 +95,7 @@
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-VAL-001 外部输入进入业务逻辑前必须按契约校验](../rules/PY-VAL-001.md)
+- **正式规则**：[PY-VAL-001](../rules/PY-VAL-001.md) · [PY-VAL-002](../rules/PY-VAL-002.md)
 - **互补规则**：[PY-TYP-001 已知类型的调用应满足声明的参数契约](../rules/PY-TYP-001.md)
 - [第9章 异常处理与错误模型](./09-exceptions-and-error-models.md)：逐行错误隔离与领域异常转换。
 - [第11章 文件、路径、编码与序列化](./11-files-encoding-and-serialization.md)：文件级解码失败与记录级校验失败的区分。

@@ -32,8 +32,8 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "parse_settings_json"
-description_zh = "parse_settings_json 用 json.loads 解析后再校验是 dict，外部数据只会变成纯数据、执行不了代码。"
-description_en = "parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code."
+description_zh = "parse_settings_json 严格解析 JSON：拒 NaN/Infinity、重复键和溢出成无穷的数，结果只是纯数据、执行不了代码。"
+description_en = "parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
@@ -44,7 +44,7 @@ description_en = "parse_settings_pickle_unsafe feeds external bytes to pickle.lo
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_sec_004_json_parsing_rejects_code_payload"
-description_zh = "正常 JSON 能解析成 dict；恶意 pickle 载荷经反例确实触发了副作用，证明危险不是理论上的。"
+description_zh = "正常 JSON 能解析成 dict，NaN、重复键等严格性用例被拒；同一份恶意 pickle 载荷喂正例入口只报错不执行，喂反例则确实触发副作用。"
 
 [[sources]]
 title = "Python Standard Library — pickle (warning on untrusted data)"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "pickle 文档开头的警告写得很直白：不要反序列化不可信数据，本条就是把这句落成禁令。"
 [agent]
 priority = 1
-trigger_terms = ["PY-SEC-004", "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入", "第20章 安全编码及配置管理", "反序列化", "pickle 安全", "yaml.load", "unsafe deserialization", "不安全加载", "pickle.loads", "yaml.safe_load", "恶意 pickle 文件", "加载不可信数据", "pickle 加载数据", "不可信数据加载"]
+trigger_terms = ["第20章 安全编码及配置管理", "PY-SEC-004", "禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入", "反序列化", "pickle 安全", "yaml.load", "unsafe deserialization", "不安全加载", "pickle.loads", "yaml.safe_load", "恶意 pickle 文件", "加载不可信数据", "pickle 加载数据", "不可信数据加载"]
 preflight_zh = ["先追这份字节的来源：谁写的、经过哪些存储和传输、中间有没有可能被换掉，答不上来就按不可信处理。", "确认替代格式够不够用：JSON 装不下的类型（datetime、Decimal）先定好编码约定，别解析到一半再想。"]
 required_evidence_zh = ["代码里搜不到对外部数据的 pickle/marshal/非 safe yaml.load，入口处是纯数据格式加结构校验。", "拿一份构造过的恶意载荷在测试里试入口，得到的是解析或校验错误，而不是载荷被执行。"]
 stop_conditions_zh = ["存量数据只有 pickle 格式、又说不清当初是谁写的时停下，先定迁移或签名方案，别直接 loads 读生产数据。"]
@@ -68,7 +68,7 @@ human_decision_zh = ["同信任域内是否允许继续用 pickle、HMAC 密钥�
 **【强制】** 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入。
 
 1. `pickle.loads`、`marshal`、`shelve`、PyYAML 非 safe 的 `yaml.load`、`eval`/`exec` 解析外部数据等同执行对方代码，**严禁**处理不可信输入。
-2. 外部数据交换使用 JSON 等纯数据格式，解析后按契约校验类型与范围（见 PY-VAL-001），不信任解析结果的结构。
+2. 外部数据交换使用 JSON 等纯数据格式，解析要严格：`NaN`/`Infinity` 这类非标准常量、重复键、溢出成无穷的数字都拒绝（Python 的 `json` 默认会放行）；解析后还要按契约校验各字段类型与范围（见 PY-VAL-001），不信任解析结果的结构。
 3. 确需 pickle 时只允许本进程自产自销且存储可信的数据，并注明来源；跨信任边界传输须改纯数据格式或加签名校验后再解析。
 
 ---
@@ -100,11 +100,43 @@ def parse_settings_pickle_unsafe(raw: bytes) -> object:
 <!-- sync-code: examples/patterns/extended_rules.py#parse_settings_json -->
 ```python
 def parse_settings_json(raw: bytes) -> dict[str, object]:
-    """Parse external settings as pure data, then validate. Ref: PY-SEC-004."""
-    data: object = json.loads(raw)
+    """Parse external settings as strict JSON pure data. Ref: PY-SEC-004.
+
+    Rejects the non-standard constants NaN/Infinity/-Infinity, duplicate
+    object keys at any depth, and floats that overflow to infinity. The
+    result is only guaranteed to be plain JSON data; checking each field
+    against the settings contract is still the caller's job.
+    """
+
+    def reject_constant(name: str) -> object:
+        raise ValueError(f"non-standard JSON constant: {name}")
+
+    def finite_float(text: str) -> float:
+        value = float(text)
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite JSON number: {text}")
+        return value
+
+    def no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        obj: dict[str, object] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"duplicate JSON key: {key!r}")
+            obj[key] = value
+        return obj
+
+    data: object = json.loads(
+        raw,
+        parse_constant=reject_constant,
+        parse_float=finite_float,
+        object_pairs_hook=no_duplicate_keys,
+    )
     if not isinstance(data, dict):
         raise ValueError("settings must be a JSON object")
-    return {str(k): v for k, v in data.items()}
+    for value in data.values():
+        if not isinstance(value, (str, int, float, bool, list, dict, type(None))):
+            raise ValueError("settings values must be plain JSON data")
+    return data
 ```
 
 ---
@@ -124,7 +156,7 @@ def parse_settings_json(raw: bytes) -> dict[str, object]:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_004_json_parsing_rejects_code_payload`：正常 JSON 能解析成 dict；恶意 pickle 载荷经反例确实触发了副作用，证明危险不是理论上的。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_sec_004_json_parsing_rejects_code_payload`：正常 JSON 能解析成 dict，NaN、重复键等严格性用例被拒；同一份恶意 pickle 载荷喂正例入口只报错不执行，喂反例则确实触发副作用。
 
 ---
 

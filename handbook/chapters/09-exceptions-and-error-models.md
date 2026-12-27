@@ -1,8 +1,9 @@
 # 第9章 异常处理与错误模型
 
 > **本章关联正式规则**：
-> - [PY-EXC-001 在异常边界转换为领域异常时必须显式保留或裁决原始原因链](../rules/PY-EXC-001.md)（【强制】，行为测试 + 人工评审；Ruff `B904` 已启用并核对诊断位置）
-> - [PY-EXC-002 禁止使用裸 except 或无再抛出的 BaseException 捕获吞掉系统控制信号](../rules/PY-EXC-002.md)（【强制】，Ruff `E722` 局部覆盖 + AST 精确诊断验收 + 行为测试）
+> - [PY-EXC-001 在异常边界转换为领域异常时必须显式保留或裁决原始原因链](../rules/PY-EXC-001.md)（【强制】，Ruff `B904` 已启用并核对诊断位置）
+> - [PY-EXC-002 禁止裸 `except:` 与静默吞掉业务异常或系统控制信号](../rules/PY-EXC-002.md)（【强制】，Ruff `E722` 局部覆盖）
+> - [PY-EXC-003 领域异常应成层次：基类统一捕获，子类区分可重试与不可重试](../rules/PY-EXC-003.md)（【推荐】）
 
 ## 1. 本章解决什么工程问题
 
@@ -39,7 +40,7 @@ Python 异常继承树把“程序控制与系统退出信号”放在 `BaseExce
 
 1. **尽量缩小 `try` 块覆盖的语句范围**：只包裹真正预期可能抛出该异常的调用（例如只包裹 `json.loads(raw_line)`），不要把 50 行函数体塞进一个 `try...except ValueError:`，以免把下游业务计算的意外 `ValueError` 误判成 JSON 解析错误。
 2. **优先捕获具体异常类型**：明确列出 `(OSError, UnicodeDecodeError)` 或 `json.JSONDecodeError`，而不是处处写 `except Exception:`。
-3. **利用 `try / except / else / finally` 四段职责**：正常继续执行的逻辑放在 `else:` 中（避免其抛出的异常被同一个 `except` 误捕）；无条件执行的资源释放放在 `finally:` 中，且**严禁在 `finally:` 中写 `return`、`break` 或 `continue`**——在 `finally` 里 `return` 会静默吞掉 `try` 块中正在传播的未处理异常！
+3. **利用 `try / except / else / finally` 四段职责**：正常继续执行的逻辑放在 `else:` 中（避免其抛出的异常被同一个 `except` 误捕）；无条件执行的资源释放放在 `finally:` 中，且**不要在 `finally:` 中写 `return`、`break` 或 `continue`**——在 `finally` 里 `return` 会静默吞掉 `try` 块中正在传播的未处理异常！
 
 ### 3.3 自定义异常层次与稳定错误分类
 
@@ -80,11 +81,11 @@ Python 3.11+ 的 `asyncio.TaskGroup` 在子任务出现非取消失败时会取�
 
 ## 4. 实战案例：底层解析错误转领域异常并保留原因链
 
-本案例对应正式规则 [PY-EXC-001](../rules/PY-EXC-001.md) 的真实可运行代码：
+对应 [PY-EXC-001](../rules/PY-EXC-001.md)，正反例对照如下：
 
 - **反例源码**：[`fixtures/violations/exception_chain.py`](../../fixtures/violations/exception_chain.py) 中的 `parse_order_payload_loses_cause` 捕获 `json.JSONDecodeError` 后直接 `raise ReplenishmentParseError(...)`，未写 `from exc`。消费者拿到领域异常后检查 `err.__cause__` 得到 `None`，无法区分该异常是否由底层 JSON 语法错误直接引起。
 - **正例源码**：[`examples/patterns/core_patterns.py`](../../examples/patterns/core_patterns.py) 中的 `parse_order_payload_strict` 将底层解析错误与字段校验错误通过 `raise ReplenishmentParseError(line_number=..., reason=...) from exc` 转换为携带上下文的领域异常，同时完整保留 `err.__cause__` 为原始 `json.JSONDecodeError` 或 `ValueError`。
-- **自动化验证**：[`tests/test_rule_py_exc_001.py`](../../tests/test_rule_py_exc_001.py) 验证了正常载荷解析、非法 JSON 与非法字段的领域异常类型、稳定错误字段与 `__cause__` 类型，并对比了反例丢失 `__cause__` 的行为。
+- **自动化验证**： [`tests/test_rule_py_exc_001.py`](../../tests/test_rule_py_exc_001.py)（领域异常类型、错误字段、`__cause__` 保留与反例丢失对照）
 
 ---
 
@@ -100,7 +101,7 @@ Python 3.11+ 的 `asyncio.TaskGroup` 在子任务出现非取消失败时会取�
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-EXC-001](../rules/PY-EXC-001.md) · [PY-EXC-002](../rules/PY-EXC-002.md)
+- **正式规则**：[PY-EXC-001](../rules/PY-EXC-001.md) · [PY-EXC-002](../rules/PY-EXC-002.md) · [PY-EXC-003](../rules/PY-EXC-003.md)
 - **相关规则**：[PY-ASY-001](../rules/PY-ASY-001.md) · [PY-SEC-001](../rules/PY-SEC-001.md)
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：避免“记录日志后又重复向上抛出并再次记录”。
 - [第14章 异步编程与结构化并发](./14-async-and-structured-concurrency.md)：`TaskGroup`、`ExceptionGroup` 与 `CancelledError`。

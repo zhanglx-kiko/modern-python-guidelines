@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "logging 文档的级别定义：ERROR 是严重问题、DEBUG 是诊断细节，本条把这套语义和告警绑在一起。"
 [agent]
 priority = 3
-trigger_terms = ["PY-LOG-003", "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭", "第10章 日志、上下文与资源生命周期", "日志级别", "ERROR 级别", "日志分级", "log level", "什么都打 ERROR", "DEBUG 日志刷屏", "日志太吵", "error 太多没人看", "log verbosity", "INFO 打太多"]
+trigger_terms = ["第10章 日志、上下文与资源生命周期", "PY-LOG-003", "按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭", "日志级别", "ERROR 级别", "日志分级", "log level", "什么都打 ERROR", "DEBUG 日志刷屏", "日志太吵", "error 太多没人看", "log verbosity", "INFO 打太多"]
 preflight_zh = ["先问这条日志半夜响起来要不要有人处理：要，才配 ERROR；能自动恢复或属预期拒绝的降到 WARNING/INFO。", "DEBUG 里会不会带敏感数据、生产默认关没关，先确认再决定记什么。"]
 required_evidence_zh = ["列出改动涉及的日志点及其级别，每条 ERROR 都能说清谁来处理、处理什么。", "生产配置里 DEBUG 默认关闭，临时调高某个模块有恢复记录，运行日志里能核对。"]
 stop_conditions_zh = ["某个失败到底算不算需要人介入、业务和运维说法不一致时停下，先把告警契约谈定再落级别。"]

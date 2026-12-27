@@ -70,7 +70,7 @@
 | [`PY-LLM-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 模型输出必须按外部不可信输入执行独立确定性校验，保持候选计数守恒且高风险副作用须人工确认 |
 | [`PY-LLM-002`](./03-architecture-security-web-ai.md) | P2 | Recommended (`【推荐】`) | Ch. 23 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 提示词与模型配置应版本化管理，变更须跑固定评测集 |
 | [`PY-LOG-001`](./02-resources-time-concurrency-db.md) | P2 | Recommended (`【推荐】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 日志应带结构化上下文与关联 ID，消息模板与参数分离 |
-| [`PY-LOG-002`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志 |
+| [`PY-LOG-002`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志 |
 | [`PY-LOG-003`](./02-resources-time-concurrency-db.md) | P3 | Reference (`【参考】`) | Ch. 10 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 按可行动性选择日志级别：ERROR 须有人处理，DEBUG 默认关闭 |
 | [`PY-MEM-001`](./03-architecture-security-web-ai.md) | P3 | Reference (`【参考】`) | Ch. 22 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 大规模记录处理应区分逐行读取、有界分批写出与全量结果累计的内存边界，缓存需明确淘汰与对象生命周期 |
 | [`PY-MOD-001`](./01-foundations-types-exceptions.md) | P1 | Mandatory (`【强制】`) | Ch. 2 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 公共与可复用模块在导入阶段不得产生不可控的外部副作用 |
@@ -94,7 +94,7 @@
 | [`PY-SEC-003`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串 |
 | [`PY-SEC-004`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入 |
 | [`PY-SEC-005`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 外部路径必须规范化后校验仍在允许根目录内，防路径穿越 |
-| [`PY-SEC-006`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较 |
+| [`PY-SEC-006`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 20 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较 |
 | [`PY-TIM-001`](./02-resources-time-concurrency-db.md) | P1 | Mandatory (`【强制】`) | Ch. 12 | `Python 3.11–3.15` | `partial` | `ruff` (DTZ005; configured) | 跨系统与持久化事件时刻必须使用带时区的 UTC `datetime`，耗时与超时预算必须使用单调时钟 |
 | [`PY-TIM-002`](./02-resources-time-concurrency-db.md) | P3 | Reference (`【参考】`) | Ch. 12 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 时区转换只在系统边界做，内部统一 UTC 存储与计算 |
 | [`PY-TST-001`](./03-architecture-security-web-ai.md) | P1 | Mandatory (`【强制】`) | Ch. 19 | `Python 3.11–3.15` | `manual` | behavioral tests + review | 自动化质量门禁必须核验真实测试执行证据与配置完整性，禁止将仅收集或静默筛选误报为通过 |

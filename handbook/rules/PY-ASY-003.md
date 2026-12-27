@@ -16,7 +16,7 @@ min_python = "3.11"
 max_target_python = "3.15"
 applicability_zh = "Python 3.11+ 的异步调用设期限时；无期限长连接靠心跳和空闲超时，不套总期限。"
 applicability_en = "Setting deadlines on async calls on Python 3.11+; indefinite long connections use heartbeats and idle timeouts, not a total deadline."
-summary_en = "Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently."
+summary_en = "Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate."
 verified_date = "2026-12-27"
 
 [automation]
@@ -32,8 +32,8 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "fetch_with_deadline"
-description_zh = "fetch_with_deadline 用 asyncio.timeout 包住等待，期限到抛 TimeoutError，外部取消仍原样向上传播。"
-description_en = "fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched."
+description_zh = "fetch_with_deadline 用 asyncio.timeout 包住等待，自家期限到抛 DeadlineExceededError，内部的 TimeoutError 和外部取消都原样传播。"
+description_en = "fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
@@ -44,17 +44,17 @@ description_en = "fetch_no_deadline_unsafe waits forever on a stuck peer, hangin
 [[tests]]
 path = "tests/test_extended_rules.py"
 symbol = "test_py_asy_003_timeout_distinguished"
-description_zh = "快任务正常返回、慢任务触发 TimeoutError、外部取消仍是 CancelledError，三种结局分得清。"
+description_zh = "快任务正常返回、慢任务触发 DeadlineExceededError、内部 TimeoutError 不被冒名、外部取消仍是 CancelledError。"
 
 [[sources]]
 title = "Python Standard Library — asyncio.timeout"
 url = "https://docs.python.org/3/library/asyncio-task.html"
 kind = "python-stdlib-docs"
 verified_date = "2026-12-27"
-note_zh = "asyncio.timeout 文档（3.11+）：与结构化并发配合，比 wait_for 包任务少一层竞态。"
+note_zh = "asyncio.timeout 文档（3.11+）：期限到时把 CancelledError 转成 TimeoutError，Timeout 对象提供 expired() 判断是否已过期。"
 [agent]
 priority = 2
-trigger_terms = ["PY-ASY-003", "异步超时应用 asyncio.timeout 并区分超时与外部取消", "第14章 异步编程与结构化并发", "asyncio.timeout", "异步超时", "wait_for", "超时取消区分", "超时还是被取消", "超时别当取消", "asyncio.TimeoutError", "超时异常分不清", "timed out or cancelled", "区分超时和取消"]
+trigger_terms = ["第14章 异步编程与结构化并发", "PY-ASY-003", "异步超时应用 asyncio.timeout 并区分超时与外部取消", "asyncio.timeout", "异步超时", "wait_for", "超时取消区分", "超时还是被取消", "超时别当取消", "asyncio.TimeoutError", "超时异常分不清", "timed out or cancelled", "区分超时和取消"]
 preflight_zh = ["先算超时预算怎么逐层分：串行内层按耗时求和、并行按最慢的一个留余量，别让内层耗光外层。", "分清哪类是自家期限、哪类是调用方取消，后者必须向上传播不能吞成超时处理。"]
 required_evidence_zh = ["超时、外部取消、正常完成三个测试用例各有断言，取消没有被误报成超时。", "关停时正在等的任务能被取消干净，服务关得掉。"]
 stop_conditions_zh = ["下游本身没有期限概念、超时后请求在对方还会继续执行且有副作用时停下，先谈幂等和取消语义。"]
@@ -68,7 +68,7 @@ human_decision_zh = ["各层期限定多少、超时后重试还是直接失败�
 **【推荐】** 异步超时应用 asyncio.timeout 并区分超时与外部取消。
 
 1. 异步操作设期限用 `async with asyncio.timeout(...)`（3.11+），不用手写竞速任务拼超时。
-2. 捕获时区分：`TimeoutError` 是自己设的期限到了；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
+2. 捕获时别只看异常类型：被等待的代码自己也可能抛 `TimeoutError`，光凭类型分不清是不是自家期限到了。用 `timeout.expired()` 核对，或像正例那样把自家期限转成专用异常（如 `DeadlineExceededError`）；`CancelledError` 是调用方取消，必须向上传播（见 PY-ASY-001），不吞成超时处理。
 3. 超时预算逐层递减：外层期限要留足内层预算：串行内层按耗时求和，并行子任务按最慢的一个算留余量，不让内层先把外层耗光。
 
 ---
@@ -76,7 +76,7 @@ human_decision_zh = ["各层期限定多少、超时后重试还是直接失败�
 ## 设计理由
 
 1. 把取消误当超时会吞掉关停信号，服务关不掉；把超时误当取消会误报故障。
-2. `asyncio.timeout` 与结构化并发配合干净，比 `wait_for` 包任务少一层竞态。
+2. `asyncio.timeout` 是上下文管理器，不用为超时再包一层任务；`expired()` 还能帮你确认到底是不是自家期限。
 
 ---
 
@@ -100,9 +100,26 @@ async def fetch_no_deadline_unsafe(coro: Awaitable[int]) -> int:
 <!-- sync-code: examples/patterns/extended_rules.py#fetch_with_deadline -->
 ```python
 async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
-    """Await with a deadline; cancellation still propagates. Ref: PY-ASY-003."""
-    async with asyncio.timeout(seconds):
-        return await coro
+    """Await with a deadline; cancellation still propagates. Ref: PY-ASY-003.
+
+    A bare ``TimeoutError`` does not prove our deadline fired: the awaited
+    code may raise one itself. ``timeout.expired()`` tells the two apart,
+    so only an actually-expired deadline becomes DeadlineExceededError;
+    an inner TimeoutError and external CancelledError pass through as-is.
+    """
+    if isinstance(seconds, bool) or not math.isfinite(seconds) or seconds < 0:
+        close = getattr(coro, "close", None)
+        if callable(close):
+            close()
+        raise ValueError("seconds must be a finite, non-negative number")
+    timeout = asyncio.timeout(seconds)
+    try:
+        async with timeout:
+            return await coro
+    except TimeoutError as exc:
+        if timeout.expired():
+            raise DeadlineExceededError(f"deadline of {seconds}s exceeded") from exc
+        raise
 ```
 
 ---
@@ -122,7 +139,7 @@ async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
 
 ## 对应自动化测试
 
-- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_asy_003_timeout_distinguished`：快任务正常返回、慢任务触发 TimeoutError、外部取消仍是 CancelledError，三种结局分得清。
+- [`tests/test_extended_rules.py`](../../tests/test_extended_rules.py)：`test_py_asy_003_timeout_distinguished`：快任务正常返回、慢任务触发 DeadlineExceededError、内部 TimeoutError 不被冒名、外部取消仍是 CancelledError。
 
 ---
 

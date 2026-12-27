@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "凌霄版约定：会话复用加显式池上限、池满行为写明，是本手册对 HTTP 客户端的默认配置。"
 [agent]
 priority = 2
-trigger_terms = ["PY-NET-002", "HTTP 客户端应复用会话与连接池并显式配置池上限", "第15章 网络请求与外部调用", "连接池", "httpx Client 复用", "session 复用", "http 连接复用", "每次新建连接", "反复创建连接", "requests.Session", "connection pool", "max_connections", "客户端复用"]
+trigger_terms = ["第15章 网络请求与外部调用", "PY-NET-002", "HTTP 客户端应复用会话与连接池并显式配置池上限", "连接池", "httpx Client 复用", "session 复用", "http 连接复用", "每次新建连接", "反复创建连接", "requests.Session", "connection pool", "max_connections", "客户端复用"]
 preflight_zh = ["先确认客户端生命周期跟应用一致、按服务单例复用，关停时谁负责显式关闭释放连接。", "池上限、连接超时、读取超时和池满行为（等待还是报错）先定数值依据，别全用默认。"]
 required_evidence_zh = ["压测运行下连接数封顶在配置值，复用率看得见，没有每请求新建客户端的握手开销。", "关停时连接被显式释放，没有悬挂的会话警告。"]
 stop_conditions_zh = ["下游容量和限流额度没人说得清、池上限只能拍脑袋时停下，先查配额或压测再定。"]
@@ -68,7 +68,7 @@ human_decision_zh = ["池上限与超时数值、多租户分池粒度，由负�
 **【推荐】** HTTP 客户端应复用会话与连接池并显式配置池上限。
 
 1. HTTP 客户端/会话按服务单例复用，连接池与 TLS 会话靠复用摊薄成本，复用也避免反复做 DNS 解析（主流客户端本身不缓存 DNS）；禁止每请求新建客户端。
-2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。
+2. 池上限、连接超时、读取超时显式配置（超时总则见 PY-NET-001），池打满行为（等待/报错）写明。上限须是正整数，`True` 这类 bool 冒充的 1 直接拒绝。
 3. 客户端生命周期与应用一致，关停时显式关闭释放连接。
 
 ---
@@ -103,7 +103,7 @@ class ClientPoolConfig:
     """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
 
     def __init__(self, max_connections: int = 50) -> None:
-        if max_connections <= 0:
+        if type(max_connections) is not int or max_connections <= 0:
             raise ValueError("max_connections must be a positive explicit bound")
         self.max_connections = max_connections
 ```

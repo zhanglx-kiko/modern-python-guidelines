@@ -125,7 +125,7 @@ verified_date = "2026-12-15"
 note_zh = "企业工程实践参考：避免在函数与方法定义中使用可变对象作为默认值。"
 [agent]
 priority = 1
-trigger_terms = ["PY-FUN-001", "避免默认参数导致意外共享可变状态", "第5章 函数、参数与调用语义", "默认参数", "可变默认值", "默认列表共享", "跨调用共享", "items or []", "default argument", "default parameter", "mutable default", "原地追加", "函数记住了上次", "上次调用的数据还在", "参数默认是空列表", "default list argument", "参数默认值被改", "def f(items=[])"]
+trigger_terms = ["第5章 函数、参数与调用语义", "PY-FUN-001", "避免默认参数导致意外共享可变状态", "默认参数", "可变默认值", "默认列表共享", "跨调用共享", "items or []", "default argument", "default parameter", "mutable default", "原地追加", "函数记住了上次", "上次调用的数据还在", "参数默认是空列表", "default list argument", "参数默认值被改", "def f(items=[])"]
 preflight_zh = ["明确省略参数时是独立对象还是有意共享对象。", "区分显式空容器、非空容器和省略参数的身份契约。"]
 required_evidence_zh = ["运行隔离验证，连续两次省略参数并核对对象身份与内容。", "分别传入空列表和非空列表，验证原地或复制契约。"]
 stop_conditions_zh = ["默认对象的所有权或有意共享语义不清时停止。", "只测非空输入而未测省略和显式空值时不得宣称通过。"]

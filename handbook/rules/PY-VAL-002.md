@@ -32,8 +32,8 @@ not_covered_en = [
 [[examples.compliant]]
 path = "examples/patterns/extended_rules.py"
 symbol = "validate_rows"
-description_zh = "validate_rows 把每行的 sku 和 qty 问题都收齐再返回，还带行号，错误太多时截断并注明。"
-description_en = "validate_rows collects every row's sku and qty problems with row numbers, capping the list with a note when it grows too long."
+description_zh = "validate_rows 把每行的 sku 和 qty 问题都收齐再返回，还带行号；超限截断时注明一共多少条，恰好到上限不算截断。"
+description_en = "validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation."
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "凌霄版约定：批量聚合、单条快速失败，错误带定位且有上限，是本手册的校验分工。"
 [agent]
 priority = 2
-trigger_terms = ["PY-VAL-002", "批量输入校验应聚合报告全部错误，单条命令快速失败", "第8章 类型收窄与输入校验", "校验聚合", "错误聚合", "批量校验", "fail fast 校验", "一次报全部错误", "错误一起报出来", "全部错误汇总", "collect all errors", "校验错误汇总", "快速失败校验"]
+trigger_terms = ["第8章 类型收窄与输入校验", "PY-VAL-002", "批量输入校验应聚合报告全部错误，单条命令快速失败", "校验聚合", "错误聚合", "批量校验", "fail fast 校验", "一次报全部错误", "错误一起报出来", "全部错误汇总", "collect all errors", "校验错误汇总", "快速失败校验"]
 preflight_zh = ["先分清这是批量输入还是单条命令：前者聚合全报，后者第一个错就停、不继续执行。", "错误之间有没有依赖先想清，前置错误会让后面的判断没意义时先报前置的。"]
 required_evidence_zh = ["一份多行多错的样本在测试里一次返回全部错误，每条带行号字段名和原因，总数有上限截断。", "单条命令的非法输入在产生副作用前就停下，没有半执行状态。"]
 stop_conditions_zh = ["批量大到错误列表本身会撑爆内存或响应时停下，先定流式错误文件方案再写。"]
@@ -69,7 +69,7 @@ human_decision_zh = ["错误上限截到多少、部分成功算不算导入成�
 
 1. 导入、表单、批量接口的校验聚合全部字段/行错误后一次返回，用户改一轮而不是挤牙膏式报错。
 2. 单条命令、状态转移、安全校验快速失败：第一个错误即停，不继续执行后续步骤。
-3. 聚合错误带定位（行号、字段名、原因），上限截断并注明总数，防错误列表本身撑爆响应。
+3. 聚合错误带定位（行号、字段名、原因），上限截断并注明总数，防错误列表本身撑爆响应。截断上限本身要校验（至少 1），恰好报满上限不算截断、别误报；纯空白字符串按空值处理。
 
 ---
 
@@ -103,18 +103,28 @@ def validate_rows_unsafe(rows: list[dict[str, object]]) -> list[str]:
 <!-- sync-code: examples/patterns/extended_rules.py#validate_rows -->
 ```python
 def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> list[str]:
-    """Collect row errors with locations, capped. Ref: PY-VAL-002."""
+    """Collect row errors with locations, capped. Ref: PY-VAL-002.
+
+    Every row is checked so the truncation note can report the real
+    total; exactly hitting ``max_errors`` is not truncation.
+    """
+    if type(max_errors) is not int or max_errors < 1:
+        raise ValueError("max_errors must be a positive int")
     errors: list[str] = []
+    total = 0
     for i, row in enumerate(rows, start=1):
         sku = row.get("sku")
-        if not isinstance(sku, str) or not sku:
-            errors.append(f"row {i}: sku must be non-empty str")
+        if not isinstance(sku, str) or not sku.strip():
+            total += 1
+            if len(errors) < max_errors:
+                errors.append(f"row {i}: sku must be non-blank str")
         qty = row.get("qty")
         if type(qty) is not int or qty <= 0:
-            errors.append(f"row {i}: qty must be positive int")
-        if len(errors) >= max_errors:
-            errors.append(f"stopped after {max_errors} errors")
-            break
+            total += 1
+            if len(errors) < max_errors:
+                errors.append(f"row {i}: qty must be positive int")
+    if total > max_errors:
+        errors.append(f"stopped: showing {max_errors} of {total} errors")
     return errors
 ```
 

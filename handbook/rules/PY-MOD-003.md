@@ -37,9 +37,9 @@ description_en = "shared_status_label is a leaf-style helper with no back-depend
 
 [[examples.violations]]
 path = "fixtures/counterexamples/extended_rules.py"
-symbol = "status_label_with_local_import_unsafe"
-description_zh = "status_label_with_local_import_unsafe 把 import 藏进函数里躲循环，结构问题还在，还每次调用都付导入开销。"
-description_en = "status_label_with_local_import_unsafe hides the import inside the function; the cycle remains and every call pays import cost."
+symbol = "status_label_local_import_unsafe"
+description_zh = "status_label_local_import_unsafe 结果和正例一模一样，只是把 import 藏进函数里躲循环，依赖关系从模块图上消失了。"
+description_en = "status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph."
 
 [[tests]]
 path = "tests/test_extended_rules.py"
@@ -47,14 +47,14 @@ symbol = "test_py_mod_003_shared_helper"
 description_zh = "共享小函数对已知和未知状态都返回预期标签，证明抽出去的逻辑本身没坏。"
 
 [[sources]]
-title = "Python Standard Library — import system"
+title = "Python Language Reference — The import system"
 url = "https://docs.python.org/3/reference/import.html"
-kind = "python-stdlib-docs"
+kind = "python-language-reference"
 verified_date = "2026-12-27"
 note_zh = "import 系统文档对循环导入的说明：部分初始化的模块正是报错来源，拆叶子模块是根治办法。"
 [agent]
 priority = 2
-trigger_terms = ["PY-MOD-003", "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖", "第2章 模块、导入与文档字符串", "循环导入", "circular import", "import 循环", "延迟导入", "互相导入", "模块互相依赖", "循环依赖", "导入死循环", "partially initialized module", "import cycle"]
+trigger_terms = ["第2章 模块、导入与文档字符串", "PY-MOD-003", "循环导入应通过拆分共享模块或依赖倒置消除，不靠延迟导入掩盖", "循环导入", "circular import", "import 循环", "延迟导入", "互相导入", "模块互相依赖", "循环依赖", "导入死循环", "partially initialized module", "import cycle"]
 preflight_zh = ["先画清谁 import 谁、共享的到底是类型常量异常还是行为：前者抽叶子模块，后者考虑 Protocol 倒置。", "确认这处循环是不是只有类型标注需要，是的话 TYPE_CHECKING 就够了，别动结构。"]
 required_evidence_zh = ["改完后运行导入检查，模块顶层 import 一次过，依赖图单向，函数里没有为躲循环藏的延迟导入。", "确需延迟导入的（插件注册等）旁边有注释写明机制和原因。"]
 stop_conditions_zh = ["拆分会牵动公开 API 或包结构、影响面说不清时停下，先把依赖图和迁移步骤列出来请人定。"]
@@ -69,7 +69,7 @@ human_decision_zh = ["共享模块放哪一层、包边界怎么划，由负责�
 
 1. 出现循环导入先看结构：把双方共享的类型、常量、异常抽到无依赖的叶子模块，两边都依赖它。
 2. 行为互相调用时用依赖倒置：上层定义 `Protocol` 或回调，下层实现，运行时注入。
-3. 函数内延迟导入只作最后手段并注释原因；它把问题推迟到运行期，掩盖结构问题且拖慢首次调用。
+3. 函数内延迟导入只作最后手段并注释原因；它把问题推迟到运行期并掩盖结构问题。重复导入已加载模块只是查 `sys.modules` 表、不会重新执行，别拿“每次调用都付导入开销”当理由，真正的代价是依赖关系看不见。
 
 ---
 
@@ -82,18 +82,22 @@ human_decision_zh = ["共享模块放哪一层、包边界怎么划，由负责�
 
 ## 违规反例
 
-对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `status_label_with_local_import_unsafe`）。
+对照反例：[`fixtures/counterexamples/extended_rules.py`](../../fixtures/counterexamples/extended_rules.py)（函数 `status_label_local_import_unsafe`）。
 
-<!-- sync-code: fixtures/counterexamples/extended_rules.py#status_label_with_local_import_unsafe -->
+<!-- sync-code: fixtures/counterexamples/extended_rules.py#status_label_local_import_unsafe -->
 ```python
-def status_label_with_local_import_unsafe(status: str) -> str:
-    """Counterexample for PY-MOD-003: local import hides a cycle."""
-    # The import lives inside the function only to dodge a circular import
-    # between this module and the label table module; the cycle is still
-    # there, just harder to see and paid for on every call.
-    from json import dumps
+def status_label_local_import_unsafe(status: str) -> str:
+    """Counterexample for PY-MOD-003: local import hides a cycle.
 
-    return dumps({"status": status}, ensure_ascii=False)
+    Same result as the compliant shared helper; the only difference is
+    where the import sits. Re-importing an already-loaded module is just
+    a sys.modules lookup, not a re-execution, so the real cost here is
+    structural: the dependency (and any cycle behind it) stays hidden
+    from the module's top-level import graph.
+    """
+    from examples.patterns.extended_rules import shared_status_label
+
+    return shared_status_label(status)
 ```
 
 ---
@@ -132,4 +136,4 @@ def shared_status_label(status: str) -> str:
 
 ## 权威来源
 
-- [Python Standard Library — import system](https://docs.python.org/3/reference/import.html)（`python-stdlib-docs`，核验日期：`2026-12-27`）
+- [Python Language Reference — The import system](https://docs.python.org/3/reference/import.html)（`python-language-reference`，核验日期：`2026-12-27`）

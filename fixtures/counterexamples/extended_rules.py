@@ -11,6 +11,7 @@ import time
 from collections.abc import Awaitable, Generator, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 
 def find_user_name_unsafe(conn: sqlite3.Connection, user_id: str) -> str | None:
@@ -68,9 +69,25 @@ def clamp_page_size_unsafe(size: int) -> int:
     return min(size, 100)
 
 
-def is_expired_unsafe(deadline: float) -> bool:
-    """Counterexample for PY-TST-004: reads the real clock directly."""
-    return time.time() > deadline
+class CheckoutMockingInternalUnsafe:
+    """Counterexample for PY-TST-004: the test mocks its own collaborator.
+
+    ``discount_cents`` is part of the logic under test, not an external
+    boundary. Mocking it makes the "test" assert whatever the mock was
+    told to return, so a broken real discount still passes.
+    """
+
+    def discount_cents(self, total_cents: int) -> int:
+        return total_cents // 10
+
+    def total_cents(self, subtotal_cents: int) -> int:
+        return subtotal_cents - self.discount_cents(subtotal_cents)
+
+    def total_as_mocked_in_test(self) -> int:
+        with patch.object(self, "discount_cents", return_value=999) as mocked:
+            result = self.total_cents(1000)
+            mocked.assert_called_once_with(1000)
+            return result
 
 
 def paginate_unsafe(items: list[int], *, limit: int) -> list[int]:
@@ -142,14 +159,18 @@ def checkout_flag_unsafe(*, not_disabled: bool, items: int) -> bool:
     return not_disabled and items > 0
 
 
-def status_label_with_local_import_unsafe(status: str) -> str:
-    """Counterexample for PY-MOD-003: local import hides a cycle."""
-    # The import lives inside the function only to dodge a circular import
-    # between this module and the label table module; the cycle is still
-    # there, just harder to see and paid for on every call.
-    from json import dumps
+def status_label_local_import_unsafe(status: str) -> str:
+    """Counterexample for PY-MOD-003: local import hides a cycle.
 
-    return dumps({"status": status}, ensure_ascii=False)
+    Same result as the compliant shared helper; the only difference is
+    where the import sits. Re-importing an already-loaded module is just
+    a sys.modules lookup, not a re-execution, so the real cost here is
+    structural: the dependency (and any cycle behind it) stays hidden
+    from the module's top-level import graph.
+    """
+    from examples.patterns.extended_rules import shared_status_label
+
+    return shared_status_label(status)
 
 
 class MoneyKeyUnsafe:
@@ -183,11 +204,27 @@ def discount_with_clock_unsafe(total_cents: int) -> int:
     return total_cents * 9 // 10 if hour < 12 else total_cents
 
 
-class BasePricerUnsafe:
-    """Counterexample for PY-CLS-003: inherit just to reuse one method."""
+class DeepPricerHierarchyUnsafe:
+    """Counterexample for PY-CLS-003: three layers to reuse one method.
 
-    def price_cents(self, sku: str) -> int:
-        return len(sku) * 100
+    The VIP pricer only wants pricing, but inheriting the chain drags in
+    report export and audit hooks it must stub out or inherit broken.
+    """
+
+    class ReportExporter:
+        def export_pdf(self) -> bytes:
+            raise NotImplementedError
+
+    class BasePricer(ReportExporter):
+        def price_cents(self, sku: str) -> int:
+            return len(sku) * 100
+
+        def audit_log(self) -> str:
+            raise NotImplementedError
+
+    class VipPricer(BasePricer):
+        def price_cents(self, sku: str) -> int:
+            return len(sku) * 90
 
 
 def status_label_unsafe(status: str) -> str:
@@ -213,9 +250,13 @@ def write_text_direct_unsafe(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def to_local_date_unsafe(moment_utc: datetime) -> str:
-    """Counterexample for PY-TIM-002: fixed offset pretends to be a zone."""
-    return (moment_utc + timedelta(hours=8)).date().isoformat()
+def to_new_york_date_fixed_offset_unsafe(moment_utc: datetime) -> str:
+    """Counterexample for PY-TIM-002: fixed -5 pretends to be New York.
+
+    -5 is only EST (winter). In summer New York is EDT (-4), so dates
+    near midnight come out a day early.
+    """
+    return (moment_utc + timedelta(hours=-5)).date().isoformat()
 
 
 def make_unbounded_queue_unsafe() -> queue.Queue[int]:

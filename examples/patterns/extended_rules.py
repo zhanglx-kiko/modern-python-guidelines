@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
+import math
 import os
 import queue
 import random
@@ -35,11 +37,43 @@ def build_echo_argv(message: str) -> list[str]:
 
 
 def parse_settings_json(raw: bytes) -> dict[str, object]:
-    """Parse external settings as pure data, then validate. Ref: PY-SEC-004."""
-    data: object = json.loads(raw)
+    """Parse external settings as strict JSON pure data. Ref: PY-SEC-004.
+
+    Rejects the non-standard constants NaN/Infinity/-Infinity, duplicate
+    object keys at any depth, and floats that overflow to infinity. The
+    result is only guaranteed to be plain JSON data; checking each field
+    against the settings contract is still the caller's job.
+    """
+
+    def reject_constant(name: str) -> object:
+        raise ValueError(f"non-standard JSON constant: {name}")
+
+    def finite_float(text: str) -> float:
+        value = float(text)
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite JSON number: {text}")
+        return value
+
+    def no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        obj: dict[str, object] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"duplicate JSON key: {key!r}")
+            obj[key] = value
+        return obj
+
+    data: object = json.loads(
+        raw,
+        parse_constant=reject_constant,
+        parse_float=finite_float,
+        object_pairs_hook=no_duplicate_keys,
+    )
     if not isinstance(data, dict):
         raise ValueError("settings must be a JSON object")
-    return {str(k): v for k, v in data.items()}
+    for value in data.values():
+        if not isinstance(value, (str, int, float, bool, list, dict, type(None))):
+            raise ValueError("settings values must be plain JSON data")
+    return data
 
 
 def resolve_under_root(root: Path, user_path: str) -> Path:
@@ -53,6 +87,10 @@ def resolve_under_root(root: Path, user_path: str) -> Path:
 
 def hash_password(password: str, salt: bytes) -> bytes:
     """Hash a password with PBKDF2-HMAC-SHA256. Ref: PY-SEC-006."""
+    if not password:
+        raise ValueError("password must not be empty")
+    if not salt:
+        raise ValueError("salt must not be empty; generate one per password")
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
 
 
@@ -64,7 +102,7 @@ def hash_password_new_salt(password: str) -> tuple[bytes, bytes]:
 
 def verify_password(password: str, salt: bytes, expected: bytes) -> bool:
     """Constant-time digest comparison. Ref: PY-SEC-006."""
-    return secrets.compare_digest(hash_password(password, salt), expected)
+    return hmac.compare_digest(hash_password(password, salt), expected)
 
 
 def new_token() -> str:
@@ -102,8 +140,15 @@ def fresh_cart() -> list[str]:
 
 
 def clamp_page_size(size: int) -> int:
-    """Clamp page size into [1, 100]. Ref: PY-TST-003 boundary example."""
-    return max(1, min(size, 100))
+    """Cap page size at 100; reject non-positive or non-int. Ref: PY-TST-003.
+
+    Only the upper bound is clamped (a server-side cap). Zero, negatives,
+    bools, floats and NaN are caller bugs and raise instead of being
+    quietly rewritten to a plausible-looking value.
+    """
+    if type(size) is not int or size <= 0:
+        raise ValueError("page size must be a positive int")
+    return min(size, 100)
 
 
 class FakeClock:
@@ -119,11 +164,22 @@ class FakeClock:
         self._now += seconds
 
 
+def is_expired(clock: FakeClock, deadline: float) -> bool:
+    """Real expiry logic under test; only the clock is faked. Ref: PY-TST-004."""
+    return clock.now() >= deadline
+
+
 def paginate(
     items: list[tuple[str, int]], *, cursor: tuple[str, int] | None, limit: int
 ) -> tuple[list[tuple[str, int]], tuple[str, int] | None]:
-    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002."""
-    capped = max(1, min(limit, 100))
+    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002.
+
+    A limit above the cap is truncated to the cap; a non-positive or
+    non-int limit is a caller bug and raises rather than being clamped.
+    """
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("limit must be a positive int")
+    capped = min(limit, 100)
     ordered = sorted(items)
     rest = [row for row in ordered if cursor is None or row > cursor]
     page = rest[:capped]
@@ -164,8 +220,15 @@ def migration_plan() -> list[str]:
 
 
 def ttl_with_jitter(base_seconds: int, rand: random.Random) -> float:
-    """TTL with +/-20% jitter to avoid synchronized expiry. Ref: PY-DBT-005."""
-    return base_seconds * rand.uniform(0.8, 1.2)
+    """TTL jittered downward by up to 20%. Ref: PY-DBT-005.
+
+    Jitter only shortens the TTL, so a key never lives past the freshness
+    bound that ``base_seconds`` promises, while keys written together
+    still expire at spread-out times.
+    """
+    if type(base_seconds) is not int or base_seconds <= 0:
+        raise ValueError("base_seconds must be a positive int")
+    return base_seconds * rand.uniform(0.8, 1.0)
 
 
 def cli_exit_code(*, usage_error: bool, failures: int) -> int:
@@ -185,6 +248,8 @@ def parse_positive_int(raw: str) -> int:
 
 def time_call(fn: Callable[[], int], *, repeat: int = 3) -> tuple[int, float]:
     """Run fn and return (result, best seconds). Ref: PY-PER-001."""
+    if type(repeat) is not int or repeat < 1:
+        raise ValueError("repeat must be a positive int")
     best = float("inf")
     result = 0
     for _ in range(repeat):
@@ -247,6 +312,17 @@ def total_with_pricer(pricer: Pricer, skus: list[str]) -> int:
     return sum(pricer.price_cents(sku) for sku in skus)
 
 
+class DiscountedPricer:
+    """Composition: wrap any Pricer instead of subclassing one. Ref: PY-CLS-003."""
+
+    def __init__(self, inner: Pricer, *, percent_off: int) -> None:
+        self._inner = inner
+        self._percent_off = percent_off
+
+    def price_cents(self, sku: str) -> int:
+        return self._inner.price_cents(sku) * (100 - self._percent_off) // 100
+
+
 OrderStatus = Literal["open", "paid", "shipped"]
 
 
@@ -256,18 +332,28 @@ def status_label(status: OrderStatus) -> str:
 
 
 def validate_rows(rows: list[dict[str, object]], *, max_errors: int = 50) -> list[str]:
-    """Collect row errors with locations, capped. Ref: PY-VAL-002."""
+    """Collect row errors with locations, capped. Ref: PY-VAL-002.
+
+    Every row is checked so the truncation note can report the real
+    total; exactly hitting ``max_errors`` is not truncation.
+    """
+    if type(max_errors) is not int or max_errors < 1:
+        raise ValueError("max_errors must be a positive int")
     errors: list[str] = []
+    total = 0
     for i, row in enumerate(rows, start=1):
         sku = row.get("sku")
-        if not isinstance(sku, str) or not sku:
-            errors.append(f"row {i}: sku must be non-empty str")
+        if not isinstance(sku, str) or not sku.strip():
+            total += 1
+            if len(errors) < max_errors:
+                errors.append(f"row {i}: sku must be non-blank str")
         qty = row.get("qty")
         if type(qty) is not int or qty <= 0:
-            errors.append(f"row {i}: qty must be positive int")
-        if len(errors) >= max_errors:
-            errors.append(f"stopped after {max_errors} errors")
-            break
+            total += 1
+            if len(errors) < max_errors:
+                errors.append(f"row {i}: qty must be positive int")
+    if total > max_errors:
+        errors.append(f"stopped: showing {max_errors} of {total} errors")
     return errors
 
 
@@ -286,11 +372,20 @@ class TransientError(DomainError):
 
 
 def write_text_atomic(path: Path, content: str) -> None:
-    """Write via temp file + os.replace. Ref: PY-FIO-002."""
+    """Write via temp file + os.replace. Ref: PY-FIO-002.
+
+    Line endings are normalized to LF (same contract as PY-FIO-001).
+    When replacing an existing file its permission bits are carried
+    over, since mkstemp creates the temp file as 0600; ownership,
+    ACLs and xattrs are not preserved by an atomic replace.
+    """
+    normalized = content.replace("\r\n", "\n").replace("\r", "\n")
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(content)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(normalized)
+        if path.exists():
+            os.chmod(tmp_name, path.stat().st_mode & 0o7777)
         os.replace(tmp_name, path)
     except BaseException:
         Path(tmp_name).unlink(missing_ok=True)
@@ -299,7 +394,7 @@ def write_text_atomic(path: Path, content: str) -> None:
 
 def to_shanghai_date(moment_utc: datetime) -> str:
     """Convert at the display boundary with zoneinfo. Ref: PY-TIM-002."""
-    if moment_utc.tzinfo is None:
+    if moment_utc.tzinfo is None or moment_utc.utcoffset() is None:
         raise ValueError("moment_utc must be timezone-aware")
     local = moment_utc.astimezone(ZoneInfo("Asia/Shanghai"))
     return local.date().isoformat()
@@ -312,17 +407,38 @@ def make_bounded_queue(maxsize: int = 100) -> queue.Queue[int]:
     return queue.Queue(maxsize=maxsize)
 
 
+class DeadlineExceededError(TimeoutError):
+    """Our own deadline expired (not an inner TimeoutError). Ref: PY-ASY-003."""
+
+
 async def fetch_with_deadline(coro: Awaitable[int], seconds: float) -> int:
-    """Await with a deadline; cancellation still propagates. Ref: PY-ASY-003."""
-    async with asyncio.timeout(seconds):
-        return await coro
+    """Await with a deadline; cancellation still propagates. Ref: PY-ASY-003.
+
+    A bare ``TimeoutError`` does not prove our deadline fired: the awaited
+    code may raise one itself. ``timeout.expired()`` tells the two apart,
+    so only an actually-expired deadline becomes DeadlineExceededError;
+    an inner TimeoutError and external CancelledError pass through as-is.
+    """
+    if isinstance(seconds, bool) or not math.isfinite(seconds) or seconds < 0:
+        close = getattr(coro, "close", None)
+        if callable(close):
+            close()
+        raise ValueError("seconds must be a finite, non-negative number")
+    timeout = asyncio.timeout(seconds)
+    try:
+        async with timeout:
+            return await coro
+    except TimeoutError as exc:
+        if timeout.expired():
+            raise DeadlineExceededError(f"deadline of {seconds}s exceeded") from exc
+        raise
 
 
 class ClientPoolConfig:
     """Explicit pool limits for a shared HTTP client. Ref: PY-NET-002."""
 
     def __init__(self, max_connections: int = 50) -> None:
-        if max_connections <= 0:
+        if type(max_connections) is not int or max_connections <= 0:
             raise ValueError("max_connections must be a positive explicit bound")
         self.max_connections = max_connections
 
@@ -344,12 +460,35 @@ class PromptVersion:
 
 
 def diff_scope_ok(changed: list[str], allowed_prefixes: tuple[str, ...]) -> bool:
-    """Check every changed file is in scope. Ref: PY-AGT-002."""
-    roots = tuple(a.rstrip("/") + "/" for a in allowed_prefixes)
-    return all(
-        any(
-            p == a.rstrip("/") or p.startswith(r)
-            for a, r in zip(allowed_prefixes, roots, strict=True)
-        )
-        for p in changed
-    )
+    """Check every changed file is in scope. Ref: PY-AGT-002.
+
+    Paths are normalized segment by segment first: ``src/../secret.py``
+    must not sneak through on its ``src/`` prefix, and absolute paths
+    or any ``..`` segment are rejected outright.
+    """
+
+    def normalize(raw: str) -> str | None:
+        parts = []
+        for segment in raw.replace("\\", "/").split("/"):
+            if segment in ("", "."):
+                continue
+            if segment == "..":
+                return None
+            parts.append(segment)
+        if raw.startswith(("/", "\\")) or (len(raw) > 1 and raw[1] == ":"):
+            return None
+        return "/".join(parts)
+
+    roots: list[str] = []
+    for prefix in allowed_prefixes:
+        root = normalize(prefix)
+        if not root:
+            return False
+        roots.append(root)
+    for raw in changed:
+        path = normalize(raw)
+        if not path:
+            return False
+        if not any(path == root or path.startswith(root + "/") for root in roots):
+            return False
+    return True

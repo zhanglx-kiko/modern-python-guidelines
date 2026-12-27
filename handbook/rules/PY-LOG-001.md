@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "logging 文档的模板加参数与 extra 机制：字段分离是日志系统能聚合的前提。"
 [agent]
 priority = 2
-trigger_terms = ["PY-LOG-001", "日志应带结构化上下文与关联 ID，消息模板与参数分离", "第10章 日志、上下文与资源生命周期", "结构化日志", "日志上下文", "关联 ID", "logging extra", "日志没上下文", "日志查不到是哪次请求", "request_id 日志", "trace_id 日志", "structured logging", "logger.bind", "日志拼字符串"]
+trigger_terms = ["第10章 日志、上下文与资源生命周期", "PY-LOG-001", "日志应带结构化上下文与关联 ID，消息模板与参数分离", "结构化日志", "日志上下文", "关联 ID", "logging extra", "日志没上下文", "日志查不到是哪次请求", "request_id 日志", "trace_id 日志", "structured logging", "logger.bind", "日志拼字符串"]
 preflight_zh = ["先看项目现有的字段词表：订单号叫 order_id 还是 oid、耗时单位是 ms 还是 s，别新造一套叫法。", "关联 ID 从哪来、怎么进每条日志先定好：LoggerAdapter、extra 还是 contextvars 加 Filter，别靠手写前缀。"]
 required_evidence_zh = ["测试中实际抓一条日志记录，能看到模板消息和结构化字段分开，关联 ID 在跨函数调用后还在。", "同一事件在日志平台能按字段过滤计数，而不是靠全文匹配拼出来的句子。"]
 stop_conditions_zh = ["日志平台的字段规范还没定、或者关联 ID 的来源（网关头还是自生成）没谈拢时停下，先定词表再改代码。"]

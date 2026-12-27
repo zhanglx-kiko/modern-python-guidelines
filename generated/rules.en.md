@@ -17,7 +17,7 @@
 | [PY-ARC-001](../handbook/rules/PY-ARC-001.md) | Recommended | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Keep domain logic free of `print()`, `sys.exit()`, `argparse`, or Web framework types; return typed structured data and inject external dependencies via `Protocol` so the same core runs cleanly under CLI, HTTP, and unit tests. |
 | [PY-ASY-001](../handbook/rules/PY-ASY-001.md) | Mandatory | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Release acquired resources in `finally` or `async with` when an async task is cancelled, and always re-raise `asyncio.CancelledError` instead of swallowing it so task state, `asyncio.timeout`, and `TaskGroup` structured concurrency stay consistent. |
 | [PY-ASY-002](../handbook/rules/PY-ASY-002.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Recognize that `asyncio.Semaphore` alone only caps critical-section concurrency without limiting pre-created task count; pair fixed workers inside `asyncio.TaskGroup` with a bounded `asyncio.Queue` for backpressure. Abort and drain the batch on cancellation or failure. Retaining all results costs O(N). |
-| [PY-ASY-003](../handbook/rules/PY-ASY-003.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently. |
+| [PY-ASY-003](../handbook/rules/PY-ASY-003.md) | Recommended | Ch. 14 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate. |
 | [PY-CLI-001](../handbook/rules/PY-CLI-001.md) | Recommended | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Machine-readable output to stdout, diagnostics to stderr; 0 success, non-zero classes for usage vs runtime failure. |
 | [PY-CLI-002](../handbook/rules/PY-CLI-002.md) | Reference | Ch. 17 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Use argparse types/choices and early validation; error messages show the offending value class and how to fix. |
 | [PY-CLS-001](../handbook/rules/PY-CLS-001.md) | Mandatory | Ch. 6 | `Python 3.11–3.15` | `manual` | Required | None (behavioral tests + review) | Initialize per-instance mutable containers inside `__init__` or via `dataclasses.field(default_factory=...)`, or use immutable tuples in frozen value objects; never place per-instance mutable lists/dicts on the class body. |
@@ -134,7 +134,7 @@
 - Tools can measure diff size, but which hunks are task-essential versus drive-by refactoring needs checking against the task.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`diff_scope_ok`) — diff_scope_ok checks every changed file against allowed prefixes and even rejects same-prefix impostors like src_evil.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`diff_scope_ok`) — diff_scope_ok normalizes paths before checking scope, rejecting same-prefix impostors like src_evil and traversals like src/../secret.py.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`diff_scope_ok_unsafe`) — diff_scope_ok_unsafe accepts any scope, so drive-by changes flood the diff beyond what reviewers can check.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_agt_002_diff_scope`)
 
@@ -243,7 +243,7 @@
 - **Automation Coverage**: `manual` (human review required: `True`)
 - **Source review date**: `2026-12-27`
 
-**Summary**: Wrap awaits with asyncio.timeout; TimeoutError means deadline, CancelledError means caller cancelled—handle differently.
+**Summary**: Wrap awaits with asyncio.timeout; use timeout.expired() or a dedicated exception to tell your own deadline from an inner TimeoutError, and let external cancellation propagate.
 
 **Tool Mappings**:
 - None configured as a complete automated gate; enforced via runtime validation code, automated boundary tests, and code review.
@@ -252,7 +252,7 @@
 - Tools cannot tell whether a caught CancelledError is your own timeout or external cancellation, nor how budgets nest.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_with_deadline`) — fetch_with_deadline wraps the wait in asyncio.timeout; expiry raises TimeoutError while external cancellation propagates untouched.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`fetch_with_deadline`) — fetch_with_deadline wraps the wait in asyncio.timeout; its own expiry raises DeadlineExceededError while inner TimeoutError and external cancellation propagate untouched.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`fetch_no_deadline_unsafe`) — fetch_no_deadline_unsafe waits forever on a stuck peer, hanging shutdown along with it.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_asy_003_timeout_distinguished`)
 
@@ -337,7 +337,7 @@
 - Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_cls_001_isolated_default_factory_and_frozen_tuple_vs_shared_class_attr`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python 3.15 Tutorial — Class and Instance Variables](https://docs.python.org/3.15/tutorial/classes.html#class-and-instance-variables) (`python-language-reference`, verified `2026-12-16`)
+- [Python 3.15 Tutorial — Class and Instance Variables](https://docs.python.org/3.15/tutorial/classes.html#class-and-instance-variables) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Python 3.15 Standard Library — dataclasses (`default_factory` & Mutable Default Values)](https://docs.python.org/3.15/library/dataclasses.html#mutable-default-values) (`python-stdlib-docs`, verified `2026-12-16`)
 
 ### PY-CLS-002 — Choose `dataclass`, `NamedTuple`, `TypedDict`, or `Protocol` by Data Role and Decoupling Needs
@@ -388,7 +388,8 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`total_with_pricer`) — total_with_pricer depends only on the Pricer Protocol shape; anything with price_cents injects cleanly, fakes included.
-- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`BasePricerUnsafe`) — BasePricerUnsafe is a base class created to reuse one method; inheriting it binds in all its details.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`DiscountedPricer`) — DiscountedPricer wraps any Pricer by composition to apply a discount, inheriting nothing.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`DeepPricerHierarchyUnsafe`) — DeepPricerHierarchyUnsafe stacks three inheritance layers to reuse pricing, forcing unrelated export/audit methods on the subclass.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_cls_003_protocol_composition`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -614,7 +615,7 @@
 - Tools cannot see stampede pressure on hot keys or whether the invalidation policy matches freshness requirements.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ttl_with_jitter`) — ttl_with_jitter spreads TTL by ±20% so keys written together do not expire in the same second.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`ttl_with_jitter`) — ttl_with_jitter jitters TTL downward by up to 20% so keys written together spread out without ever outliving the freshness bound.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`ttl_fixed_unsafe`) — ttl_fixed_unsafe gives every key the same fixed TTL, so a warmed batch expires at once and stampedes the database.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_dbt_005_ttl_jitter_spreads_expiry`)
 
@@ -758,6 +759,7 @@
 
 **Not Covered by Static Tools**:
 - Tools cannot tell how bad losing this file is or whether fsync-level durability is required.
+- Atomic replace swaps the inode: the example preserves permission bits only, not owner, ACLs, xattrs, or hard links.
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`write_text_atomic`) — write_text_atomic writes a same-directory temp file then os.replace, so readers see old or new, never half; failures clean up.
@@ -833,7 +835,7 @@
 - Test: [`tests/test_rule_py_fun_002.py`](../tests/test_rule_py_fun_002.py) (`test_compliant_partial_alternative_and_empty_input`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result) (`python-stdlib-docs`, verified `2026-12-16`)
+- [Python 3.15 FAQ — Why do lambdas defined in a loop with different values all return the same result?](https://docs.python.org/3.15/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result) (`python-language-reference`, verified `2026-12-16`)
 - [Python 3.15 Standard Library — functools.partial](https://docs.python.org/3.15/library/functools.html#functools.partial) (`python-stdlib-docs`, verified `2026-12-16`)
 - [Ruff Rule B023 — function-uses-loop-variable](https://docs.astral.sh/ruff/rules/function-uses-loop-variable/) (`tool-docs`, verified `2026-12-26`)
 - [Lingxiao Edition Engineering Decision — Prefer Factory Functions or partial Over Default-Arg Signature Leaks](../examples/patterns/core_patterns.py) (`lingxiao-decision`, verified `2026-12-16`)
@@ -1005,7 +1007,7 @@
 
 ### PY-LOG-002 — Log Exceptions with Tracebacks and Redaction; Never Log Secrets or Personal Data
 
-- **Chinese Source**: [PY-LOG-002 (异常日志应保留堆栈且脱敏，禁止把秘密与个人数据写进日志)](../handbook/rules/PY-LOG-002.md)
+- **Chinese Source**: [PY-LOG-002 (异常日志必须保留堆栈并脱敏，禁止把秘密与个人数据写进日志)](../handbook/rules/PY-LOG-002.md)
 - **Constraint Level**: Mandatory (`【强制】`)
 - **Chapter**: Chapter 10 · Logging, Context, and Resource Lifecycles
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
@@ -1162,11 +1164,11 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`shared_status_label`) — shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other.
-- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_with_local_import_unsafe`) — status_label_with_local_import_unsafe hides the import inside the function; the cycle remains and every call pays import cost.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`status_label_local_import_unsafe`) — status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_mod_003_shared_helper`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Standard Library — import system](https://docs.python.org/3/reference/import.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Language Reference — The import system](https://docs.python.org/3/reference/import.html) (`python-language-reference`, verified `2026-12-27`)
 
 ### PY-NAM-001 — Include Explicit Units and Use Keyword-Only Arguments for Multi-Option Public APIs
 
@@ -1365,6 +1367,7 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`resolve_optional_limit`) — Uses explicit `if limit is None:` so a valid `0` limit is preserved.
+- Compliant: [`examples/patterns/api_and_modules.py`](../examples/patterns/api_and_modules.py) (`resolve_patch_value`) — resolve_patch_value uses a private sentinel to distinguish an omitted PATCH field from explicit null: omitted keeps, null clears.
 - Violation / Counterexample: [`fixtures/violations/none_comparison.py`](../fixtures/violations/none_comparison.py) (`is_missing_sku_violation`) — Uses `sku == None`, caught statically by Ruff `E711`.
 - Violation / Counterexample: [`fixtures/counterexamples/stage3_patterns.py`](../fixtures/counterexamples/stage3_patterns.py) (`resolve_limit_truthy_bug`) — Bypasses Ruff `E711` via `limit or default_limit`, silently replacing explicit `0` with `default_limit`.
 - Test: [`tests/test_stage3_foundations.py`](../tests/test_stage3_foundations.py) (`test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes`)
@@ -1480,7 +1483,8 @@
 **Authoritative Sources & Engineering Decisions**:
 - [PyPA — Dependency specifiers](https://packaging.python.org/en/latest/specifications/dependency-specifiers/) (`tool-docs`, verified `2026-12-17`)
 - [Python Packaging User Guide — Writing `pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (`tool-docs`, verified `2026-12-16`)
-- [PEP 639 — Improving License Clarity with Better Package Metadata & PEP 735 — Dependency Groups](https://peps.python.org/pep-0639/) (`pep`, verified `2026-12-16`)
+- [PEP 639 — Improving License Clarity with Better Package Metadata](https://peps.python.org/pep-0639/) (`pep`, verified `2026-12-16`)
+- [PEP 735 — Dependency Groups in pyproject.toml](https://peps.python.org/pep-0735/) (`pep`, verified `2026-12-27`)
 - [uv Documentation — Locking and Syncing](https://docs.astral.sh/uv/concepts/projects/sync/) (`tool-docs`, verified `2026-12-16`)
 
 ### PY-PKG-002 — Minimize Dependencies: Prefer the Standard Library; Optional Features Get Optional Dependencies
@@ -1635,7 +1639,7 @@
 - Tools can grep for pickle.loads but cannot judge whether the bytes are trusted or signature checks truly run before parsing.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_settings_json`) — parse_settings_json parses with json.loads and checks the result is a dict; external data stays data and cannot run code.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`parse_settings_json`) — parse_settings_json parses strict JSON, rejecting NaN/Infinity, duplicate keys and overflow floats; external data stays data and cannot run code.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`parse_settings_pickle_unsafe`) — parse_settings_pickle_unsafe feeds external bytes to pickle.loads, where a crafted __reduce__ runs code during parsing.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_004_json_parsing_rejects_code_payload`)
 
@@ -1670,7 +1674,7 @@
 
 ### PY-SEC-006 — Hash Passwords with Dedicated KDFs, Generate Tokens with secrets, Compare in Constant Time
 
-- **Chinese Source**: [PY-SEC-006 (口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较)](../handbook/rules/PY-SEC-006.md)
+- **Chinese Source**: [PY-SEC-006 (口令与令牌必须使用专用哈希与密码学随机源，比较秘密必须用恒定时间比较)](../handbook/rules/PY-SEC-006.md)
 - **Constraint Level**: Mandatory (`【强制】`)
 - **Chapter**: Chapter 20 · Secure Coding and Configuration Management
 - **Python Scope**: `Python 3.11–3.15` (min `3.11`, target max `3.15`)
@@ -1688,11 +1692,15 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`hash_password`) — hash_password stores passwords via salted pbkdf2_hmac at 600k rounds, verify_password compares with compare_digest, tokens come from secrets.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`hash_password_new_salt`) — hash_password_new_salt generates a per-password salt with secrets.token_bytes(16); store salt and digest together.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`verify_password`) — verify_password compares digests in constant time via hmac.compare_digest and rejects empty password or salt.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`hash_password_fast_unsafe`) — hash_password_fast_unsafe stores passwords as unsalted SHA-256 — fast and precomputable, so a leaked DB cracks easily.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_sec_006_password_hash_and_token`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [Python Standard Library — hashlib / secrets](https://docs.python.org/3/library/hashlib.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Standard Library — hashlib](https://docs.python.org/3/library/hashlib.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Standard Library — secrets](https://docs.python.org/3/library/secrets.html) (`python-stdlib-docs`, verified `2026-12-27`)
+- [Python Standard Library — hmac.compare_digest](https://docs.python.org/3/library/hmac.html) (`python-stdlib-docs`, verified `2026-12-27`)
 
 ### PY-TIM-001 — Use Timezone-Aware UTC `datetime` for Persisted/Cross-System Timestamps and Monotonic Clocks for Timeouts
 
@@ -1745,7 +1753,7 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`to_shanghai_date`) — to_shanghai_date converts at the display boundary with ZoneInfo(Asia/Shanghai) and rejects naive datetimes instead of guessing.
-- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`to_local_date_unsafe`) — to_local_date_unsafe adds a fixed 8 hours pretending to be a zone — fine until DST or overseas users show up.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`to_new_york_date_fixed_offset_unsafe`) — to_new_york_date_fixed_offset_unsafe uses a fixed -5 for New York — right in winter, a day off near midnight once DST (EDT, -4) kicks in.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tim_002_zoneinfo_boundary`)
 
 **Authoritative Sources & Engineering Decisions**:
@@ -1825,7 +1833,7 @@
 - Coverage numbers cannot tell whether the chosen boundaries are the right ones or expected values were copied from the code under test.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`clamp_page_size`) — clamp_page_size clamps page size into [1, 100], giving the parameter table ready-made lower, upper, and middle cases.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`clamp_page_size`) — clamp_page_size caps page size at 100 and rejects zero, negatives, bool, float and NaN, giving the parameter table ready-made boundary cases.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`clamp_page_size_unsafe`) — clamp_page_size_unsafe caps only the top end, so 0 and negatives slip through while happy-path tests stay green.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_003_boundary_table`)
 
@@ -1852,11 +1860,12 @@
 
 **Executable Examples & Tests**:
 - Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`FakeClock`) — FakeClock is a hand-written clock fake you advance manually, while the expiry logic under test stays real.
-- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`is_expired_unsafe`) — is_expired_unsafe reads the real clock directly, so boundary tests must wait or fudge system time — slow and flaky.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`is_expired`) — is_expired is the real expiry logic under test with FakeClock injected, so both sides of the deadline are deterministic.
+- Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`CheckoutMockingInternalUnsafe`) — CheckoutMockingInternalUnsafe mocks its own discount logic in the test, so assertions only echo the mock and real breakage stays invisible.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_tst_004_fake_clock_boundary`)
 
 **Authoritative Sources & Engineering Decisions**:
-- [pytest documentation — monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html) (`tool-docs`, verified `2026-12-27`)
+- [凌霄版工程约定](../examples/patterns/extended_rules.py) (`lingxiao-decision`, verified `2026-12-27`)
 
 ### PY-TYP-001 — Calls with Statically Known Types Must Satisfy Declared Parameter Contracts
 
@@ -2009,7 +2018,7 @@
 - Tools cannot tell whether errors depend on each other or where to cap aggregation; streaming vs in-memory depends on volume.
 
 **Executable Examples & Tests**:
-- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validate_rows`) — validate_rows collects every row's sku and qty problems with row numbers, capping the list with a note when it grows too long.
+- Compliant: [`examples/patterns/extended_rules.py`](../examples/patterns/extended_rules.py) (`validate_rows`) — validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation.
 - Violation / Counterexample: [`fixtures/counterexamples/extended_rules.py`](../fixtures/counterexamples/extended_rules.py) (`validate_rows_unsafe`) — validate_rows_unsafe returns at the first bad row, forcing users into fix-one-reimport-one cycles.
 - Test: [`tests/test_extended_rules.py`](../tests/test_extended_rules.py) (`test_py_val_002_aggregate_errors`)
 

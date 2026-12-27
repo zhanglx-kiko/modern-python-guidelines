@@ -1,6 +1,12 @@
 # 第20章 安全编码及配置管理
 
-> **本章关联正式规则**：[PY-SEC-001 配置加载与拒绝信息不得回显敏感原值且必须阻断底层异常链泄漏配置明文](../rules/PY-SEC-001.md)（【强制】，已配套虚构敏感标记正反例与脱敏回归测试；所有示例均使用虚构占位符，不接入真实凭据或外部系统）。
+> **本章关联正式规则**：
+> - [PY-SEC-001 启动期配置必须强类型快速失败校验，且错误消息、日志与默认异常展示边界不得泄露敏感配置原值](../rules/PY-SEC-001.md)（【强制】）
+> - [PY-SEC-002 SQL 必须使用参数化查询，禁止把外部输入拼进 SQL 文本](../rules/PY-SEC-002.md)（【强制】）
+> - [PY-SEC-003 子进程必须以参数列表调用并禁用 shell，外部输入不得拼进命令字符串](../rules/PY-SEC-003.md)（【强制】）
+> - [PY-SEC-004 禁止反序列化不可信数据：pickle 与不安全 YAML 加载不得处理外部输入](../rules/PY-SEC-004.md)（【强制】）
+> - [PY-SEC-005 外部路径必须规范化后校验仍在允许根目录内，防路径穿越](../rules/PY-SEC-005.md)（【强制】）
+> - [PY-SEC-006 口令与令牌应使用专用哈希与密码学随机源，比较秘密用恒定时间比较](../rules/PY-SEC-006.md)（【强制】）
 
 ## 1. 本章解决什么工程问题
 
@@ -32,20 +38,20 @@
 
 **配置校验铁律**：
 - 在应用**启动入口**将所有配置一次性解析并校验为强类型不可变 `AppConfig`（`dataclass(frozen=True, slots=True)`）；
-- 必需配置缺失、类型非法或值越界时**立即快速失败（Fail-Fast）并明确报出缺失的配置项名称**，严禁静默回退到硬编码默认秘密或允许带病运行；
+- 必需配置缺失、类型非法或值越界时**立即快速失败（Fail-Fast）并明确报出缺失的配置项名称**，不要静默回退到硬编码默认秘密或允许带病运行；
 - 提供提交入库的 `.env.example` / 配置模板时，仅使用明显占位符（如 `APP_API_KEY=<replace-with-runtime-secret>`），把真实本地 `.env` 加入 `.gitignore`。
 
 ### 3.2 敏感信息保护、日志与错误脱敏
 
-1. **严禁硬编码真实凭据与生产连接信息**：源码、测试、示例与文档只允许使用明确虚构占位符（如 `https://api.example.invalid`、`TEST_PLACEHOLDER_TOKEN`）。
+1. **不要硬编码真实凭据与生产连接信息**：源码、测试、示例与文档只允许使用明确虚构占位符（如 `https://api.example.invalid`、`TEST_PLACEHOLDER_TOKEN`）。
 2. **日志与拒绝信息脱敏（关联 [PY-SEC-001](../rules/PY-SEC-001.md)）**：
-   - 打印配置加载或参数拒绝错误时，**只输出配置键名/可信选项名称与安全拒绝原因，绝不回显原始环境变量值、令牌片段、完整宿主机路径或任意不可信选项值**（本仓库 `tools/_common.py`、`tools/_pytest_audit_plugin.py` 与 `examples/patterns/security_and_web.py` 均配有虚构敏感标记负向回归测试）；
+   - 打印配置加载或参数拒绝错误时，**只输出配置键名/可信选项名称与安全拒绝原因，不要回显原始环境变量值、令牌片段、完整宿主机路径或任意不可信选项值**（本仓库 `tools/_common.py`、`tools/_pytest_audit_plugin.py` 与 `examples/patterns/security_and_web.py` 均配有虚构敏感标记负向回归测试）；
    - **区分四个边界**：内部排障（仅受控访问）、对外/公共响应（只暴露错误码与安全文案）、日志展示（脱敏结构化字段）与异常对象内存留存；
    - **`from None` 的准确边界**：解析配置值失败（如 `float(raw_timeout)` 抛出 `ValueError("could not convert string to float: '<raw>'")`）时，如果写成 `raise ConfigValidationError(...) from exc`，虽然外层 `str(err)` 不含原值，但**标准格式化异常链（`traceback.format_exception` / `logger.exception`）依然会完整打印出原始配置值！** 必须使用 `from None` 抑制默认上下文展示；同时必须明白 **`from None` 只设置 `__suppress_context__ = True`，并不会清除异常对象上的 `__context__` 属性**，因此服务端也不应将未过滤的 `err.__context__` 序列化给日志或外部响应；
    - **`field(repr=False)` 的准确边界**：在含敏感字段的 `dataclass` 上标注 `api_token: str = field(repr=False)` 仅控制自动生成的 `__repr__` 表示，**不会**阻止直接属性读取、`dataclasses.asdict(cfg)` 或 存在 `__dict__` 时的 `vars(cfg)` 暴露敏感值，对象序列化仍须走显式白名单。
 3. **安全令牌生成与比对**：
-   - 生成会话令牌、CSRF Token、临时口令或验证码一律使用标准库 `secrets.token_urlsafe()` / `secrets.randbelow()`，**严禁**使用非加密伪随机数模块 `random`；
-   - 比较签名、HMAC 摘要或共享密钥时一律使用 `hmac.compare_digest(a, b)`，避免普通 `==` 短路比较泄露时序信息。
+   - 生成会话令牌、CSRF Token、临时口令或验证码使用标准库 `secrets.token_urlsafe()` / `secrets.randbelow()`，**不要**使用非加密伪随机数模块 `random`；
+   - 比较签名、HMAC 摘要或共享密钥时使用 `hmac.compare_digest(a, b)`，避免普通 `==` 短路比较泄露时序信息。
 
 ### 3.3 不可信数据处理红线
 
@@ -66,7 +72,14 @@
 2. **依赖来源、锁定与许可治理**：
    - 仅从受信任源安装依赖，通过 `uv.lock` 等锁文件固定精确版本与 SHA-256 哈希；
    - 引入新第三方依赖前核对来源可靠性、维护活跃度、许可证兼容性（避免与项目 Apache-2.0 协议冲突）与最小依赖面；
-   - 定期结合安全通告/漏洞扫描工具（如 `pip-audit` 等，本阶段未纳入根依赖）复核已知 CVE，**没有完整依赖树与扫描证据时，严禁宣称“零漏洞”或“绝对安全”**。
+   - 定期结合安全通告/漏洞扫描工具（如 `pip-audit` 等，本阶段未纳入根依赖）复核已知 CVE，**没有完整依赖树与扫描证据时，不要宣称“零漏洞”或“绝对安全”**。
+
+
+### 3.5 口令慢哈希与令牌存储（关联 `PY-SEC-006`）
+
+用户口令不能明文存，也不能用普通快速哈希（SHA-256 之类）存——库一旦泄露，攻击者拿 GPU 每秒能试几十亿个候选口令，快速哈希等于没设防。口令要用专门的慢哈希：优先 Argon2id，其次 bcrypt、scrypt，标准库里能直接用的是 `hashlib.pbkdf2_hmac`（迭代次数按当前硬件调到单次校验约几百毫秒，并随硬件进步上调）。每个口令单独生成随机盐，盐和成本参数跟哈希一起存；用户下次登录成功时，若发现参数低于现行标准，顺手用新参数重算一遍存回去，这样不用等全员改密码就能升级。
+
+令牌是另一回事。会话令牌、API Key 这类由系统用 `secrets` 生成的高熵随机串，本身猜不出来，存的时候用快速哈希（如 SHA-256）即可，目的是库泄露时不能直接拿去用；比较时用 `hmac.compare_digest`（见 §3.2）。分清这两类：人想出来的口令熵低，靠慢哈希拖时间；机器生成的令牌熵高，靠随机性和不存明文。还有个现实约束：慢哈希成本调太高，登录接口本身会被当成拒绝服务的放大器，成本参数要在安全和可用之间实测平衡，登录入口也要有限流。
 
 ---
 
@@ -123,7 +136,7 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
     )
 ```
 
-**可观察验证对比**：当误把虚构敏感标记塞入 `APP_TIMEOUT_SECONDS` 时，反例（`from exc`）虽在外层 `str(err)` 中不含该标记，但通过 `traceback.format_exception(err)` 格式化标准异常链时原值会直接暴露；而合规实现使用 `from None` 并在 [`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py) 中实测验证：（1）外层错误消息、（2）标准格式化 Traceback、（3）模拟对外日志输出均不含敏感标记，同时保留了配置键名 `APP_TIMEOUT_SECONDS` 与清晰的拒绝原因。
+把一个虚构敏感标记塞进 `APP_TIMEOUT_SECONDS` 试试：反例用 `from exc` 时，外层 `str(err)` 看着干净，但 `traceback.format_exception(err)` 一格式化异常链，原值就露出来了。合规写法用 `from None`，错误消息、格式化后的 Traceback、对外日志三处都不带原值，只留配置键名和拒绝原因（[`tests/test_stage3_security_web_data_ai.py`](../../tests/test_stage3_security_web_data_ai.py)）。
 
 ---
 
@@ -138,7 +151,8 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-SEC-001](../rules/PY-SEC-001.md) · [PY-VAL-001](../rules/PY-VAL-001.md) · [PY-EXC-001](../rules/PY-EXC-001.md)
+- **正式规则**：[PY-SEC-001](../rules/PY-SEC-001.md) · [PY-SEC-002](../rules/PY-SEC-002.md) · [PY-SEC-003](../rules/PY-SEC-003.md) · [PY-SEC-004](../rules/PY-SEC-004.md) · [PY-SEC-005](../rules/PY-SEC-005.md) · [PY-SEC-006](../rules/PY-SEC-006.md)
+- **相关规则**：[PY-VAL-001](../rules/PY-VAL-001.md)、[PY-EXC-001](../rules/PY-EXC-001.md)
 - [第10章 日志、上下文与资源生命周期](./10-logging-context-and-resources.md)：日志脱敏与错误边界。
 - [第11章 文件、路径、编码与序列化](./11-files-encoding-and-serialization.md)：路径穿越防护与只读文本处理。
 - [第18章 环境、包管理与构建发布](./18-environments-packaging-and-release.md)：锁文件哈希与私有索引安全。
@@ -161,15 +175,15 @@ def load_service_config(env: Mapping[str, str]) -> ServiceConfig:
 1. 源码、测试与文档中是否存在任何真实密码、API Key、私钥或内部敏感地址？
 2. 必需安全配置缺失时，程序是否明确快速失败，而非回退到硬编码默认密钥或调试模式？
 3. 所有外部子进程调用是否禁用 `shell=True` 并校验参数与环境？
-4. 是否对不可信数据严禁了 `pickle`/`eval`/`yaml.load`（非 safe）和字符串拼接 SQL？
+4. 不可信数据有没有被 `pickle`/`eval`/`yaml.load`（非 safe）直接加载，SQL 有没有字符串拼接？
 5. 错误消息、标准格式化异常链、对外日志与 `dataclass` 序列化是否均经过脱敏，不回显敏感配置值或不可信输入原串？
 
 ---
 
 ## 补充：常用写法与取舍
 
-安全问题很少出在「不知道」，多出在「这儿是内部接口，应该没事」。搜索框把输入拼进 SQL，一个引号就能把整张表拖走；文件名没校验，`../../` 就读到了配置目录外；从共享缓存里 `pickle.loads` 反序列化，等于谁能写缓存谁就能执行代码。这些入口平时风平浪静，一旦被扫到就是数据泄露或远程执行，没有「先上线再补」的余地。参数化查询、子进程传参数列表禁用 shell、路径规范化后校验还在根目录内、口令慢哈希加盐、令牌用 `secrets` 生成并恒定时间比较——评审看到拼接、看到 `shell=True`、看到对外部输入 `pickle.loads`，直接打回。
+安全问题很少出在「不知道」，多出在「这儿是内部接口，应该没事」。搜索框把输入拼进 SQL，一个引号就能把整张表拖走；文件名没校验，`../../` 就读到了配置目录外；从共享缓存里 `pickle.loads` 反序列化，等于谁能写缓存谁就能执行代码。这些入口平时风平浪静，一旦被扫到就是数据泄露或远程执行，没有「先上线再补」的余地。评审看到拼接、看到 `shell=True`、看到对外部输入 `pickle.loads`，直接打回。
 
-几条边界要心里有数。参数化绑不了表名、列名和排序方向，那些只能走白名单映射，别以为占位符万能；路径校验防不住符号链接绕出去，校验与打开之间还有竞态；慢哈希成本调太高，登录接口本身会被当成拒绝服务的放大器。安全写法大多不贵，贵的是出事之后。
+几条边界要心里有数。参数化绑不了表名、列名和排序方向，那些只能走白名单映射，别以为占位符万能；路径校验防不住符号链接绕出去，校验与打开之间还有竞态。安全写法大多不贵，贵的是出事之后。
 
 相关正式规则：[PY-SEC-002](../rules/PY-SEC-002.md)、[PY-SEC-003](../rules/PY-SEC-003.md)、[PY-SEC-004](../rules/PY-SEC-004.md)、[PY-SEC-005](../rules/PY-SEC-005.md)、[PY-SEC-006](../rules/PY-SEC-006.md)。

@@ -1,8 +1,9 @@
 # 第7章 类型注解与公共接口
 
 > **本章关联正式规则**：
-> - [PY-TYP-001 已知类型的调用应满足声明的参数契约](../rules/PY-TYP-001.md)（【强制】，mypy `arg-type` 局部覆盖 + 严格配置核验 + 行为测试）
-> - [PY-TYP-002 未知外部载荷进入业务前优先以 object 而非 Any 承载并显式收窄](../rules/PY-TYP-002.md)（【推荐】，已配套可执行正反例与自动化行为测试）
+> - [PY-TYP-001 已知类型的调用应满足声明的参数契约](../rules/PY-TYP-001.md)（【强制】，mypy `arg-type` 局部覆盖）
+> - [PY-TYP-002 未知结构的外部载荷应优先标注为 `object` 并显式收窄，避免 `Any` 向核心逻辑扩散](../rules/PY-TYP-002.md)（【推荐】）
+> - [PY-TYP-003 用 Literal、Final、NewType 把取值域与标识类型写进类型](../rules/PY-TYP-003.md)（【参考】）
 
 ## 1. 本章解决什么工程问题
 
@@ -50,7 +51,7 @@ Python 是动态类型语言，类型注解本身不会改变普通 CPython 的�
 
 - **`Any` 是“关闭类型检查”的逃生舱**：`Any` 既能赋值给任意类型，也能接受任意类型，对它访问任何不存在的属性或方法都不会报错——它会像病毒一样传染整条调用链（`json.loads` 返回 `Any` 正是典型风险源）。
 - **`object` 是类型层次的真正顶层类型**：任何对象都可以赋给 `object`，但在把 `object` 交给业务函数或访问特定方法之前，静态检查器**强制要求先做显式类型收窄**（`isinstance`、`type(x) is int` 等）。
-- **工程约定（关联 [PY-TYP-002](../rules/PY-TYP-002.md)）**：凡是未知结构的外部数据、通用反序列化载荷或异质字典值，统一优先标注为 `object`（如 `payload: object = json.loads(...)`、`def validate_boxes(value: object) -> int:`、`extract_sku_from_unknown_payload(payload: object)`），绝不滥用 `Any`。
+- **工程约定（关联 [PY-TYP-002](../rules/PY-TYP-002.md)）**：凡是未知结构的外部数据、通用反序列化载荷或异质字典值，统一优先标注为 `object`（如 `payload: object = json.loads(...)`、`def validate_boxes(value: object) -> int:`、`extract_sku_from_unknown_payload(payload: object)`），不要滥用 `Any`。
 
 ### 3.4 `T | None`（Optional）与缺省参数的区别
 
@@ -78,9 +79,9 @@ Python 是动态类型语言，类型注解本身不会改变普通 CPython 的�
 
 ## 4. 实战案例：已知 `str` 传入 `int` 契约与 `Any` 边界逃逸
 
-本案例直接对应正式规则 [PY-TYP-001](../rules/PY-TYP-001.md) 的真实可运行代码：
+对应 [PY-TYP-001](../rules/PY-TYP-001.md)，正反例对照如下：
 
-1. **静态已知违约（mypy 精确拦截）**：[`fixtures/violations/wrong_argument.py`](../../fixtures/violations/wrong_argument.py) 中的 `invoke_calculate_units_with_str` 将 `raw_boxes: str = "3"` 传入 `calculate_units(boxes: int) -> int`。mypy 在原始项目配置下精确报出 `arg-type`；而在普通 CPython 运行期执行它不会抛异常，而是静默返回字符串 `"33"`（由 [`tests/test_rule_py_typ_001.py`](../../tests/test_rule_py_typ_001.py) 实测证明）。
+1. **静态已知违约（mypy 精确拦截）**：[`fixtures/violations/wrong_argument.py`](../../fixtures/violations/wrong_argument.py) 中的 `invoke_calculate_units_with_str` 将 `raw_boxes: str = "3"` 传入 `calculate_units(boxes: int) -> int`。mypy 在原始项目配置下精确报出 `arg-type`；而在普通 CPython 运行期执行它不会抛异常，而是静默返回字符串 `"33"`（[`tests/test_rule_py_typ_001.py`](../../tests/test_rule_py_typ_001.py)）。
 2. **外部 `Any` 边界逃逸（静态盲区）**：[`fixtures/counterexamples/runtime_validation_gaps.py`](../../fixtures/counterexamples/runtime_validation_gaps.py) 中的 `parse_boxes_relying_on_annotation_only` 直接将 `json.loads` 返回的 `Any` 赋给 `boxes: int`，可通过严格 mypy，但在运行时遇 `'{"boxes":"3"}'` 照样返回 `"33"`。
 3. **运行时收窄**：将未知输入视为 `object`，先验证映射结构，再验证箱数是正整数并显式排除 `bool`。反例漏掉布尔值检查，`True` 就能冒充一箱。
 
@@ -100,7 +101,7 @@ Python 是动态类型语言，类型注解本身不会改变普通 CPython 的�
 
 ## 6. 关联规范与延伸阅读
 
-- **正式规则**：[PY-TYP-001](../rules/PY-TYP-001.md) · [PY-TYP-002](../rules/PY-TYP-002.md)
+- **正式规则**：[PY-TYP-001](../rules/PY-TYP-001.md) · [PY-TYP-002](../rules/PY-TYP-002.md) · [PY-TYP-003](../rules/PY-TYP-003.md)
 - **互补规则**：[PY-VAL-001 外部输入进入业务逻辑前必须按契约校验](../rules/PY-VAL-001.md)
 - [第8章 类型收窄与输入校验](./08-narrowing-and-input-validation.md)：如何把 `object` 安全收窄为内部强类型模型。
 - [Python 版本策略与验证范围](../version-policy.md)：工具宿主版本与静态目标版本的区别。

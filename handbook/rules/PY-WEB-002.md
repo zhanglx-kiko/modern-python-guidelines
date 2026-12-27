@@ -54,7 +54,7 @@ verified_date = "2026-12-27"
 note_zh = "凌霄版约定：上限加游标是本手册对列表接口的默认姿势，深偏移的重漏问题在设计理由里写了。"
 [agent]
 priority = 2
-trigger_terms = ["PY-WEB-002", "列表接口应分页并设上限，游标分页优于深偏移", "第21章 Web API 与框架实践", "分页", "游标分页", "page size", "pagination", "列表接口上限", "列表返回太多", "翻页查询", "每页多少条", "翻到后面很慢", "limit offset", "游标翻页"]
+trigger_terms = ["第21章 Web API 与框架实践", "PY-WEB-002", "列表接口应分页并设上限，游标分页优于深偏移", "分页", "游标分页", "page size", "pagination", "列表接口上限", "列表返回太多", "翻页查询", "每页多少条", "翻到后面很慢", "limit offset", "游标翻页"]
 preflight_zh = ["先估这张表现在和一年后各多大、写入频不频繁，再决定偏移还是游标、默认页大小和上限各多少。", "排序键必须唯一稳定，单用 created_at 会撞，确认有没有 id 之类的第二键兜底。"]
 required_evidence_zh = ["传 limit=10000 实际只回来上限条数，响应里带下一页游标或 has_more。", "边插入边翻页的测试用例不重不漏，或者明确说明该接口为何可以接受偏移分页。"]
 stop_conditions_zh = ["调用方坚持要任意跳页加精确总数、数据量又大到深偏移扛不住时停下，先谈需求取舍再选方案。"]
@@ -67,7 +67,7 @@ human_decision_zh = ["页大小上限、是否提供总数、导出走不走异�
 
 **【推荐】** 列表接口应分页并设上限，游标分页优于深偏移。
 
-1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。
+1. 列表接口服务端应设分页上限，客户端传再大也截断到上限；不应无界返回全表。`limit <= 0` 或非整数是调用方传错了，直接报错，别静默改成 1 假装没事（与 PY-VAL-001 的入口校验一致）；只有超过上限才截断。
 2. 数据量大或边写边读时用游标（keyset）分页，排序键须唯一稳定（如 `(created_at, id)`）；偏移分页只适合小数据与需要跳页的后台。
 3. 响应带下一页游标/是否有更多，不必为每页算全表总数；确需总数时单独评估成本。
 
@@ -102,8 +102,14 @@ def paginate_unsafe(items: list[int], *, limit: int) -> list[int]:
 def paginate(
     items: list[tuple[str, int]], *, cursor: tuple[str, int] | None, limit: int
 ) -> tuple[list[tuple[str, int]], tuple[str, int] | None]:
-    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002."""
-    capped = max(1, min(limit, 100))
+    """Keyset-paginate by (created_at, id) with a server-side cap. Ref: PY-WEB-002.
+
+    A limit above the cap is truncated to the cap; a non-positive or
+    non-int limit is a caller bug and raises rather than being clamped.
+    """
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("limit must be a positive int")
+    capped = min(limit, 100)
     ordered = sorted(items)
     rest = [row for row in ordered if cursor is None or row > cursor]
     page = rest[:capped]

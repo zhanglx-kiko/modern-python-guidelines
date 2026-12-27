@@ -24,6 +24,7 @@ from examples.patterns.api_and_modules import (
     fetch_order_payload,
     list_explicit_public_exports,
     resolve_optional_limit,
+    resolve_patch_value,
     summarize_order_value,
 )
 from fixtures.counterexamples.stage3_patterns import (
@@ -115,6 +116,12 @@ def test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes() -> None
 
     # Counterexample replaces explicit 0 with default_limit!
     assert resolve_limit_truthy_bug(0, default_limit=50) == 50
+
+    # PATCH: omitted keeps the current value, explicit null clears it,
+    # and an explicit 0 is a real value, not "missing".
+    assert resolve_patch_value({}, "note", "old") == "old"
+    assert resolve_patch_value({"note": None}, "note", "old") is None
+    assert resolve_patch_value({"note": 0}, "note", "old") == 0
 
     # Static Ruff E711 violation fixture still runs at runtime, demonstrating why linter matters
     assert is_missing_sku_violation(None) is True

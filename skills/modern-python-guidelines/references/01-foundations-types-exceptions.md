@@ -194,7 +194,7 @@
 
 1. 出现循环导入先看结构：把双方共享的类型、常量、异常抽到无依赖的叶子模块，两边都依赖它。
 2. 行为互相调用时用依赖倒置：上层定义 `Protocol` 或回调，下层实现，运行时注入。
-3. 函数内延迟导入只作最后手段并注释原因；它把问题推迟到运行期，掩盖结构问题且拖慢首次调用。
+3. 函数内延迟导入只作最后手段并注释原因；它把问题推迟到运行期并掩盖结构问题。重复导入已加载模块只是查 `sys.modules` 表、不会重新执行，别拿“每次调用都付导入开销”当理由，真正的代价是依赖关系看不见。
 
 **适用边界与例外**
 
@@ -209,7 +209,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#shared_status_label` — shared_status_label is a leaf-style helper with no back-dependencies; both sides import it and neither waits on the other.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_with_local_import_unsafe` — status_label_with_local_import_unsafe hides the import inside the function; the cycle remains and every call pays import cost.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#status_label_local_import_unsafe` — status_label_local_import_unsafe returns exactly what the compliant helper returns; only the import is hidden inside the function, erasing the dependency from the module graph.
 - Test: `tests/test_extended_rules.py#test_py_mod_003_shared_helper`
 
 ### PY-OBJ-001: 复制含嵌套可变状态的业务对象时必须明确保证隔离边界
@@ -267,7 +267,7 @@
 
 **正式条款** (`handbook/rules/PY-OBJ-002.md`)
 
-**【强制】** 与单例 `None` 进行比较时，**必须**使用身份运算符 `is None` 或 `is not None`，禁止使用 `== None` / `!= None`；当业务语义需要区分“缺省 `None`”与“合法的 `0`、空字符串 `""` 或空容器 `[]`”时，**必须**使用显式 `is None` 判断，禁止使用 `value or default` 或裸 `if not value:` 合并处理。
+**【强制】** 与单例 `None` 进行比较时，**必须**使用身份运算符 `is None` 或 `is not None`，禁止使用 `== None` / `!= None`；当业务语义需要区分“缺省 `None`”与“合法的 `0`、空字符串 `""` 或空容器 `[]`”时，**必须**使用显式 `is None` 判断，禁止使用 `value or default` 或裸 `if not value:` 合并处理。PATCH 这类要区分“字段没传”和“字段传了显式 null”的场景，用私有哨兵对象（如 `_MISSING = object()`）作缺省标记：没传保持原值，显式 null 表示清空，两者不能合并成一个 `None` 默认值。
 
 **适用边界与例外**
 
@@ -283,6 +283,7 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/api_and_modules.py#resolve_optional_limit` — Uses explicit `if limit is None:` so a valid `0` limit is preserved.
+- Compliant: `examples/patterns/api_and_modules.py#resolve_patch_value` — resolve_patch_value uses a private sentinel to distinguish an omitted PATCH field from explicit null: omitted keeps, null clears.
 - Counterexample / Violation: `fixtures/violations/none_comparison.py#is_missing_sku_violation` — Uses `sku == None`, caught statically by Ruff `E711`.
 - Counterexample / Violation: `fixtures/counterexamples/stage3_patterns.py#resolve_limit_truthy_bug` — Bypasses Ruff `E711` via `limit or default_limit`, silently replacing explicit `0` with `default_limit`.
 - Test: `tests/test_stage3_foundations.py#test_py_obj_002_is_none_preserves_zero_and_static_fixture_executes`
@@ -301,11 +302,11 @@
 
 **正式条款** (`handbook/rules/PY-OBJ-003.md`)
 
-**【推荐】** 定义相等语义时 eq 与 hash 必须一致，可变对象慎入集合。
+**【推荐】** 定义相等语义时 eq 与 hash 必须一致，可变对象应慎入集合。其中 eq/hash 一致是语言不变量，不随本条等级打折；其余是推荐做法。
 
 1. 重写 `__eq__` 必须同步考虑 `__hash__`：相等对象哈希必须相等，否则 dict/set 查找行为错乱。优先用 `@dataclass(frozen=True)` 一并生成。
-2. 可变对象不要作 dict 键/set 元素：字段改了哈希变了，对象在集合里就找不回来了。
-3. `__eq__` 对不相关类型返回 `NotImplemented` 而非直接 False，保留对方类型的比较机会。
+2. 可变对象应避免作 dict 键/set 元素：字段改了哈希变了，对象在集合里就找不回来了。
+3. `__eq__` 对不相关类型应返回 `NotImplemented` 而非直接 False，保留对方类型的比较机会。
 
 **适用边界与例外**
 
@@ -622,7 +623,8 @@
 
 **Canonical Examples & Tests (Reference Paths)**:
 - Compliant: `examples/patterns/extended_rules.py#total_with_pricer` — total_with_pricer depends only on the Pricer Protocol shape; anything with price_cents injects cleanly, fakes included.
-- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#BasePricerUnsafe` — BasePricerUnsafe is a base class created to reuse one method; inheriting it binds in all its details.
+- Compliant: `examples/patterns/extended_rules.py#DiscountedPricer` — DiscountedPricer wraps any Pricer by composition to apply a discount, inheriting nothing.
+- Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#DeepPricerHierarchyUnsafe` — DeepPricerHierarchyUnsafe stacks three inheritance layers to reuse pricing, forcing unrelated export/audit methods on the subclass.
 - Test: `tests/test_extended_rules.py#test_py_cls_003_protocol_composition`
 
 ### PY-TYP-001: 已知类型的调用应满足声明的参数契约
@@ -803,7 +805,7 @@
 
 1. 导入、表单、批量接口的校验聚合全部字段/行错误后一次返回，用户改一轮而不是挤牙膏式报错。
 2. 单条命令、状态转移、安全校验快速失败：第一个错误即停，不继续执行后续步骤。
-3. 聚合错误带定位（行号、字段名、原因），上限截断并注明总数，防错误列表本身撑爆响应。
+3. 聚合错误带定位（行号、字段名、原因），上限截断并注明总数，防错误列表本身撑爆响应。截断上限本身要校验（至少 1），恰好报满上限不算截断、别误报；纯空白字符串按空值处理。
 
 **适用边界与例外**
 
@@ -817,7 +819,7 @@
 - Tools cannot tell whether errors depend on each other or where to cap aggregation; streaming vs in-memory depends on volume.
 
 **Canonical Examples & Tests (Reference Paths)**:
-- Compliant: `examples/patterns/extended_rules.py#validate_rows` — validate_rows collects every row's sku and qty problems with row numbers, capping the list with a note when it grows too long.
+- Compliant: `examples/patterns/extended_rules.py#validate_rows` — validate_rows collects every row's sku and qty problems with row numbers; truncation notes the real total, and exactly hitting the cap is not truncation.
 - Counterexample / Violation: `fixtures/counterexamples/extended_rules.py#validate_rows_unsafe` — validate_rows_unsafe returns at the first bad row, forcing users into fix-one-reimport-one cycles.
 - Test: `tests/test_extended_rules.py#test_py_val_002_aggregate_errors`
 
