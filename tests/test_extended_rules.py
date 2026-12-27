@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import pickle
 import random
 import sqlite3
@@ -383,10 +384,18 @@ def test_py_itr_002_generator_closing() -> None:
     gen.close()
     assert closed == [True]
     closed.clear()
-    unsafe = iter_lines_unclosed_unsafe(inner())  # type: ignore[arg-type]
+    # Keep our own reference to the inner generator: the unsafe wrapper
+    # never closes it explicitly, so while a reference remains it stays
+    # open. (Without this reference CPython refcounting would finalize
+    # it as a side effect, which is exactly the unreliable cleanup the
+    # rule warns against relying on.)
+    inner_gen = inner()
+    unsafe = iter_lines_unclosed_unsafe(inner_gen)  # type: ignore[arg-type]
     assert next(iter(unsafe)) == "a"
     unsafe.close()
     assert closed == []  # inner generator left dangling
+    inner_gen.close()  # type: ignore[attr-defined]
+    assert closed == [True]
 
 
 def test_py_fun_003_pure_logic() -> None:
@@ -453,7 +462,10 @@ def test_py_fio_002_atomic_write(tmp_path: Path) -> None:
     target.chmod(0o640)
     write_text_atomic(target, "new\r\nline\r")
     assert target.read_bytes() == b"new\nline\n"  # LF only, like PY-FIO-001
-    assert target.stat().st_mode & 0o777 == 0o640  # not reset to mkstemp 0600
+    if os.name == "posix":
+        # Permission bits are a POSIX concept; Windows chmod only
+        # toggles the read-only flag, so there is nothing to carry over.
+        assert target.stat().st_mode & 0o777 == 0o640  # not mkstemp 0600
     assert list(tmp_path.iterdir()) == [target]
     direct = tmp_path / "direct.txt"
     write_text_direct_unsafe(direct, "x")

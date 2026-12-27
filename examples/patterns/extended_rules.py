@@ -412,7 +412,9 @@ def write_text_atomic(path: Path, content: str, *, durable: bool = False) -> Non
     over, since mkstemp creates the temp file as 0600; ownership,
     ACLs and xattrs are not preserved by an atomic replace. Pass
     ``durable=True`` when the write must survive power loss: the temp
-    file is fsynced before the replace and the directory after it.
+    file is fsynced before the replace and, on POSIX, the directory
+    after it. Windows cannot open a directory this way, so there the
+    file fsync is the strongest guarantee available here.
     """
     normalized = content.replace("\r\n", "\n").replace("\r", "\n")
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
@@ -425,7 +427,7 @@ def write_text_atomic(path: Path, content: str, *, durable: bool = False) -> Non
         if path.exists():
             os.chmod(tmp_name, path.stat().st_mode & 0o7777)
         os.replace(tmp_name, path)
-        if durable:
+        if durable and os.name == "posix":
             dir_fd = os.open(path.parent, os.O_RDONLY)
             try:
                 os.fsync(dir_fd)
