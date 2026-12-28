@@ -325,7 +325,7 @@ function main() {
       '',
       '先[读手册](/guide/)，也可以直接[查规则](/rules/)。业务项目从[五分钟接入 AI](/adoption/ai)开始，按需选用工程配置。维护本仓库时才需要执行完整验证。',
       '',
-      '用仓库根目录的隔离环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期 2 行成功、3 行失败，退出码 2。[跟读五个案例](/guide/) · [复制任务模板](/adoption/tasks) · [离线评测](/adoption/evaluation)',
+      '用仓库根目录的隔离环境运行 `python -m examples.replenishment examples/data/mixed.jsonl`。预期 2 行成功、3 行失败，退出码 3。[跟读五个案例](/guide/) · [复制任务模板](/adoption/tasks) · [离线评测](/adoption/evaluation)',
       '',
       '| 套件目录 | 用途说明 | 阅读入口 |',
       '| --- | --- | --- |',
